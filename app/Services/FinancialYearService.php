@@ -25,7 +25,7 @@ class FinancialYearService
         $end = $start->copy()->addYear()->subDay();
         $existing = FinancialYear::whereDate('start_date', $start)->whereDate('end_date', $end)->first();
         if ($existing && $existing->status === 'closed') {
-            throw ValidationException::withMessages(['financial_year' => 'The current calendar period is already closed and no later financial year is open.']);
+            throw ValidationException::withMessages(['financial_year' => 'The current calendar period is already closed and no later fiscal year is open.']);
         }
 
         $year = $existing ?: DB::transaction(function () use ($startYear, $start, $end) {
@@ -265,10 +265,10 @@ class FinancialYearService
         return DB::transaction(function () use ($year, $userId) {
             $year = FinancialYear::query()->lockForUpdate()->findOrFail($year->id);
             if ($year->status !== 'active') {
-                throw ValidationException::withMessages(['financial_year' => 'This financial year is already closed.']);
+                throw ValidationException::withMessages(['financial_year' => 'This fiscal year is already closed.']);
             }
             if (today()->lt($year->end_date)) {
-                throw ValidationException::withMessages(['financial_year' => 'This financial year cannot be closed before '.$year->end_date->format('d M Y').'.']);
+                throw ValidationException::withMessages(['financial_year' => 'This fiscal year cannot be closed before '.$year->end_date->format('d M Y').'.']);
             }
 
             $preview = $this->preview($year);
@@ -303,7 +303,7 @@ class FinancialYearService
         DB::transaction(function () use ($year, $balances) {
             $locked = $this->lockActive();
             if ($locked->id !== $year->id) {
-                throw ValidationException::withMessages(['financial_year' => 'Only the current open financial year can be adjusted.']);
+                throw ValidationException::withMessages(['financial_year' => 'Only the current open fiscal year can be adjusted.']);
             }
             foreach ($balances as $row) {
                 FinancialYearAccountBalance::updateOrCreate(['financial_year_id' => $year->id, 'account_key' => $row['account_key']], ['opening_balance' => $row['opening_balance']]);
@@ -317,7 +317,7 @@ class FinancialYearService
     {
         $year = FinancialYear::query()->lockForUpdate()->findOrFail(app(FinancialYearContext::class)->requireId());
         if ($year->status !== 'active') {
-            throw ValidationException::withMessages(['financial_year' => 'The financial year was closed before this entry could be posted. Refresh and use the new session.']);
+            throw ValidationException::withMessages(['financial_year' => 'The fiscal year was closed before this entry could be posted. Refresh and use the new session.']);
         }
 
         return $year;

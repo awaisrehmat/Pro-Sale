@@ -98,7 +98,7 @@ class PurchaseService
             $year = app(FinancialYearService::class)->lockActive();
             $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
             if ($purchase->financial_year_id !== app(FinancialYearContext::class)->requireId()) {
-                throw ValidationException::withMessages(['status' => 'A purchase from a closed financial year cannot be cancelled.']);
+                throw ValidationException::withMessages(['status' => 'A purchase from a closed fiscal year cannot be cancelled.']);
             }
             if ($purchase->status === 'cancelled') {
                 throw ValidationException::withMessages(['status' => 'Purchase is already cancelled.']);

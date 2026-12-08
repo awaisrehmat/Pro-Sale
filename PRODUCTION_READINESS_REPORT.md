@@ -61,15 +61,15 @@ All critical code, security, accounting, PDF, frontend, performance, and depende
 
 ### 2.2 Accounting, Inventory & Document Integrity Bugs
 
-1. **Stock Valuation Corruption on Stock Reports & Financial-Year Closing**
+1. **Stock Valuation Corruption on Stock Reports & Fiscal-Year Closing**
    - **Locations:** `app/Services/FinancialYearService.php` (line 37), `app/Http/Controllers/Api/OperationsController.php` (line 131)
    - **Issue:** Both `FinancialYearService::preview()` (which feeds `close()` carry-forward) and `stockReport()` compute unit cost from `$movements->last()?->unit_cost`. For purchase movements, `unit_cost` stores the **last purchase price**, not the product's **weighted-average cost**. A single small purchase at a higher/lower price distorts the valuation of the entire on-hand inventory and causes Stock Reports to disagree with the Dashboard (`SUM(current_stock * average_cost)`).
    - **Fix:** Store/snapshot the resulting `average_cost` on stock movements (or compute weighted-average cost consistently) and use it for stock reports and year-end closing.
 
 2. **Parties & Products Created After June 30 Dropped at Year-End Closing**
    - **Location:** `app/Services/FinancialYearService.php` (lines 30–34), `app/Http/Controllers/Api/OperationsController.php` (line 131)
-   - **Issue:** Filtering by `whereDate('created_at', '<=', $year->end_date)` silently excludes any supplier, customer, or product created after June 30 while the prior financial year is still active before being closed — causing their balances/stock to disappear from the closing snapshot and next year's openings.
-   - **Fix:** Include all parties/products with transactions or non-zero balances in that financial year rather than filtering strictly by `created_at <= $year->end_date`.
+   - **Issue:** Filtering by `whereDate('created_at', '<=', $year->end_date)` silently excludes any supplier, customer, or product created after June 30 while the prior fiscal year is still active before being closed — causing their balances/stock to disappear from the closing snapshot and next year's openings.
+   - **Fix:** Include all parties/products with transactions or non-zero balances in that fiscal year rather than filtering strictly by `created_at <= $year->end_date`.
 
 3. **Profit Report & Dashboard Ignore Invoice-Level Discounts**
    - **Locations:** `app/Http/Controllers/Api/OperationsController.php` (lines 28 and 214)
@@ -122,12 +122,12 @@ All critical code, security, accounting, PDF, frontend, performance, and depende
    - **Issue:** Preferred columns list `category_name` and `subcategory_name`, but row mapping never populates `x.category?.name` or `x.subcategory?.name`.
    - **Fix:** Map `category_name: x.category?.name` and `subcategory_name: x.subcategory?.name` in `load()`.
 
-5. **Reports Break for Restricted Roles & Consolidated Crashes on Missing Financial Year**
+5. **Reports Break for Restricted Roles & Consolidated Crashes on Missing Fiscal Year**
    - **Locations:** `resources/js/pages/Reports.vue` (line 16), `app/Http/Controllers/Api/OperationsController.php` (lines 111 and 270)
    - **Issues:**
      - `Reports.vue` unconditionally calls `/suppliers`, `/customers`, and `/products` on mount; a user with `reports.view` who lacks any of those `.view` permissions receives a 403 and the report never loads.
-     - `consolidatedReport()` calls `FinancialYear::where('name', ...)->firstOrFail()` inside each company loop — if a newer company does not have that historical financial year, the entire consolidated report crashes with a 404.
-   - **Fix:** Guard filter option fetches with `can(...)` + `try/catch`, and gracefully skip companies lacking the requested historical financial year in consolidated reports.
+     - `consolidatedReport()` calls `FinancialYear::where('name', ...)->firstOrFail()` inside each company loop — if a newer company does not have that historical fiscal year, the entire consolidated report crashes with a 404.
+   - **Fix:** Guard filter option fetches with `can(...)` + `try/catch`, and gracefully skip companies lacking the requested historical fiscal year in consolidated reports.
 
 ---
 
@@ -163,7 +163,7 @@ All critical code, security, accounting, PDF, frontend, performance, and depende
 - [x] Fix privilege-escalation checks and group-scoped active last-admin guard in `UserAdministrationController`
 - [x] Run `composer update` and `npm audit fix` (0 Composer & 0 npm advisories remaining)
 - [x] Fix weighted-average stock valuation in `FinancialYearService::calculateStockPosition()`, `preview()`, and `OperationsController::stockReport()`
-- [x] Remove `created_at <= $year->end_date` exclusion bug in financial-year preview/close
+- [x] Remove `created_at <= $year->end_date` exclusion bug in fiscal-year preview/close
 - [x] Deduct sale-level discounts in profit report & dashboard, and exclude cancelled records from purchase/sales summary sums
 - [x] Block negative line/grand totals, round float comparisons in `PaymentService`, and fix cancellation date/moving-average cost handling
 - [x] Fix `VoucherPdfService::numberWords()` trailing `"Zero"` bug and honor configured company `currency` in PDFs

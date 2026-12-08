@@ -43,7 +43,7 @@ class ExpenseService
         return DB::transaction(function () use ($expense, $userId) {
             app(FinancialYearService::class)->lockActive();
             $expense = Expense::query()->lockForUpdate()->findOrFail($expense->id);
-            if($expense->financial_year_id!==app(FinancialYearContext::class)->requireId())throw ValidationException::withMessages(['status'=>'An expense from a closed financial year cannot be cancelled.']);
+            if($expense->financial_year_id!==app(FinancialYearContext::class)->requireId())throw ValidationException::withMessages(['status'=>'An expense from a closed fiscal year cannot be cancelled.']);
             if ($expense->status === 'cancelled') {
                 throw ValidationException::withMessages(['status' => 'Expense is already cancelled.']);
             }
