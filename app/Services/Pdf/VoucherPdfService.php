@@ -95,7 +95,8 @@ class VoucherPdfService
         $pdf->SetX(21);
         $pdf->SetFont('Arial', 'B', 20);
         $pdf->SetTextColor(16, 24, 40);
-        $pdf->Cell(168, 10, 'PKR '.number_format((float) $payment->amount, 2), 0, 1);
+        $currency = strtoupper((string) ($company['currency'] ?: 'PKR'));
+        $pdf->Cell(168, 10, $currency.' '.number_format((float) $payment->amount, 2), 0, 1);
 
         $pdf->SetXY(15, 136);
         $pdf->SetFont('Arial', 'B', 8);
@@ -104,7 +105,7 @@ class VoucherPdfService
         $pdf->SetX(15);
         $pdf->SetFont('Arial', '', 10);
         $pdf->SetTextColor(16, 24, 40);
-        $pdf->MultiCell(180, 7, $this->text($this->amountInWords((float) $payment->amount)), 0, 'L');
+        $pdf->MultiCell(180, 7, $this->text($this->amountInWords((float) $payment->amount, $currency)), 0, 'L');
 
         $pdf->Ln(4);
         $pdf->SetFont('Arial', 'B', 8);
@@ -149,13 +150,16 @@ class VoucherPdfService
         $pdf->Line($x, $y + 13, $x + $width, $y + 13);
     }
 
-    private function amountInWords(float $amount): string
+    private function amountInWords(float $amount, string $currency = 'PKR'): string
     {
-        $rupees = (int) floor($amount);
-        $paisa = (int) round(($amount - $rupees) * 100);
-        $words = 'Pakistani Rupees '.$this->numberWords($rupees);
-        if ($paisa > 0) {
-            $words .= ' and '.$this->numberWords($paisa).' Paisa';
+        $totalMinor = (int) round($amount * 100);
+        $major = intdiv($totalMinor, 100);
+        $minor = $totalMinor % 100;
+        $majorLabel = $currency === 'PKR' ? 'Pakistani Rupees' : $currency;
+        $minorLabel = $currency === 'PKR' ? 'Paisa' : 'Cents';
+        $words = $majorLabel.' '.$this->numberWords($major);
+        if ($minor > 0) {
+            $words .= ' and '.$this->numberWords($minor).' '.$minorLabel;
         }
 
         return $words.' Only';
@@ -165,13 +169,35 @@ class VoucherPdfService
     {
         $ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
         $tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-        if ($number === 0) return 'Zero';
-        if ($number < 20) return $ones[$number];
-        if ($number < 100) return trim($tens[intdiv($number, 10)].' '.$ones[$number % 10]);
-        if ($number < 1000) return trim($ones[intdiv($number, 100)].' Hundred '.$this->numberWords($number % 100));
-        if ($number < 1_000_000) return trim($this->numberWords(intdiv($number, 1000)).' Thousand '.$this->numberWords($number % 1000));
-        if ($number < 1_000_000_000) return trim($this->numberWords(intdiv($number, 1_000_000)).' Million '.$this->numberWords($number % 1_000_000));
-        return trim($this->numberWords(intdiv($number, 1_000_000_000)).' Billion '.$this->numberWords($number % 1_000_000_000));
+        if ($number === 0) {
+            return 'Zero';
+        }
+        if ($number < 20) {
+            return $ones[$number];
+        }
+        if ($number < 100) {
+            $rem = $number % 10;
+
+            return trim($tens[intdiv($number, 10)].($rem ? ' '.$ones[$rem] : ''));
+        }
+        if ($number < 1000) {
+            $rem = $number % 100;
+
+            return trim($ones[intdiv($number, 100)].' Hundred'.($rem ? ' '.$this->numberWords($rem) : ''));
+        }
+        if ($number < 1_000_000) {
+            $rem = $number % 1000;
+
+            return trim($this->numberWords(intdiv($number, 1000)).' Thousand'.($rem ? ' '.$this->numberWords($rem) : ''));
+        }
+        if ($number < 1_000_000_000) {
+            $rem = $number % 1_000_000;
+
+            return trim($this->numberWords(intdiv($number, 1_000_000)).' Million'.($rem ? ' '.$this->numberWords($rem) : ''));
+        }
+        $rem = $number % 1_000_000_000;
+
+        return trim($this->numberWords(intdiv($number, 1_000_000_000)).' Billion'.($rem ? ' '.$this->numberWords($rem) : ''));
     }
 
     private function text(string $value): string

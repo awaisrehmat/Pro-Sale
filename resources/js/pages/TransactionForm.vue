@@ -4,13 +4,14 @@ import {useRouter} from 'vue-router';
 import api from '../services/api';
 import AppIcon from '../components/common/AppIcon.vue';
 import SearchSelect from '../components/common/SearchSelect.vue';
+import {localDateString} from '../services/format';
 
 const props=defineProps({type:String}),router=useRouter();
 const products=ref([]),parties=ref([]),error=ref(''),saving=ref(false),loading=ref(true);
 const isSale=computed(()=>props.type==='sales');
-const today=new Date().toISOString().slice(0,10);
+const today=localDateString();
 const form=ref({purchase_date:today,sale_date:today,supplier_id:'',customer_id:'',supplier_invoice_number:'',payment_method:'cash',discount:0,additional_cost:0,tax:0,paid_amount:0,notes:'',items:[]});
-onMounted(async()=>{try{const [productResponse,partyResponse]=await Promise.all([api.get('/products',{params:{active:1,per_page:100}}),api.get(isSale.value?'/customers':'/suppliers',{params:{per_page:100}})]);products.value=productResponse.data.data.data;parties.value=partyResponse.data.data.data;add()}catch(e){error.value='Unable to load transaction options.'}finally{loading.value=false}});
+onMounted(async()=>{try{const [productResponse,partyResponse]=await Promise.all([api.get('/products',{params:{active:1,per_page:500}}),api.get(isSale.value?'/customers':'/suppliers',{params:{active:1,per_page:500}})]);products.value=productResponse.data.data.data;parties.value=partyResponse.data.data.data;add()}catch(e){error.value='Unable to load transaction options.'}finally{loading.value=false}});
 function add(){form.value.items.push({product_id:'',quantity:1,unit_price:0,discount:0})}
 function product(item){return products.value.find(p=>p.id==item.product_id)}
 function choose(item){const selected=product(item);item.unit_price=Number(isSale.value?selected?.sale_price:selected?.purchase_price)||0}

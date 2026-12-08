@@ -2,11 +2,12 @@
 import {computed,onMounted,ref} from 'vue';
 import api from '../services/api';
 import AppIcon from '../components/common/AppIcon.vue';
+import {localDateString} from '../services/format';
 
 const current=ref(null),years=ref([]),preview=ref(null),openingBalances=ref({cash:0,bank_transfer:0,card:0,other:0}),loading=ref(true),previewLoading=ref(false),savingOpenings=ref(false),closing=ref(false),error=ref(''),notice=ref('');
 const money=value=>'PKR '+Number(value||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const date=value=>value?new Date(value).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'—';
-const canClose=computed(()=>current.value&&current.value.status==='active'&&new Date().toISOString().slice(0,10)>=String(current.value.end_date).slice(0,10));
+const canClose=computed(()=>current.value&&current.value.status==='active'&&localDateString()>=String(current.value.end_date).slice(0,10));
 async function load(){loading.value=true;try{const {data}=await api.get('/financial-years');current.value=data.data.current;years.value=data.data.years;if(current.value)await loadPreview(current.value)}catch(e){error.value=e.response?.data?.message||'Unable to load financial years.'}finally{loading.value=false}}
 async function loadPreview(year){previewLoading.value=true;error.value='';try{preview.value=(await api.get(`/financial-years/${year.id}/preview`)).data.data;openingBalances.value=Object.fromEntries(preview.value.balances.account_balances.map(row=>[row.account_key,Number(row.opening||0)]))}catch(e){error.value=e.response?.data?.message||'Unable to calculate closing balances.'}finally{previewLoading.value=false}}
 async function saveOpenings(){if(!current.value)return;savingOpenings.value=true;error.value='';try{const account_balances=['cash','bank_transfer','card','other'].map(account_key=>({account_key,opening_balance:Number(openingBalances.value[account_key]||0)}));preview.value=(await api.put(`/financial-years/${current.value.id}/openings`,{account_balances})).data.data;notice.value='Opening account balances updated.'}catch(e){error.value=Object.values(e.response?.data?.errors||{}).flat().join(' ')||e.response?.data?.message||'Unable to update opening balances.'}finally{savingOpenings.value=false}}
