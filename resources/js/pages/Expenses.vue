@@ -3,8 +3,9 @@ import {computed,onMounted,ref,watch} from 'vue';
 import api from '../services/api';
 import AppIcon from '../components/common/AppIcon.vue';
 import {can} from '../services/auth';
+import {localDateString} from '../services/format';
 
-const today=new Date().toISOString().slice(0,10);
+const today=localDateString();
 const rows=ref([]),categories=ref([]),loading=ref(false),saving=ref(false),showForm=ref(false),showCategories=ref(false),detail=ref(null),detailLoading=ref(false),pdfLoading=ref(false),error=ref(''),notice=ref(''),page=ref(1),timer=ref();
 const pagination=ref({current_page:1,last_page:1,total:0,from:0,to:0,per_page:20});
 const summary=ref({filtered_total:0,posted_count:0,cancelled_count:0,today_total:0,month_total:0});

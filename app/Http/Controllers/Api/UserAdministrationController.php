@@ -14,12 +14,23 @@ class UserAdministrationController extends Controller
 {
     public function index(Request $request)
     {
-        $users = User::with('roles:id,name')->with('companies:id,name,code')->where('group_id',$request->user()->group_id)
+        $actor = $request->user();
+        $allowedCompanyIds = $actor->is_group_admin
+            ? null
+            : $actor->companies()->pluck('companies.id')->all();
+
+        $perPage = max(1, min(100, $request->integer('per_page', 15)));
+
+        $users = User::with('roles:id,name')->with('companies:id,name,code')
+            ->where('group_id', $actor->group_id)
+            ->when($allowedCompanyIds !== null, fn ($query) => $query
+                ->where('is_group_admin', false)
+                ->whereHas('companies', fn ($companies) => $companies->whereIn('companies.id', $allowedCompanyIds)))
             ->when($request->search, fn ($query, $search) => $query->where(
                 fn ($nested) => $nested->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")
             ))
             ->orderBy('name')
-            ->paginate($request->integer('per_page', 15));
+            ->paginate($perPage);
 
         return $this->ok($users);
     }
@@ -31,17 +42,19 @@ class UserAdministrationController extends Controller
 
     public function store(Request $request)
     {
+        $actor = $request->user();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
-            'role' => ['required', 'exists:roles,name'],
+            'role' => ['required', Rule::exists('roles', 'name')->where('guard_name', 'sanctum')],
             'is_active' => ['required', 'boolean'],
-            'company_ids'=>['required','array','min:1'],'company_ids.*'=>['integer',Rule::exists('companies','id')->where('group_id',$request->user()->group_id)],
+            'company_ids' => ['required', 'array', 'min:1'],
+            'company_ids.*' => ['integer', $this->companyRule($actor)],
         ]);
 
         $user = User::create([
-            'group_id'=>$request->user()->group_id,
+            'group_id' => $actor->group_id,
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $data['password'],
@@ -50,27 +63,47 @@ class UserAdministrationController extends Controller
         $user->assignRole(Role::where('name', $data['role'])->where('guard_name', 'sanctum')->firstOrFail());
         $user->companies()->sync($data['company_ids']);
 
-        return $this->ok($user->load('roles:id,name'), 'User created successfully.', 201);
+        return $this->ok($user->load('roles:id,name', 'companies:id,name,code'), 'User created successfully.', 201);
     }
 
     public function update(Request $request, User $user)
     {
-        abort_unless($user->group_id===$request->user()->group_id,403);
+        $actor = $request->user();
+        abort_unless($user->group_id === $actor->group_id, 403);
+        abort_if($user->is_group_admin && ! $actor->is_group_admin, 403, 'Only a group administrator can modify a group administrator account.');
+
+        if (! $actor->is_group_admin) {
+            $actorCompanyIds = $actor->companies()->pluck('companies.id')->all();
+            $sharesCompany = $user->companies()->whereIn('companies.id', $actorCompanyIds)->exists();
+            abort_unless($sharesCompany, 403, 'You can only manage users within your assigned companies.');
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user)],
             'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()],
-            'role' => ['required', 'exists:roles,name'],
+            'role' => ['required', Rule::exists('roles', 'name')->where('guard_name', 'sanctum')],
             'is_active' => ['required', 'boolean'],
-            'company_ids'=>['required','array','min:1'],'company_ids.*'=>['integer',Rule::exists('companies','id')->where('group_id',$request->user()->group_id)],
+            'company_ids' => ['required', 'array', 'min:1'],
+            'company_ids.*' => ['integer', $this->companyRule($actor)],
         ]);
 
-        if ($request->user()->is($user) && ! $data['is_active']) {
+        if ($actor->is($user) && ! $data['is_active']) {
             throw ValidationException::withMessages(['is_active' => 'You cannot deactivate your own account.']);
         }
 
-        if ($user->hasRole('Administrator') && $data['role'] !== 'Administrator' && User::role('Administrator')->count() <= 1) {
-            throw ValidationException::withMessages(['role' => 'At least one Administrator account is required.']);
+        $removingAdminAccess = $user->is_active
+            && $user->hasRole('Administrator')
+            && ($data['role'] !== 'Administrator' || ! $data['is_active']);
+
+        if ($removingAdminAccess) {
+            $activeAdminCount = User::where('group_id', $actor->group_id)
+                ->where('is_active', true)
+                ->role('Administrator')
+                ->count();
+            if ($activeAdminCount <= 1) {
+                throw ValidationException::withMessages(['role' => 'At least one active Administrator account is required.']);
+            }
         }
 
         $user->update([
@@ -82,9 +115,22 @@ class UserAdministrationController extends Controller
         $user->syncRoles([Role::where('name', $data['role'])->where('guard_name', 'sanctum')->firstOrFail()]);
         $user->companies()->sync($data['company_ids']);
 
-        if (! $user->is_active) $user->tokens()->delete();
+        if (! $user->is_active) {
+            $user->tokens()->delete();
+        }
 
-        return $this->ok($user->fresh()->load('roles:id,name'), 'User updated successfully.');
+        return $this->ok($user->fresh()->load('roles:id,name', 'companies:id,name,code'), 'User updated successfully.');
+    }
+
+    private function companyRule(User $actor)
+    {
+        $rule = Rule::exists('companies', 'id')->where('group_id', $actor->group_id);
+        if (! $actor->is_group_admin) {
+            $allowedIds = $actor->companies()->pluck('companies.id')->all();
+            $rule->whereIn('id', $allowedIds ?: [-1]);
+        }
+
+        return $rule;
     }
 
     private function ok($data, string $message = 'Users retrieved successfully.', int $status = 200)

@@ -14,7 +14,15 @@ class CompanySettingsController extends Controller
 {
     public function publicProfile()
     {
-        return response()->json(['success'=>true,'message'=>'Group profile retrieved.','data'=>['company_name'=>env('APP_NAME','Pro Sale Group'),'company_tagline'=>'Multi-company procurement, sales and inventory','company_logo_url'=>null]]);
+        return response()->json([
+            'success' => true,
+            'message' => 'Group profile retrieved.',
+            'data' => [
+                'company_name' => config('app.name', 'Pro Sale Group'),
+                'company_tagline' => 'Multi-company procurement, sales and inventory',
+                'company_logo_url' => null,
+            ],
+        ]);
     }
     public function show()
     {

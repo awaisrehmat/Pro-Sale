@@ -157,7 +157,8 @@ class TransactionPdfService
             $pdf->SetFont('Arial', $grand ? 'B' : '', $grand ? 10 : 8);
             $pdf->SetTextColor($grand ? 16 : 71, $grand ? 24 : 84, $grand ? 40 : 103);
             $pdf->Cell(39, $grand ? 9 : 7, $label, 0);
-            $pdf->Cell(44, $grand ? 9 : 7, 'PKR '.number_format((float) $amount, 2), 0, 1, 'R');
+            $currency = strtoupper((string) ($company['currency'] ?: 'PKR'));
+            $pdf->Cell(44, $grand ? 9 : 7, $currency.' '.number_format((float) $amount, 2), 0, 1, 'R');
             $pdf->SetX(112);
         }
 

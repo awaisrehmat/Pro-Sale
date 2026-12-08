@@ -18,7 +18,7 @@ use App\Http\Controllers\Api\{
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::post('login', [AuthController::class, 'login']);
+Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('company-profile', [CompanySettingsController::class, 'publicProfile']);
 
 Route::middleware(['auth:sanctum','company','financial-year'])->group(function () {
