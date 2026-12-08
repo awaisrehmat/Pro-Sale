@@ -6,7 +6,7 @@ The application uses one database with strict row-level company ownership. A mai
 
 Every operational and configuration row carries `company_id`. The `BelongsToCompany` model concern applies an automatic global query scope and stamps new records with the active company. Without a company context, tenant models return no rows.
 
-Financial years also belong to a company. After company resolution, `ResolveFinancialYear` selects that company's active session. Purchases, sales, expenses, payments, stock movements, and stock adjustments use `BelongsToFinancialYear`, which stamps `financial_year_id` on creation. Their normal operational queries are restricted to the current session; historical access is explicit through Reports.
+Fiscal years also belong to a company. After company resolution, `ResolveFinancialYear` selects that company's active session. Purchases, sales, expenses, payments, stock movements, and stock adjustments use `BelongsToFinancialYear`, which stamps `financial_year_id` on creation. Their normal operational queries are restricted to the current session; historical access is explicit through Reports.
 
 ## Request context and access
 
@@ -24,7 +24,7 @@ Products, product and expense categories, subcategories, UOMs, suppliers, custom
 
 Users with `reports.consolidated` and group-administrator status can select **Consolidated group** on Reports. The server executes each report independently in every active company context, labels rows with the company name, and combines numeric summaries. Operational screens never enter consolidated scope.
 
-The report request sends a financial-year name such as `2026-2027`. Consolidation resolves that year separately inside every company context so identically named sessions can be combined without crossing tenant boundaries. Each company is closed independently and owns its own party, stock, and account opening snapshots.
+The report request sends a fiscal-year name such as `2026-2027`. Consolidation resolves that year separately inside every company context so identically named sessions can be combined without crossing tenant boundaries. Each company is closed independently and owns its own party, stock, and account opening snapshots.
 
 ## Adding a company
 
@@ -36,4 +36,4 @@ Group → Companies creates a company, assigns the creating administrator, and s
 - Validate tenant foreign IDs with `TenantRule::exists`.
 - Consolidation requires group-admin status and `reports.consolidated`.
 - Add isolation tests for every new tenant-owned feature.
-- Never reuse a financial-year ID across companies; resolve it again after each company-context switch.
+- Never reuse a fiscal-year ID across companies; resolve it again after each company-context switch.

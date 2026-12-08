@@ -15,7 +15,7 @@ const groups=[
  {label:'Operations',links:[['/purchases','purchase','Purchases','purchases.view'],['/sales','sale','Sales','sales.view'],['/expenses','expense','Expenses','expenses.view'],['/payment-vouchers','payment-out','Payment vouchers','payments.view'],['/receipt-vouchers','receipt','Receipt vouchers','payments.view']]},
  {label:'Directory',links:[['/products','product','Products','products.view'],['/suppliers','supplier','Suppliers','suppliers.view'],['/customers','customer','Customers','customers.view']]},
  {label:'Insights',links:[['/stock-movements','stock','Stock ledger','stock.view'],['/reports','report','Reports','reports.view']]},
- {label:'Administration',links:[['/users','customer','User administration','users.manage'],['/company-settings','settings','Company settings','settings.manage'],['/product-settings','product','Product settings','settings.manage'],['/financial-years','calendar','Financial years','financial_years.manage']]},
+ {label:'Administration',links:[['/users','customer','User administration','users.manage'],['/company-settings','settings','Company settings','settings.manage'],['/product-settings','product','Product settings','settings.manage'],['/fiscal-years','calendar','Fiscal years','financial_years.manage']]},
  {label:'Group',links:[['/companies','settings','Companies','companies.manage']]},
 ];
 const visibleGroups=computed(()=>groups.map(group=>({...group,links:group.links.filter(link=>permissionList.value.includes(link[3]))})).filter(group=>group.links.length));

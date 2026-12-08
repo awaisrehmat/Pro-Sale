@@ -96,7 +96,7 @@ class SaleService
             $year = app(FinancialYearService::class)->lockActive();
             $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
             if ($sale->financial_year_id !== app(FinancialYearContext::class)->requireId()) {
-                throw ValidationException::withMessages(['status' => 'A sale from a closed financial year cannot be cancelled.']);
+                throw ValidationException::withMessages(['status' => 'A sale from a closed fiscal year cannot be cancelled.']);
             }
             if ($sale->status === 'cancelled') {
                 throw ValidationException::withMessages(['status' => 'Sale is already cancelled.']);
