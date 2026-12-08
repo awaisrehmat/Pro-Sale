@@ -9,8 +9,12 @@ use Spatie\Permission\Models\{Permission,Role};
 use Spatie\Permission\PermissionRegistrar;
 class DatabaseSeeder extends Seeder {
     public function run():void{
+        $password = env('DEFAULT_USER_PASSWORD');
+        if (app()->isProduction() && (! $password || strtolower($password) === 'password' || strlen($password) < 8)) {
+            throw new \RuntimeException('Set a strong DEFAULT_USER_PASSWORD (at least 8 characters, not "password") in .env before seeding production.');
+        }
         $group=Group::firstOrCreate(['code'=>'MAIN'],['name'=>'Main Group','is_active'=>true]);
-        $user=User::updateOrCreate(['email'=>env('DEFAULT_USER_EMAIL','admin@example.com')],['group_id'=>$group->id,'name'=>env('DEFAULT_USER_NAME','Admin'),'password'=>env('DEFAULT_USER_PASSWORD','password'),'is_group_admin'=>true,'is_active'=>true]);
+        $user=User::updateOrCreate(['email'=>env('DEFAULT_USER_EMAIL','admin@example.com')],['group_id'=>$group->id,'name'=>env('DEFAULT_USER_NAME','Admin'),'password'=>$password ?: 'password','is_group_admin'=>true,'is_active'=>true]);
         $this->seedRolesAndPermissions($user);
         $companies=collect([['name'=>'Main Trading Company','code'=>'MAIN'],['name'=>'Group Distribution Company','code'=>'DIST']])->map(fn($row)=>Company::firstOrCreate(['group_id'=>$group->id,'code'=>$row['code']],['name'=>$row['name'],'is_active'=>true]));
         $user->companies()->syncWithoutDetaching($companies->pluck('id'));

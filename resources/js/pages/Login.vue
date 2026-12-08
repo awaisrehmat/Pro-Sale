@@ -5,7 +5,7 @@ import api from '../services/api';
 import {setAuth} from '../services/auth';
 import AppIcon from '../components/common/AppIcon.vue';
 
-const email=ref('admin@example.com'),password=ref('password'),error=ref(''),loading=ref(false),showPassword=ref(false),router=useRouter();
+const email=ref(''),password=ref(''),error=ref(''),loading=ref(false),showPassword=ref(false),router=useRouter();
 const company=ref({company_name:'Stock Manager',company_tagline:'Simple business operations',company_address:'',company_logo_url:null});
 const companyMark=computed(()=>company.value.company_name?.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase()||'CO');
 onMounted(async()=>{try{const {data}=await api.get('/company-profile');company.value=data.data}catch{}});
