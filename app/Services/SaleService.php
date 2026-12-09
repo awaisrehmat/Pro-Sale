@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Domain\Accounting\Services\{AccountingPostingService, ChartOfAccountsService, PostingRuleEngine};
+use App\Domain\Accounting\ValueObjects\Money;
 use App\Models\{Payment, Product, Sale};
 use App\Support\Numbers;
 use App\Tenancy\FinancialYearContext;
@@ -11,12 +13,19 @@ use Illuminate\Validation\ValidationException;
 
 class SaleService
 {
-    public function __construct(private StockService $stock) {}
+    public function __construct(
+        private StockService $stock,
+        private ?AccountingPostingService $accounting = null,
+        private ?PostingRuleEngine $rules = null,
+        private ?ChartOfAccountsService $coa = null,
+    ) {}
 
     public function create(array $data, int $userId): Sale
     {
         return DB::transaction(function () use ($data, $userId) {
             app(FinancialYearService::class)->lockActive();
+            $this->coa()->ensureSeededForActiveCompany();
+
             $subtotal = 0.0;
             foreach ($data['items'] as $index => $item) {
                 $gross = round((float) $item['quantity'] * (float) $item['unit_price'], 2);
@@ -54,6 +63,7 @@ class SaleService
                 'created_by' => $userId,
             ]);
 
+            $cogsMinor = 0;
             foreach ($data['items'] as $item) {
                 $p = Product::query()->lockForUpdate()->where('is_active', true)->findOrFail($item['product_id']);
                 $qty = (float) $item['quantity'];
@@ -70,11 +80,49 @@ class SaleService
                     'line_total' => $line,
                     'unit_cost' => $p->average_cost,
                 ]);
+                $cogsMinor += Money::multiplyQuantityByUnitMinor($qty, Money::fromDecimal((float) $p->average_cost)->minor)->minor;
                 $this->stock->move($p, 0, $qty, 'sale', $sale, $sale->sale_number, (float) $p->average_cost, $userId, null, $data['sale_date']);
             }
 
+            // Double-entry GL posting: DR AR Control (+ Sales Discount) / CR Sales Revenue + Tax Payable, and DR COGS / CR Inventory Asset
+            $subtotalMinor = Money::fromDecimal($subtotal)->minor;
+            $discountMinor = Money::fromDecimal($headerDiscount)->minor;
+            $taxMinor = Money::fromDecimal($tax)->minor;
+            $grandTotalMinor = Money::fromDecimal($total)->minor;
+
+            if ($grandTotalMinor > 0 || $cogsMinor > 0) {
+                $tx = $this->accounting()->post(
+                    $this->rules()->buildFromRule(
+                        ruleCode: 'SALES_INVOICE_POST',
+                        amounts: [
+                            'grand_total' => $grandTotalMinor,
+                            'discount' => $discountMinor,
+                            'subtotal' => $subtotalMinor,
+                            'tax' => $taxMinor,
+                            'cogs' => $cogsMinor,
+                        ],
+                        context: [
+                            'customer_id' => $sale->customer_id,
+                            'source_document_type' => 'sale',
+                            'source_document_id' => $sale->id,
+                            'description' => "Sales invoice {$sale->sale_number}",
+                            'audit_snapshot' => [
+                                'sale_number' => $sale->sale_number,
+                                'customer_id' => $sale->customer_id,
+                                'grand_total_minor' => $grandTotalMinor,
+                                'cogs_minor' => $cogsMinor,
+                            ],
+                        ],
+                        postingDate: $data['sale_date'],
+                        idempotencyKey: "sale:{$sale->id}:v1",
+                        createdBy: $userId,
+                    )
+                );
+                $sale->update(['gl_transaction_id' => $tx->id]);
+            }
+
             if ($paid > 0) {
-                Payment::create([
+                $payment = Payment::create([
                     'payment_number' => Numbers::next('RV', $data['sale_date']),
                     'payment_date' => $data['sale_date'],
                     'payment_type' => 'customer_payment',
@@ -84,6 +132,30 @@ class SaleService
                     'payment_method' => $data['payment_method'],
                     'created_by' => $userId,
                 ]);
+
+                $paidMinor = Money::fromDecimal($paid)->minor;
+                $payTx = $this->accounting()->post(
+                    $this->rules()->buildFromRule(
+                        ruleCode: 'SALES_RECEIPT_POST',
+                        amounts: ['amount' => $paidMinor],
+                        context: [
+                            'customer_id' => $sale->customer_id,
+                            'payment_method' => $data['payment_method'],
+                            'source_document_type' => 'payment',
+                            'source_document_id' => $payment->id,
+                            'description' => "Customer receipt {$payment->payment_number} for {$sale->sale_number}",
+                            'audit_snapshot' => [
+                                'payment_number' => $payment->payment_number,
+                                'sale_id' => $sale->id,
+                                'amount_minor' => $paidMinor,
+                            ],
+                        ],
+                        postingDate: $data['sale_date'],
+                        idempotencyKey: "payment:{$payment->id}:v1",
+                        createdBy: $userId,
+                    )
+                );
+                $payment->update(['gl_transaction_id' => $payTx->id]);
             }
 
             return $sale->load('customer', 'items.product', 'payments');
@@ -94,7 +166,7 @@ class SaleService
     {
         return DB::transaction(function () use ($sale, $userId) {
             $year = app(FinancialYearService::class)->lockActive();
-            $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            $sale = Sale::query()->with('items', 'payments')->lockForUpdate()->findOrFail($sale->id);
             if ($sale->financial_year_id !== app(FinancialYearContext::class)->requireId()) {
                 throw ValidationException::withMessages(['status' => 'A sale from a closed fiscal year cannot be cancelled.']);
             }
@@ -112,10 +184,35 @@ class SaleService
                 $this->stock->move($p, (float) $item->quantity, 0, 'sale_cancellation', $sale, $sale->sale_number, (float) $item->unit_cost, $userId, null, $movementDate);
             }
 
+            foreach ($sale->payments as $payment) {
+                if (! $payment->is_reversed && $payment->gl_transaction_id) {
+                    $this->accounting()->reverseTransaction($payment->gl_transaction_id, "Sale {$sale->sale_number} cancelled", $userId, $movementDate);
+                }
+            }
+
+            if ($sale->gl_transaction_id) {
+                $this->accounting()->reverseTransaction($sale->gl_transaction_id, "Sale {$sale->sale_number} cancelled", $userId, $movementDate);
+            }
+
             $sale->payments()->update(['is_reversed' => true]);
             $sale->update(['status' => 'cancelled']);
 
             return $sale->fresh(['customer', 'items.product', 'payments']);
         });
+    }
+
+    private function accounting(): AccountingPostingService
+    {
+        return $this->accounting ??= app(AccountingPostingService::class);
+    }
+
+    private function rules(): PostingRuleEngine
+    {
+        return $this->rules ??= app(PostingRuleEngine::class);
+    }
+
+    private function coa(): ChartOfAccountsService
+    {
+        return $this->coa ??= app(ChartOfAccountsService::class);
     }
 }

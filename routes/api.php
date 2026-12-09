@@ -2,18 +2,23 @@
 
 use App\Http\Controllers\Api\{
     AuthController,
-    CompanySettingsController,
+    ChartOfAccountsController,
     CompanyAdministrationController,
+    CompanySettingsController,
     ExpenseController,
     FinancialYearController,
+    FiscalPeriodController,
+    GeneralLedgerController,
     OperationsController,
     PartyController,
+    PayrollController,
     PdfController,
-    ProductController,
+    ProcurementController,
     ProductCategoryController,
+    ProductController,
     TransactionController,
-    UserAdministrationController,
-    UnitOfMeasurementController
+    UnitOfMeasurementController,
+    UserAdministrationController
 };
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -159,5 +164,61 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::post('/', [UnitOfMeasurementController::class, 'store']);
         Route::put('{unit}', [UnitOfMeasurementController::class, 'update']);
         Route::delete('{unit}', [UnitOfMeasurementController::class, 'destroy']);
+    });
+
+    // ERP v2.0: Chart of Accounts, Fiscal Periods & General Ledger
+    Route::get('chart-of-accounts', [ChartOfAccountsController::class, 'index'])->middleware('permission:gl.view');
+    Route::get('posting-rules', [ChartOfAccountsController::class, 'postingRules'])->middleware('permission:gl.view');
+    Route::middleware('permission:gl.manage_coa')->group(function () {
+        Route::post('chart-of-accounts', [ChartOfAccountsController::class, 'store']);
+        Route::put('chart-of-accounts/{account}', [ChartOfAccountsController::class, 'update']);
+    });
+
+    Route::get('fiscal-periods', [FiscalPeriodController::class, 'index'])->middleware('permission:gl.view|fiscal_periods.manage');
+    Route::middleware('permission:fiscal_periods.manage')->prefix('fiscal-periods')->group(function () {
+        Route::post('{period}/soft-close', [FiscalPeriodController::class, 'softClose']);
+        Route::post('{period}/reopen', [FiscalPeriodController::class, 'reopen']);
+        Route::post('{period}/lock', [FiscalPeriodController::class, 'lock']);
+    });
+
+    Route::prefix('gl')->group(function () {
+        Route::middleware('permission:gl.view')->group(function () {
+            Route::get('transactions', [GeneralLedgerController::class, 'transactions']);
+            Route::get('transactions/{transaction}', [GeneralLedgerController::class, 'show']);
+            Route::get('trial-balance', [GeneralLedgerController::class, 'trialBalance']);
+            Route::get('account-ledger/{account}', [GeneralLedgerController::class, 'accountLedger']);
+            Route::get('income-statement', [GeneralLedgerController::class, 'incomeStatement']);
+            Route::get('balance-sheet', [GeneralLedgerController::class, 'balanceSheet']);
+            Route::get('reconciliation', [GeneralLedgerController::class, 'reconciliation']);
+        });
+        Route::post('journals', [GeneralLedgerController::class, 'postManualJournal'])->middleware('permission:gl.manual_journal');
+        Route::post('transactions/{transaction}/reverse', [GeneralLedgerController::class, 'reverse'])->middleware('permission:gl.reverse');
+    });
+
+    // ERP v2.0: 3-Way Procurement
+    Route::middleware('permission:procurement.manage')->group(function () {
+        Route::get('purchase-orders', [ProcurementController::class, 'purchaseOrders']);
+        Route::post('purchase-orders', [ProcurementController::class, 'createPurchaseOrder']);
+        Route::post('purchase-orders/{purchaseOrder}/approve', [ProcurementController::class, 'approvePurchaseOrder']);
+        Route::get('receiving-orders', [ProcurementController::class, 'receivingOrders']);
+        Route::post('receiving-orders', [ProcurementController::class, 'postReceivingOrder']);
+        Route::post('receiving-orders/{receivingOrder}/reverse', [ProcurementController::class, 'reverseReceivingOrder']);
+        Route::get('vendor-invoices', [ProcurementController::class, 'vendorInvoices']);
+        Route::post('vendor-invoices', [ProcurementController::class, 'verifyVendorInvoice']);
+        Route::post('vendor-invoices/{vendorInvoice}/pay', [ProcurementController::class, 'payVendorInvoice']);
+        Route::post('vendor-invoices/{vendorInvoice}/reverse', [ProcurementController::class, 'reverseVendorInvoice']);
+    });
+
+    // ERP v2.0: HR & Payroll Loans
+    Route::middleware('permission:payroll.manage')->group(function () {
+        Route::get('employees', [PayrollController::class, 'employees']);
+        Route::post('employees', [PayrollController::class, 'storeEmployee']);
+        Route::get('employee-loans', [PayrollController::class, 'loans']);
+        Route::post('employee-loans', [PayrollController::class, 'disburseLoan']);
+        Route::post('employee-loans/{loan}/reverse', [PayrollController::class, 'reverseLoan']);
+        Route::get('payroll-runs', [PayrollController::class, 'runs']);
+        Route::post('payroll-runs', [PayrollController::class, 'postRun']);
+        Route::post('payroll-runs/{payrollRun}/pay', [PayrollController::class, 'payRun']);
+        Route::post('payroll-runs/{payrollRun}/reverse', [PayrollController::class, 'reverseRun']);
     });
 });

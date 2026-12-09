@@ -15,6 +15,7 @@ class FinancialYearService
     {
         $active = FinancialYear::where('status', 'active')->orderByDesc('start_date')->first();
         if ($active) {
+            app(\App\Domain\Accounting\Services\FiscalPeriodService::class)->ensurePeriodsForYear($active);
             app(FinancialYearContext::class)->set($active);
 
             return $active;
@@ -43,6 +44,7 @@ class FinancialYearService
             return $created;
         });
 
+        app(\App\Domain\Accounting\Services\FiscalPeriodService::class)->ensurePeriodsForYear($year);
         app(FinancialYearContext::class)->set($year);
 
         return $year;
@@ -291,6 +293,10 @@ class FinancialYearService
             foreach ($preview['account_balances'] as $row) {
                 FinancialYearAccountBalance::create(['financial_year_id' => $next->id, 'account_key' => $row['account_key'], 'opening_balance' => $row['closing']]);
             }
+
+            $periodService = app(\App\Domain\Accounting\Services\FiscalPeriodService::class);
+            $periodService->lockAllForFinancialYear($year, $userId);
+            $periodService->ensurePeriodsForYear($next);
 
             app(FinancialYearContext::class)->set($next);
 
