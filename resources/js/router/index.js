@@ -3,6 +3,9 @@ import Login from '../pages/Login.vue';import Dashboard from '../pages/Dashboard
 import Companies from '../pages/Companies.vue';
 import Expenses from '../pages/Expenses.vue';
 import FinancialYears from '../pages/FinancialYears.vue';
+import ChartOfAccounts from '../pages/ChartOfAccounts.vue';
+import GeneralLedger from '../pages/GeneralLedger.vue';
+import FiscalPeriods from '../pages/FiscalPeriods.vue';
 const resources={products:'products.view',suppliers:'suppliers.view',customers:'customers.view',purchases:'purchases.view',sales:'sales.view','stock-movements':'stock.view'};
 const routes=[
  {path:'/login',component:Login},
@@ -13,6 +16,9 @@ const routes=[
  {path:'/expenses',component:Expenses,meta:{auth:true,permission:'expenses.view'}},
  {path:'/fiscal-years',component:FinancialYears,meta:{auth:true,permission:'financial_years.manage'}},
  {path:'/financial-years',redirect:'/fiscal-years'},
+ {path:'/chart-of-accounts',component:ChartOfAccounts,meta:{auth:true,permission:'gl.view'}},
+ {path:'/general-ledger',component:GeneralLedger,meta:{auth:true,permission:'gl.view'}},
+ {path:'/fiscal-periods',component:FiscalPeriods,meta:{auth:true,permission:'fiscal_periods.manage'}},
  {path:'/payments',redirect:'/payment-vouchers'},
  {path:'/purchases/new',component:TransactionForm,props:{type:'purchases'},meta:{auth:true,permission:'purchases.create'}},
  {path:'/sales/new',component:TransactionForm,props:{type:'sales'},meta:{auth:true,permission:'sales.create'}},
