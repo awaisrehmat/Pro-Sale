@@ -33,7 +33,7 @@ onMounted(load);
 
 <template>
 <div class="page-head">
- <div><span class="eyebrow">ERP v2.0 · Period controls</span><h1>Fiscal periods</h1><p class="page-subtitle">Monthly OPEN, SOFT_CLOSED, and permanently LOCKED accounting gates enforced at both service and database trigger levels.</p></div>
+ <div><span class="eyebrow">Accounting controls</span><h1>Fiscal periods</h1><p class="page-subtitle">Monthly OPEN, SOFT_CLOSED, and permanently LOCKED accounting gates enforced at both service and database trigger levels.</p></div>
 </div>
 
 <div v-if="notice" class="success-message">{{notice}}</div>

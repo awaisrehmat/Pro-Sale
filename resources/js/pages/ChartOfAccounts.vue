@@ -82,7 +82,7 @@ onMounted(()=>{defaults();load()});
 
 <template>
 <div class="page-head">
- <div><span class="eyebrow">ERP v2.0 · Double-entry structure</span><h1>Chart of accounts</h1><p class="page-subtitle">Hierarchical 1000–6000 account tree, control accounts, sub-ledger rules, and automated posting templates.</p></div>
+ <div><span class="eyebrow">Accounting structure</span><h1>Chart of accounts</h1><p class="page-subtitle">Hierarchical 1000–6000 account tree, control accounts, sub-ledger rules, and automated posting templates.</p></div>
  <div class="page-actions"><button v-if="tab==='coa'&&can('gl.manage_coa')" class="with-icon" @click="create"><AppIcon name="plus"/>New account</button></div>
 </div>
 

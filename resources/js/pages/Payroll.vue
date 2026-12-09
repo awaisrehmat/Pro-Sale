@@ -98,7 +98,7 @@ onMounted(loadAll);
 
 <template>
 <div class="page-head">
- <div><span class="eyebrow">ERP v2.0 · HR &amp; Payroll GL</span><h1>Payroll &amp; employee loans</h1><p class="page-subtitle">Employee advances with 1:1 sub-ledger control and automated payroll installment deductions.</p></div>
+ <div><span class="eyebrow">Human resources &amp; payroll</span><h1>Payroll &amp; employee loans</h1><p class="page-subtitle">Employee advances with 1:1 sub-ledger control and automated payroll installment deductions.</p></div>
  <div class="page-actions">
   <button v-if="tab==='employees'" class="with-icon" @click="openEmp"><AppIcon name="plus"/>Add employee</button>
   <button v-else-if="tab==='loans'" class="with-icon" @click="openLoan"><AppIcon name="plus"/>Disburse loan</button>

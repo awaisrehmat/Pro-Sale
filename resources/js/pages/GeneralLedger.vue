@@ -113,7 +113,7 @@ onMounted(async()=>{
 
 <template>
 <div class="page-head">
- <div><span class="eyebrow">ERP v2.0 · Immutable double-entry GL</span><h1>General ledger</h1><p class="page-subtitle">Auditable journal register, trial balance, financial statements, and live control reconciliation.</p></div>
+ <div><span class="eyebrow">Financial accounting</span><h1>General ledger</h1><p class="page-subtitle">Auditable journal register, trial balance, financial statements, and live control reconciliation.</p></div>
  <div class="page-actions"><button v-if="can('gl.manual_journal')" class="with-icon" @click="openManual"><AppIcon name="plus"/>Post manual journal</button></div>
 </div>
 

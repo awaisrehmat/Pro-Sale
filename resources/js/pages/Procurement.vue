@@ -155,7 +155,7 @@ onMounted(async()=>{
 
 <template>
 <div class="page-head">
- <div><span class="eyebrow">ERP v2.0 · 3-Way Match</span><h1>3-Way procurement</h1><p class="page-subtitle">Purchase Order (Memo) → Goods Receipt (DR Inventory / CR GRNI) → Vendor Invoice (DR GRNI ± PPV / CR AP Control).</p></div>
+ <div><span class="eyebrow">Supply chain &amp; payables</span><h1>Procurement</h1><p class="page-subtitle">Purchase orders, goods receipts (GRN), and 3-way matched vendor invoices with automatic price variance tracking.</p></div>
  <div class="page-actions">
   <button v-if="tab==='po'" class="with-icon" @click="openPoForm"><AppIcon name="plus"/>New PO</button>
   <button v-else-if="tab==='grn'" class="with-icon" @click="openGrnForm()"><AppIcon name="plus"/>Post goods receipt</button>
