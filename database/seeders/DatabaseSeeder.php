@@ -30,6 +30,8 @@ class DatabaseSeeder extends Seeder {
         Product::whereNull('unit_of_measurement_id')->get()->each(function(Product $product)use($unitAliases){$symbol=$unitAliases[strtolower($product->unit)]??$product->unit;$uom=UnitOfMeasurement::whereRaw('LOWER(symbol) = ?', [strtolower($symbol)])->first();if($uom)$product->update(['unit_of_measurement_id'=>$uom->id]);});
         $this->seedProductCategories();
         $this->seedExpenseCategories();
+        ChartOfAccountsSeeder::seedForActiveCompany();
+        PostingRulesSeeder::seedForActiveCompany();
         if($demo){
             $this->seedDemoData($user);
             $this->seedProductCategories();
@@ -50,6 +52,9 @@ class DatabaseSeeder extends Seeder {
             'payments.view', 'payments.create',
             'expenses.view', 'expenses.create', 'expenses.cancel', 'expenses.manage',
             'financial_years.manage',
+            'fiscal_periods.manage', 'fiscal_periods.post_soft_closed',
+            'gl.view', 'gl.manage_coa', 'gl.manual_journal', 'gl.reverse',
+            'procurement.manage', 'payroll.manage',
             'reports.view',
             'users.manage',
             'settings.manage',
