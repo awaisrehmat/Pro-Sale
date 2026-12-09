@@ -86,6 +86,7 @@ class CompanyAdministrationController extends Controller
 
                 \Database\Seeders\ChartOfAccountsSeeder::seedForActiveCompany();
                 \Database\Seeders\PostingRulesSeeder::seedForActiveCompany();
+                \Database\Seeders\HrFoundationSeeder::seedForActiveCompany();
 
                 return $company;
             });

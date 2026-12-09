@@ -9,6 +9,8 @@ use App\Http\Controllers\Api\{
     FinancialYearController,
     FiscalPeriodController,
     GeneralLedgerController,
+    HrEmployeeController,
+    HrSettingsController,
     OperationsController,
     PartyController,
     PayrollController,
@@ -209,7 +211,68 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::post('vendor-invoices/{vendorInvoice}/reverse', [ProcurementController::class, 'reverseVendorInvoice']);
     });
 
-    // ERP v2.0: HR & Payroll Loans
+    // HR & Employee Lifecycle
+    Route::prefix('hr')->group(function () {
+        Route::get('me', [HrEmployeeController::class, 'essProfile'])->middleware('permission:hr.ess');
+
+        Route::middleware('permission:hr.view')->group(function () {
+            Route::get('dashboard', [HrEmployeeController::class, 'dashboard']);
+            Route::get('settings/overview', [HrSettingsController::class, 'overview']);
+            Route::get('employees', [HrEmployeeController::class, 'index']);
+            Route::get('employees/{employee}', [HrEmployeeController::class, 'show']);
+            Route::get('employees/{employee}/certificate/pdf', [HrEmployeeController::class, 'certificatePdf']);
+        });
+
+        Route::middleware('permission:hr.manage')->group(function () {
+            Route::post('employees', [HrEmployeeController::class, 'store']);
+            Route::put('employees/{employee}', [HrEmployeeController::class, 'update']);
+            Route::post('employees/{employee}/status', [HrEmployeeController::class, 'changeStatus']);
+            Route::post('employees/{employee}/photo', [HrEmployeeController::class, 'uploadPhoto']);
+            Route::post('employees/{employee}/qualifications', [HrEmployeeController::class, 'storeQualification']);
+            Route::delete('employees/{employee}/qualifications/{qualification}', [HrEmployeeController::class, 'destroyQualification']);
+            Route::post('employees/{employee}/experiences', [HrEmployeeController::class, 'storeExperience']);
+            Route::delete('employees/{employee}/experiences/{experience}', [HrEmployeeController::class, 'destroyExperience']);
+            Route::post('employees/{employee}/documents', [HrEmployeeController::class, 'uploadDocument']);
+            Route::delete('employees/{employee}/documents/{document}', [HrEmployeeController::class, 'destroyDocument']);
+        });
+
+        Route::middleware('permission:hr.settings')->prefix('settings')->group(function () {
+            Route::post('departments', [HrSettingsController::class, 'storeDepartment']);
+            Route::put('departments/{department}', [HrSettingsController::class, 'updateDepartment']);
+            Route::delete('departments/{department}', [HrSettingsController::class, 'destroyDepartment']);
+
+            Route::post('designations', [HrSettingsController::class, 'storeDesignation']);
+            Route::put('designations/{designation}', [HrSettingsController::class, 'updateDesignation']);
+            Route::delete('designations/{designation}', [HrSettingsController::class, 'destroyDesignation']);
+
+            Route::post('locations', [HrSettingsController::class, 'storeLocation']);
+            Route::put('locations/{location}', [HrSettingsController::class, 'updateLocation']);
+            Route::delete('locations/{location}', [HrSettingsController::class, 'destroyLocation']);
+
+            Route::post('shifts', [HrSettingsController::class, 'storeShift']);
+            Route::put('shifts/{shift}', [HrSettingsController::class, 'updateShift']);
+            Route::delete('shifts/{shift}', [HrSettingsController::class, 'destroyShift']);
+
+            Route::post('holidays', [HrSettingsController::class, 'storeHoliday']);
+            Route::delete('holidays/{holiday}', [HrSettingsController::class, 'destroyHoliday']);
+
+            Route::post('leave-types', [HrSettingsController::class, 'storeLeaveType']);
+            Route::put('leave-types/{leaveType}', [HrSettingsController::class, 'updateLeaveType']);
+            Route::delete('leave-types/{leaveType}', [HrSettingsController::class, 'destroyLeaveType']);
+
+            Route::post('warning-reasons', [HrSettingsController::class, 'storeWarningReason']);
+            Route::delete('warning-reasons/{warningReason}', [HrSettingsController::class, 'destroyWarningReason']);
+
+            Route::post('tax-slabs', [HrSettingsController::class, 'storeTaxSlab']);
+            Route::delete('tax-slabs/{taxSlab}', [HrSettingsController::class, 'destroyTaxSlab']);
+
+            Route::post('biometric-devices', [HrSettingsController::class, 'storeBiometricDevice']);
+            Route::put('biometric-devices/{device}', [HrSettingsController::class, 'updateBiometricDevice']);
+            Route::delete('biometric-devices/{device}', [HrSettingsController::class, 'destroyBiometricDevice']);
+        });
+    });
+
+    // Payroll & Employee Loans
     Route::middleware('permission:payroll.manage')->group(function () {
         Route::get('employees', [PayrollController::class, 'employees']);
         Route::post('employees', [PayrollController::class, 'storeEmployee']);

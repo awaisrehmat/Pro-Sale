@@ -15,12 +15,18 @@ const groups=[
  {label:'Operations',links:[['/purchases','purchase','Purchases','purchases.view'],['/sales','sale','Sales','sales.view'],['/expenses','expense','Expenses','expenses.view'],['/payment-vouchers','payment-out','Payment vouchers','payments.view'],['/receipt-vouchers','receipt','Receipt vouchers','payments.view']]},
  {label:'Directory',links:[['/products','product','Products','products.view'],['/suppliers','supplier','Suppliers','suppliers.view'],['/customers','customer','Customers','customers.view']]},
  {label:'Insights',links:[['/stock-movements','stock','Stock ledger','stock.view'],['/reports','report','Reports','reports.view']]},
- {label:'Accounting',links:[['/general-ledger','ledger','General ledger','gl.view'],['/chart-of-accounts','shield','Chart of accounts','gl.view'],['/fiscal-periods','lock','Fiscal periods','fiscal_periods.manage'],['/procurement','purchase','Procurement','procurement.manage'],['/payroll','customer','Payroll & loans','payroll.manage']]},
+ {label:'Human Resources',links:[['/hr','briefcase','HR dashboard','hr.view'],['/hr/employees','customer','Employees','hr.view'],['/hr/settings','settings','HR configuration','hr.settings'],['/payroll','payment','Payroll & loans','payroll.manage'],['/my-hr','award','My HR portal','hr.ess']]},
+ {label:'Accounting',links:[['/general-ledger','ledger','General ledger','gl.view'],['/chart-of-accounts','shield','Chart of accounts','gl.view'],['/fiscal-periods','lock','Fiscal periods','fiscal_periods.manage'],['/procurement','purchase','Procurement','procurement.manage']]},
  {label:'Administration',links:[['/users','customer','User administration','users.manage'],['/company-settings','settings','Company settings','settings.manage'],['/product-settings','product','Product settings','settings.manage'],['/fiscal-years','calendar','Fiscal years','financial_years.manage']]},
  {label:'Group',links:[['/companies','settings','Companies','companies.manage']]},
 ];
 const visibleGroups=computed(()=>groups.map(group=>({...group,links:group.links.filter(link=>permissionList.value.includes(link[3]))})).filter(group=>group.links.length));
-const title=computed(()=>groups.flatMap(g=>g.links).find(link=>link[0]===route.path)?.[2]||company.value.company_name);
+const title=computed(()=>{
+ const exact=groups.flatMap(g=>g.links).find(link=>link[0]===route.path)?.[2];
+ if(exact)return exact;
+ if(route.path.startsWith('/hr/employees/'))return 'Employee 360° Profile';
+ return company.value.company_name;
+});
 async function logout(){try{await api.post('/logout')}finally{clearAuth();router.push('/login')}}
 async function changeCompany(event){const selected=authCompanies.value.find(item=>String(item.id)===event.target.value);if(!selected)return;selectCompany(selected);company.value={company_name:selected.name,company_tagline:'Business operations'};try{const {data}=await api.get('/user');setAuth({token:authToken.value,...data.data});company.value=data.data.company_profile||company.value}catch{}router.go(0)}
 onMounted(async()=>{
