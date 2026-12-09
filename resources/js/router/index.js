@@ -3,6 +3,16 @@ import Login from '../pages/Login.vue';import Dashboard from '../pages/Dashboard
 import Companies from '../pages/Companies.vue';
 import Expenses from '../pages/Expenses.vue';
 import FinancialYears from '../pages/FinancialYears.vue';
+import ChartOfAccounts from '../pages/ChartOfAccounts.vue';
+import GeneralLedger from '../pages/GeneralLedger.vue';
+import FiscalPeriods from '../pages/FiscalPeriods.vue';
+import Procurement from '../pages/Procurement.vue';
+import Payroll from '../pages/Payroll.vue';
+import HrDashboard from '../pages/hr/HrDashboard.vue';
+import HrEmployees from '../pages/hr/HrEmployees.vue';
+import HrEmployeeProfile from '../pages/hr/HrEmployeeProfile.vue';
+import HrSettings from '../pages/hr/HrSettings.vue';
+import HrSelfService from '../pages/hr/HrSelfService.vue';
 const resources={products:'products.view',suppliers:'suppliers.view',customers:'customers.view',purchases:'purchases.view',sales:'sales.view','stock-movements':'stock.view'};
 const routes=[
  {path:'/login',component:Login},
@@ -13,6 +23,16 @@ const routes=[
  {path:'/expenses',component:Expenses,meta:{auth:true,permission:'expenses.view'}},
  {path:'/fiscal-years',component:FinancialYears,meta:{auth:true,permission:'financial_years.manage'}},
  {path:'/financial-years',redirect:'/fiscal-years'},
+ {path:'/chart-of-accounts',component:ChartOfAccounts,meta:{auth:true,permission:'gl.view'}},
+ {path:'/general-ledger',component:GeneralLedger,meta:{auth:true,permission:'gl.view'}},
+ {path:'/fiscal-periods',component:FiscalPeriods,meta:{auth:true,permission:'fiscal_periods.manage'}},
+ {path:'/procurement',component:Procurement,meta:{auth:true,permission:'procurement.manage'}},
+ {path:'/payroll',component:Payroll,meta:{auth:true,permission:'payroll.manage'}},
+ {path:'/hr',component:HrDashboard,meta:{auth:true,permission:'hr.view'}},
+ {path:'/hr/employees',component:HrEmployees,meta:{auth:true,permission:'hr.view'}},
+ {path:'/hr/employees/:id',component:HrEmployeeProfile,meta:{auth:true,permission:'hr.view'}},
+ {path:'/hr/settings',component:HrSettings,meta:{auth:true,permission:'hr.settings'}},
+ {path:'/my-hr',component:HrSelfService,meta:{auth:true,permission:'hr.ess'}},
  {path:'/payments',redirect:'/payment-vouchers'},
  {path:'/purchases/new',component:TransactionForm,props:{type:'purchases'},meta:{auth:true,permission:'purchases.create'}},
  {path:'/sales/new',component:TransactionForm,props:{type:'sales'},meta:{auth:true,permission:'sales.create'}},

@@ -1,0 +1,12 @@
+# Enterprise HR & Payroll Module — Architecture & Delivery Plan
+
+Complete commercial-grade Human Resources & Payroll Suite inside Pro-Sale, covering `sag-erp`'s full HRMS/Payroll business logic plus immutable double-entry GL integration, automated progressive tax/EOBI/PF, attendance-to-payroll policy engine, 5-stage approval pipeline, FPDF official documents, and Employee Self-Service.
+
+## 6 Testable Delivery Chunks
+
+1. **Chunk 1 — HR Foundation, Org Structure & Employee 360°:** Departments (w/ HOD), Designations, Locations, Shifts & Grace Policies, Holidays, Leave Types, Warning Reasons, Tax Slabs; Complete Employee Master + Qualifications + Experience + Document Uploads (w/ expiry tracking); HR Settings, Employees Directory, Employee 360° Profile & HR Executive Dashboard UI.
+2. **Chunk 2 — Attendance, Shifts, Rosters, BioTime & Overtime:** Roster assignment, Daily Attendance (`Present/Late/Half-Day/Absent/On Leave/Holiday/Rest`), ZKTeco BioTime API sync + CSV Punch Import, Approved-Leave Conflict Guard, Time Adjustments & Overtime Approval Workflows; Attendance & Shifts UI.
+3. **Chunk 3 — Leave Management, Escalating Warnings & Performance Appraisals:** Leave Quotas & Carry-Forward, Gender & Overlap Guards, `Pending → HOD → HR` approval workflow; Auto-escalating Warnings (`First → Second → Terminated`) + FPDF Warning Letter PDF; Custom KPI Evaluation Form Builder & Appraisal Cycles; Leaves & Warnings/Appraisals UI.
+4. **Chunk 4 — 5-Stage Payroll Pipeline, Components, Loans & Automated GL:** Allowances/Fuel/Welfare/Bonuses/Arrears/Fines/EOBI/PF, Progressive Tax Slabs, Attendance-to-Payroll Auto-Calculation, 5-Stage Stepper (`Generate → HR Approve → Finance Approve [GL] → Bank/Cash Distribution [GL] → Held/Pending`), Loan/Advance Approval & Early Cash Return, FPDF Payslips & Bank Advice CSV; Payroll Workspace, Components & Loans UI.
+5. **Chunk 5 — Resignation, Exit Clearance & Final Settlement:** Resignation/Termination, Multi-Department Clearance Checklist (IT/Finance/Admin/HOD), Gratuity + Leave Encashment + Loan Recovery Settlement Calculator, Cash/Bank Split GL Payout, FPDF Final Settlement & Experience Certificate PDFs; Final Settlements UI.
+6. **Chunk 6 — HR & Payroll Reports Hub + Full Verification:** 12+ filterable/printable/CSV reports (Directory, Hires, Turnover, HODs, Attendance Daily/Individual/Absent/Payroll, Leave Balances/Details, Loan Ledger, Company Salary Sheet, Bank Advice, Cash Distribution) + Full PHPUnit Suite & Live MySQL 8.4 Verification.

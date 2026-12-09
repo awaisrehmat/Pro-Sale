@@ -84,6 +84,10 @@ class CompanyAdministrationController extends Controller
                     ExpenseCategory::create(['name' => $expenseCategory, 'is_active' => true]);
                 }
 
+                \Database\Seeders\ChartOfAccountsSeeder::seedForActiveCompany();
+                \Database\Seeders\PostingRulesSeeder::seedForActiveCompany();
+                \Database\Seeders\HrFoundationSeeder::seedForActiveCompany();
+
                 return $company;
             });
         } finally {

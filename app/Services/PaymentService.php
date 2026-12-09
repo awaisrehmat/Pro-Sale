@@ -1,10 +1,14 @@
 <?php
+
 namespace App\Services;
-use App\Models\{Customer,Payment,Purchase,Sale,Supplier};
+
+use App\Domain\Accounting\Services\{AccountingPostingService, ChartOfAccountsService, PostingRuleEngine};
+use App\Domain\Accounting\ValueObjects\Money;
+use App\Models\{Customer, Payment, Purchase, Sale, Supplier};
 use App\Support\Numbers;
+use App\Tenancy\FinancialYearContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use App\Tenancy\FinancialYearContext;
 
 class PaymentService
 {
@@ -12,6 +16,8 @@ class PaymentService
     {
         return DB::transaction(function () use ($data, $userId) {
             app(FinancialYearService::class)->lockActive();
+            app(ChartOfAccountsService::class)->ensureSeededForActiveCompany();
+
             $amount = round((float) $data['amount'], 2);
             $document = null;
             $year = app(FinancialYearContext::class)->financialYear();
@@ -67,6 +73,32 @@ class PaymentService
                     'payment_status' => $due <= 0 ? 'paid' : 'partial',
                 ]);
             }
+
+            $isSupplier = $data['payment_type'] === 'supplier_payment';
+            $amountMinor = Money::fromDecimal($amount)->minor;
+            $tx = app(AccountingPostingService::class)->post(
+                app(PostingRuleEngine::class)->buildFromRule(
+                    ruleCode: $isSupplier ? 'PROC_VENDOR_PAYMENT' : 'SALES_RECEIPT_POST',
+                    amounts: ['amount' => $amountMinor],
+                    context: [
+                        'supplier_id' => $payment->supplier_id,
+                        'customer_id' => $payment->customer_id,
+                        'payment_method' => $payment->payment_method,
+                        'source_document_type' => 'payment',
+                        'source_document_id' => $payment->id,
+                        'description' => ($isSupplier ? 'Payment voucher ' : 'Receipt voucher ').$payment->payment_number,
+                        'audit_snapshot' => [
+                            'payment_number' => $payment->payment_number,
+                            'payment_type' => $payment->payment_type,
+                            'amount_minor' => $amountMinor,
+                        ],
+                    ],
+                    postingDate: $data['payment_date'],
+                    idempotencyKey: "payment:{$payment->id}:v1",
+                    createdBy: $userId,
+                )
+            );
+            $payment->update(['gl_transaction_id' => $tx->id]);
 
             return $payment->load('supplier', 'customer', 'purchase', 'sale');
         });
