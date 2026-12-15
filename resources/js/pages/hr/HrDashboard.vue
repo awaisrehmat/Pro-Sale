@@ -26,6 +26,8 @@ const data = ref({
         ess_enabled_count: 0,
         avg_profile_completion: 100,
     },
+    today_attendance: { date: '', total: 0, present: 0, late: 0, absent: 0, leave: 0, holiday: 0, weekly_off: 0, exempted: 0, attendance_rate: 0 },
+    department_attendance: [],
     compliance: {
         score: 100,
         grade: 'Excellent',
@@ -124,6 +126,11 @@ function goEmployees(query = {}) {
     router.push({ path: '/hr/employees', query });
 }
 
+function goAttendance(query = {}) {
+    const today = data.value.today_attendance?.date;
+    router.push({ path: '/hr/attendance', query: { ...(today ? { from_date: today, to_date: today } : {}), ...query } });
+}
+
 function handleIssueClick(issue) {
     if (issue.filter?.status) {
         goEmployees({ status: issue.filter.status });
@@ -164,6 +171,12 @@ onMounted(load);
                 </div>
             </div>
             <div class="hrd-toolbar__actions">
+                <RouterLink v-if="can('hr.attendance')" to="/hr/attendance" class="hrd-btn-ghost">
+                    <AppIcon name="calendar" :size="14" /> Attendance
+                </RouterLink>
+                <RouterLink v-if="can('hr.attendance')" to="/hr/rosters" class="hrd-btn-ghost">
+                    <AppIcon name="briefcase" :size="14" /> Rosters
+                </RouterLink>
                 <RouterLink to="/hr/org-chart" class="hrd-btn-ghost">
                     <AppIcon name="building" :size="14" /> Org Chart
                 </RouterLink>
@@ -237,6 +250,88 @@ onMounted(load);
                         <span class="hrd-kpi__hint">CNIC, probation &amp; contracts</span>
                     </span>
                 </button>
+            </section>
+
+            <!-- Today's Attendance Pulse + Attendance by Department (SAG-ERP signature) -->
+            <section class="hrd-grid-8-4">
+                <div class="hrd-card">
+                    <div class="hrd-card__head">
+                        <div>
+                            <h2 class="hrd-card__title"><AppIcon name="calendar" :size="16" /> Today's Attendance Pulse</h2>
+                            <p class="hrd-card__sub">Live presence across the company · {{ data.today_attendance?.date || 'Today' }} ({{ data.today_attendance?.attendance_rate || 0 }}% presence rate)</p>
+                        </div>
+                        <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 11px" @click="goAttendance()">
+                            Open Register →
+                        </button>
+                    </div>
+                    <div class="hrd-card__body">
+                        <div v-if="data.today_attendance?.total > 0" class="att-tiles-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+                            <button type="button" class="att-tile att-tile--p" @click="goAttendance({ status: 'P' })">
+                                <span class="att-tile__val">{{ data.today_attendance.present }}</span>
+                                <span class="att-tile__lbl">Present</span>
+                            </button>
+                            <button type="button" class="att-tile att-tile--l" @click="goAttendance({ status: 'L' })">
+                                <span class="att-tile__val">{{ data.today_attendance.late }}</span>
+                                <span class="att-tile__lbl">Late</span>
+                            </button>
+                            <button type="button" class="att-tile att-tile--a" @click="goAttendance({ status: 'A' })">
+                                <span class="att-tile__val">{{ data.today_attendance.absent }}</span>
+                                <span class="att-tile__lbl">Absent</span>
+                            </button>
+                            <button type="button" class="att-tile att-tile--le" @click="goAttendance({ status: 'LE' })">
+                                <span class="att-tile__val">{{ data.today_attendance.leave }}</span>
+                                <span class="att-tile__lbl">On Leave</span>
+                            </button>
+                            <button type="button" class="att-tile att-tile--h" @click="goAttendance({ status: 'H' })">
+                                <span class="att-tile__val">{{ data.today_attendance.holiday }}</span>
+                                <span class="att-tile__lbl">Holiday</span>
+                            </button>
+                            <button type="button" class="att-tile att-tile--wo" @click="goAttendance({ status: 'WO' })">
+                                <span class="att-tile__val">{{ data.today_attendance.weekly_off }}</span>
+                                <span class="att-tile__lbl">Weekly Off</span>
+                            </button>
+                            <button type="button" class="att-tile att-tile--e" @click="goAttendance({ status: 'E' })">
+                                <span class="att-tile__val">{{ data.today_attendance.exempted }}</span>
+                                <span class="att-tile__lbl">Exempted</span>
+                            </button>
+                            <button type="button" class="att-tile" @click="goAttendance()">
+                                <span class="att-tile__val" style="color: #5b52e5">{{ data.today_attendance.total }}</span>
+                                <span class="att-tile__lbl">Total Marked</span>
+                            </button>
+                        </div>
+                        <div v-else class="empty-state" style="padding: 24px">
+                            <strong>Today's attendance has not been synced yet</strong>
+                            <span>Open Attendance Register to sync BioTime, import CSV punches, or generate today's sheet.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hrd-card">
+                    <div class="hrd-card__head">
+                        <div>
+                            <h2 class="hrd-card__title"><AppIcon name="building" :size="16" /> Attendance by Department</h2>
+                            <p class="hrd-card__sub">Today's presence per department</p>
+                        </div>
+                    </div>
+                    <div class="hrd-card__body hrd-card__body--flush">
+                        <table>
+                            <thead><tr><th>Department</th><th class="number">Present</th><th class="number">Absent</th><th style="width: 110px">Rate</th></tr></thead>
+                            <tbody>
+                                <tr v-for="row in data.department_attendance" :key="'da-' + row.id" class="hrd-row-click" @click="goAttendance({ department_id: row.id })">
+                                    <td><strong>{{ row.name }}</strong></td>
+                                    <td class="number" style="color: #16a34a; font-weight: 700">{{ row.present }}</td>
+                                    <td class="number" style="color: #dc2626; font-weight: 700">{{ row.absent }}</td>
+                                    <td>
+                                        <div class="hr-comp-meter" style="min-width: 80px">
+                                            <div class="hr-comp-track"><div class="hr-comp-fill high" :style="{ width: row.rate + '%' }"></div></div>
+                                            <small style="color: #6c7589">{{ row.rate }}%</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
 
             <!-- Compliance Center (SAG-ERP Signature Feature, Upgraded) -->

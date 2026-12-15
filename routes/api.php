@@ -9,7 +9,9 @@ use App\Http\Controllers\Api\{
     FinancialYearController,
     FiscalPeriodController,
     GeneralLedgerController,
+    HrAttendanceController,
     HrEmployeeController,
+    HrRosterController,
     HrSettingsController,
     OperationsController,
     PartyController,
@@ -213,7 +215,11 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
 
     // HR & Employee Lifecycle
     Route::prefix('hr')->group(function () {
-        Route::get('me', [HrEmployeeController::class, 'essProfile'])->middleware('permission:hr.ess');
+        Route::middleware('permission:hr.ess')->group(function () {
+            Route::get('me', [HrEmployeeController::class, 'essProfile']);
+            Route::get('me/attendance', [HrAttendanceController::class, 'essAttendance']);
+            Route::post('me/time-adjustments', [HrAttendanceController::class, 'essStoreTimeAdjustment']);
+        });
 
         Route::middleware('permission:hr.view')->group(function () {
             Route::get('dashboard', [HrEmployeeController::class, 'dashboard']);
@@ -222,6 +228,36 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('employees', [HrEmployeeController::class, 'index']);
             Route::get('employees/{employee}', [HrEmployeeController::class, 'show']);
             Route::get('employees/{employee}/certificate/pdf', [HrEmployeeController::class, 'certificatePdf']);
+        });
+
+        Route::middleware('permission:hr.attendance')->group(function () {
+            // Rosters & Enrollment
+            Route::get('rosters', [HrRosterController::class, 'index']);
+            Route::post('rosters', [HrRosterController::class, 'store']);
+            Route::put('rosters/{roster}', [HrRosterController::class, 'update']);
+            Route::delete('rosters/{roster}', [HrRosterController::class, 'destroy']);
+            Route::get('rosters/enrollments', [HrRosterController::class, 'enrollmentWorkspace']);
+            Route::post('rosters/enrollments/bulk', [HrRosterController::class, 'bulkEnroll']);
+            Route::delete('rosters/enrollments/{enrollment}', [HrRosterController::class, 'unenroll']);
+
+            // Grace Periods
+            Route::get('grace-periods', [HrRosterController::class, 'gracePeriods']);
+            Route::put('grace-periods/{gracePeriod}', [HrRosterController::class, 'updateGracePeriod']);
+            Route::post('grace-periods/bulk', [HrRosterController::class, 'bulkUpdateGracePeriods']);
+
+            // Attendance Register, BioTime Sync & CSV Import
+            Route::get('attendance', [HrAttendanceController::class, 'index']);
+            Route::post('attendance/mark', [HrAttendanceController::class, 'mark']);
+            Route::post('attendance/generate', [HrAttendanceController::class, 'generateSheet']);
+            Route::post('attendance/import-csv', [HrAttendanceController::class, 'importCsv']);
+            Route::post('attendance/sync-biotime', [HrAttendanceController::class, 'syncBioTime']);
+
+            // Time Adjustments & Overtime
+            Route::get('time-adjustments', [HrAttendanceController::class, 'timeAdjustments']);
+            Route::post('time-adjustments', [HrAttendanceController::class, 'storeTimeAdjustment']);
+            Route::post('time-adjustments/{adjustment}/decide', [HrAttendanceController::class, 'decideTimeAdjustment']);
+            Route::get('overtime', [HrAttendanceController::class, 'overtime']);
+            Route::post('overtime/{record}/decide', [HrAttendanceController::class, 'decideOvertime']);
         });
 
         Route::middleware('permission:hr.manage')->group(function () {

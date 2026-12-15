@@ -342,6 +342,9 @@ onMounted(load);
                     <button :class="{ active: activeTab === 'financials' }" @click="activeTab = 'financials'">
                         <AppIcon name="ledger" :size="14" /> Salary &amp; Loans
                     </button>
+                    <button :class="{ active: activeTab === 'attendance' }" @click="activeTab = 'attendance'">
+                        <AppIcon name="calendar" :size="14" /> Attendance &amp; Roster ({{ emp.attendance_records?.length || 0 }})
+                    </button>
                     <button :class="{ active: activeTab === 'audit' }" @click="activeTab = 'audit'">
                         <AppIcon name="calendar" :size="14" /> Timeline ({{ emp.status_logs?.length || 0 }})
                     </button>
@@ -589,6 +592,62 @@ onMounted(load);
                                         <td class="number">{{ fmtMoney(ln.monthly_installment_minor) }}</td>
                                         <td class="number"><strong>{{ fmtMoney(ln.balance_minor) }}</strong></td>
                                         <td><span class="status" :class="ln.status === 'CLOSED' ? 'success' : 'info'">{{ ln.status }}</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Tab: Attendance & Active Roster -->
+                <div v-if="activeTab === 'attendance'" style="display: grid; gap: 16px">
+                    <section class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head">
+                            <div>
+                                <h2 class="hrd-card__title">Active Shift Roster</h2>
+                                <p class="hrd-card__sub">
+                                    {{ emp.active_roster_enrollment?.roster ? `${emp.active_roster_enrollment.roster.name} (${emp.active_roster_enrollment.roster.code})` : 'Using default employee shift (not enrolled in a custom roster)' }}
+                                </p>
+                            </div>
+                            <RouterLink to="/hr/rosters" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 11px">Manage Rosters →</RouterLink>
+                        </div>
+                        <div v-if="emp.active_roster_enrollment?.roster?.weekly_schedule" class="hrd-card__body">
+                            <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; text-align: center">
+                                <div v-for="day in ['mon','tue','wed','thu','fri','sat','sun']" :key="day" class="hr-info-item" style="padding: 8px">
+                                    <span>{{ day.toUpperCase() }}</span>
+                                    <div style="margin-top: 5px">
+                                        <span class="roster-day-badge" :class="emp.active_roster_enrollment.roster.weekly_schedule[day]?.off ? 'roster-day-off' : 'roster-day-on'">
+                                            {{ emp.active_roster_enrollment.roster.weekly_schedule[day]?.off ? 'Off' : `${emp.active_roster_enrollment.roster.weekly_schedule[day]?.start}–${emp.active_roster_enrollment.roster.weekly_schedule[day]?.end}` }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head">
+                            <div><h2 class="hrd-card__title">Recent Attendance Log (Last 30 Days)</h2><p class="hrd-card__sub">Check-in/out times, late minutes, grace used, and overtime</p></div>
+                        </div>
+                        <div class="hrd-card__body hrd-card__body--flush">
+                            <div v-if="!emp.attendance_records?.length" class="empty-state">No attendance records recorded yet.</div>
+                            <table v-else>
+                                <thead><tr><th>Date</th><th>Schedule</th><th>Check In / Out</th><th>Late / OT</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr v-for="ar in emp.attendance_records" :key="ar.id">
+                                        <td><strong>{{ fmtDate(ar.attendance_date) }}</strong></td>
+                                        <td>{{ ar.scheduled_in ? `${ar.scheduled_in} – ${ar.scheduled_out}` : 'Off / Holiday' }}</td>
+                                        <td>
+                                            <span class="att-time-pill" :class="ar.check_in ? 'in' : 'empty'">{{ ar.check_in ? String(ar.check_in).slice(11, 16) : '--:--' }}</span>
+                                            <span style="margin: 0 4px">/</span>
+                                            <span class="att-time-pill" :class="ar.check_out ? 'out' : 'empty'">{{ ar.check_out ? String(ar.check_out).slice(11, 16) : '--:--' }}</span>
+                                        </td>
+                                        <td>
+                                            <span v-if="ar.late_minutes" style="color: #d97706; font-weight: 700">Late {{ ar.late_minutes }}m </span>
+                                            <span v-if="ar.overtime_minutes" style="color: #5b52e5; font-weight: 700">OT {{ ar.overtime_minutes }}m ({{ ar.overtime_status }})</span>
+                                            <span v-if="!ar.late_minutes && !ar.overtime_minutes" style="color: #6c7589">—</span>
+                                        </td>
+                                        <td><span class="status" :class="ar.status === 'P' ? 'success' : ar.status === 'A' ? 'danger' : ar.status === 'L' ? 'warning' : 'info'">{{ ar.status }}</span></td>
                                     </tr>
                                 </tbody>
                             </table>

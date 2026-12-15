@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\{
     Employee,
+    HrAttendanceRecord,
     HrDepartment,
     HrDesignation,
     HrEmployeeDocument,
@@ -218,6 +219,38 @@ class HrEmployeeController extends Controller
             ->limit(8)
             ->get();
 
+        // Today's Live Attendance Pulse + Department Presence Breakdown
+        $todayRecords = HrAttendanceRecord::with('employee:id,department_id')
+            ->whereDate('attendance_date', $today->toDateString())
+            ->get();
+        $attPresent = $todayRecords->whereIn('status', ['P', 'HD'])->count();
+        $attLate = $todayRecords->where('status', 'L')->count();
+        $attAbsent = $todayRecords->where('status', 'A')->count();
+        $attLeave = $todayRecords->where('status', 'LE')->count();
+        $attHoliday = $todayRecords->where('status', 'H')->count();
+        $attWeeklyOff = $todayRecords->where('status', 'WO')->count();
+        $attExempted = $todayRecords->where('status', 'E')->count();
+        $attTotal = $todayRecords->count();
+        $attRate = $attTotal > 0 ? round((($attPresent + $attLate + $attExempted) / $attTotal) * 100, 1) : 0;
+
+        $deptAttendance = $departments->map(function (array $dept) use ($todayRecords) {
+            $deptRecs = $todayRecords->filter(fn ($r) => (int) ($r->employee?->department_id ?? 0) === (int) $dept['id']);
+            $present = $deptRecs->whereIn('status', ['P', 'L', 'HD', 'E'])->count();
+            $absent = $deptRecs->where('status', 'A')->count();
+            $leave = $deptRecs->where('status', 'LE')->count();
+            $total = max($dept['headcount'], $deptRecs->count());
+
+            return [
+                'id' => $dept['id'],
+                'name' => $dept['name'],
+                'total' => $total,
+                'present' => $present,
+                'absent' => $absent,
+                'leave' => $leave,
+                'rate' => $total > 0 ? round(($present / $total) * 100) : 0,
+            ];
+        })->values();
+
         return $this->ok([
             'summary' => [
                 ...$statusCounts,
@@ -228,6 +261,19 @@ class HrEmployeeController extends Controller
                 'ess_enabled_count' => $activeEmployees->whereNotNull('user_id')->count(),
                 'avg_profile_completion' => $avgCompletion,
             ],
+            'today_attendance' => [
+                'date' => $today->toDateString(),
+                'total' => $attTotal,
+                'present' => $attPresent,
+                'late' => $attLate,
+                'absent' => $attAbsent,
+                'leave' => $attLeave,
+                'holiday' => $attHoliday,
+                'weekly_off' => $attWeeklyOff,
+                'exempted' => $attExempted,
+                'attendance_rate' => $attRate,
+            ],
+            'department_attendance' => $deptAttendance,
             'compliance' => [
                 'score' => $complianceScore,
                 'grade' => $complianceGrade,
@@ -415,6 +461,8 @@ class HrEmployeeController extends Controller
             'statusLogs.actor:id,name',
             'loans',
             'payrollItems.payrollRun',
+            'activeRosterEnrollment.roster',
+            'attendanceRecords' => fn ($q) => $q->limit(30),
             'user:id,name,email,is_active',
         ]);
 

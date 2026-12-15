@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Hr\Services\AttendanceEngineService;
 use App\Models\{
     Employee,
+    HrAttendanceRecord,
     HrDepartment,
     HrDesignation,
     HrEmployeeExperience,
@@ -12,11 +14,15 @@ use App\Models\{
     HrHoliday,
     HrLeaveType,
     HrLocation,
+    HrRoster,
+    HrRosterEnrollment,
     HrShift,
     HrTaxSlab,
+    HrTimeAdjustment,
     HrWarningReason,
     User
 };
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
 class HrFoundationSeeder extends Seeder
@@ -499,6 +505,131 @@ class HrFoundationSeeder extends Seeder
                     $emp->update(['reporting_manager_id' => $created[$row['manager_code']]->id]);
                 }
             }
+        }
+
+        // Seed default weekly rosters, enrollments & recent attendance records
+        self::seedDemoRostersAndAttendance($created, $actor);
+    }
+
+    public static function seedDemoRostersAndAttendance(array $employeesByCode, ?User $actor = null): void
+    {
+        $genShift = HrShift::where('code', 'GEN')->first();
+        $whShift = HrShift::where('code', 'WH-DAY')->first();
+
+        $officeRoster = HrRoster::firstOrCreate(
+            ['code' => 'RST-OFFICE'],
+            [
+                'name' => 'Head Office Standard (Mon–Fri)',
+                'default_shift_id' => $genShift?->id,
+                'weekly_schedule' => [
+                    'mon' => ['off' => false, 'start' => '09:00', 'end' => '18:00'],
+                    'tue' => ['off' => false, 'start' => '09:00', 'end' => '18:00'],
+                    'wed' => ['off' => false, 'start' => '09:00', 'end' => '18:00'],
+                    'thu' => ['off' => false, 'start' => '09:00', 'end' => '18:00'],
+                    'fri' => ['off' => false, 'start' => '09:00', 'end' => '18:00'],
+                    'sat' => ['off' => true, 'start' => null, 'end' => null],
+                    'sun' => ['off' => true, 'start' => null, 'end' => null],
+                ],
+                'grace_in_minutes' => 15,
+                'grace_out_minutes' => 10,
+                'description' => 'Standard 5-day corporate office roster',
+                'is_active' => true,
+            ]
+        );
+
+        $opsRoster = HrRoster::firstOrCreate(
+            ['code' => 'RST-OPS'],
+            [
+                'name' => 'Operations & Warehouse (Mon–Sat)',
+                'default_shift_id' => $whShift?->id ?? $genShift?->id,
+                'weekly_schedule' => [
+                    'mon' => ['off' => false, 'start' => '08:00', 'end' => '17:00'],
+                    'tue' => ['off' => false, 'start' => '08:00', 'end' => '17:00'],
+                    'wed' => ['off' => false, 'start' => '08:00', 'end' => '17:00'],
+                    'thu' => ['off' => false, 'start' => '08:00', 'end' => '17:00'],
+                    'fri' => ['off' => false, 'start' => '08:00', 'end' => '17:00'],
+                    'sat' => ['off' => false, 'start' => '08:00', 'end' => '14:00'],
+                    'sun' => ['off' => true, 'start' => null, 'end' => null],
+                ],
+                'grace_in_minutes' => 10,
+                'grace_out_minutes' => 10,
+                'description' => '6-day warehouse & field operations roster',
+                'is_active' => true,
+            ]
+        );
+
+        // Enroll 5 of 6 demo employees so 1 remains in "Pending Roster Enrollment" for testing!
+        foreach (['EMP-001', 'EMP-002', 'EMP-003', 'EMP-005'] as $code) {
+            if (isset($employeesByCode[$code]) && ! HrRosterEnrollment::where('employee_id', $employeesByCode[$code]->id)->where('is_active', true)->exists()) {
+                HrRosterEnrollment::create([
+                    'roster_id' => $officeRoster->id,
+                    'employee_id' => $employeesByCode[$code]->id,
+                    'effective_from' => now()->startOfMonth()->toDateString(),
+                    'is_active' => true,
+                    'assigned_by' => $actor?->id,
+                ]);
+            }
+        }
+        if (isset($employeesByCode['EMP-004']) && ! HrRosterEnrollment::where('employee_id', $employeesByCode['EMP-004']->id)->where('is_active', true)->exists()) {
+            HrRosterEnrollment::create([
+                'roster_id' => $opsRoster->id,
+                'employee_id' => $employeesByCode['EMP-004']->id,
+                'effective_from' => now()->startOfMonth()->toDateString(),
+                'is_active' => true,
+                'assigned_by' => $actor?->id,
+            ]);
+        }
+
+        if (HrAttendanceRecord::exists()) {
+            return;
+        }
+
+        $engine = app(AttendanceEngineService::class);
+        $today = Carbon::today();
+        $scenarios = [
+            'EMP-001' => ['08:54', '18:10', null],
+            'EMP-002' => ['09:05', '18:02', null],
+            'EMP-003' => ['08:58', '19:45', null], // Generates 105 mins overtime!
+            'EMP-004' => ['08:02', '18:15', null], // Generates 75 mins overtime!
+            'EMP-005' => ['09:50', '18:00', null], // Late arrival -> consumes grace or marks L!
+            'EMP-006' => [null, null, 'A'],        // Absent today
+        ];
+
+        for ($offset = 3; $offset >= 0; $offset--) {
+            $day = $today->copy()->subDays($offset);
+            $dateStr = $day->toDateString();
+            foreach ($scenarios as $code => [$inTime, $outTime, $forced]) {
+                if (! isset($employeesByCode[$code])) {
+                    continue;
+                }
+                $emp = $employeesByCode[$code];
+                if ($day->isSunday()) {
+                    $engine->recordAttendance($emp, $day, null, null, 'SYSTEM', null, null, $actor?->id);
+                    continue;
+                }
+                if ($forced === 'A' && $offset === 0) {
+                    $engine->recordAttendance($emp, $day, null, null, 'SYSTEM', 'A', 'Unmarked absence', $actor?->id);
+                } else {
+                    $in = Carbon::parse($dateStr.' '.($inTime ?? '09:00'));
+                    $out = Carbon::parse($dateStr.' '.($outTime ?? '18:00'));
+                    $engine->recordAttendance($emp, $day, $in, $out, 'BIOMETRIC', null, null, $actor?->id);
+                }
+            }
+        }
+
+        // Seed 1 pending Time Adjustment request for demo testing
+        if (isset($employeesByCode['EMP-005']) && ! HrTimeAdjustment::exists()) {
+            HrTimeAdjustment::create([
+                'employee_id' => $employeesByCode['EMP-005']->id,
+                'attendance_date' => $today->toDateString(),
+                'adjustment_type' => 'CHECK_IN',
+                'requested_check_in' => '09:05',
+                'requested_check_out' => '18:00',
+                'reason' => 'Client morning visit at DHA Lahore before reaching office',
+                'manager_status' => 'PENDING',
+                'hr_status' => 'PENDING',
+                'requested_by' => $actor?->id,
+            ]);
         }
     }
 }

@@ -13,6 +13,8 @@ import HrEmployees from '../pages/hr/HrEmployees.vue';
 import HrEmployeeProfile from '../pages/hr/HrEmployeeProfile.vue';
 import HrSettings from '../pages/hr/HrSettings.vue';
 import HrOrgChart from '../pages/hr/HrOrgChart.vue';
+import HrAttendance from '../pages/hr/HrAttendance.vue';
+import HrRosters from '../pages/hr/HrRosters.vue';
 import HrSelfService from '../pages/hr/HrSelfService.vue';
 const resources={products:'products.view',suppliers:'suppliers.view',customers:'customers.view',purchases:'purchases.view',sales:'sales.view','stock-movements':'stock.view'};
 const routes=[
@@ -33,6 +35,8 @@ const routes=[
  {path:'/hr/employees',component:HrEmployees,meta:{auth:true,permission:'hr.view'}},
  {path:'/hr/employees/:id',component:HrEmployeeProfile,meta:{auth:true,permission:'hr.view'}},
  {path:'/hr/org-chart',component:HrOrgChart,meta:{auth:true,permission:'hr.view'}},
+ {path:'/hr/attendance',component:HrAttendance,meta:{auth:true,permission:'hr.attendance'}},
+ {path:'/hr/rosters',component:HrRosters,meta:{auth:true,permission:'hr.attendance'}},
  {path:'/hr/settings',component:HrSettings,meta:{auth:true,permission:'hr.settings'}},
  {path:'/my-hr',component:HrSelfService,meta:{auth:true,permission:'hr.ess'}},
  {path:'/payments',redirect:'/payment-vouchers'},

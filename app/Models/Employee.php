@@ -28,6 +28,7 @@ class Employee extends Model
             'base_salary_minor' => 'integer',
             'stipend_minor' => 'integer',
             'is_active' => 'boolean',
+            'is_attendance_exempt' => 'boolean',
             'tax_exempt' => 'boolean',
             'eobi_enabled' => 'boolean',
             'pf_enabled' => 'boolean',
@@ -99,6 +100,31 @@ class Employee extends Model
     public function payrollItems(): HasMany
     {
         return $this->hasMany(PayrollItem::class)->latest();
+    }
+
+    public function rosterEnrollments(): HasMany
+    {
+        return $this->hasMany(HrRosterEnrollment::class)->latest('effective_from');
+    }
+
+    public function activeRosterEnrollment(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(HrRosterEnrollment::class)->where('is_active', true)->latest('effective_from');
+    }
+
+    public function attendanceRecords(): HasMany
+    {
+        return $this->hasMany(HrAttendanceRecord::class)->latest('attendance_date');
+    }
+
+    public function gracePeriods(): HasMany
+    {
+        return $this->hasMany(HrGracePeriod::class)->orderByDesc('year')->orderByDesc('month');
+    }
+
+    public function timeAdjustments(): HasMany
+    {
+        return $this->hasMany(HrTimeAdjustment::class)->latest('attendance_date');
     }
 
     public function getPhotoUrlAttribute(): ?string
