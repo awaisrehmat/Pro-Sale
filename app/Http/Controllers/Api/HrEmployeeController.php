@@ -41,7 +41,10 @@ class HrEmployeeController extends Controller
             'total' => $employees->count(),
             'active' => $employees->where('status', 'ACTIVE')->count(),
             'probation' => $employees->where('status', 'PROBATION')->count(),
+            'contractual' => $activeEmployees->where('employment_type', 'CONTRACT')->count(),
             'suspended' => $employees->where('status', 'SUSPENDED')->count(),
+            'resigned' => $employees->where('status', 'RESIGNED')->count(),
+            'terminated' => $employees->where('status', 'TERMINATED')->count(),
             'exited' => $employees->whereIn('status', ['RESIGNED', 'TERMINATED'])->count(),
         ];
 
@@ -72,52 +75,70 @@ class HrEmployeeController extends Controller
         $in45Days = now()->addDays(45)->endOfDay();
         $in30Days = now()->addDays(30)->endOfDay();
 
-        // Expiring CNICs + Uploaded Documents (next 45 days or already expired for active staff)
+        // Expiring CNICs + Uploaded Documents + Probation + Contracts
         $expiringAlerts = collect();
+        $probationWatchlist = collect();
+        $cnicWatchlist = collect();
+        $contractWatchlist = collect();
 
         foreach ($activeEmployees as $emp) {
+            $desig = $emp->designationRef?->title ?? $emp->designation ?? '—';
+            $deptName = $emp->department?->name ?? 'Unassigned';
+
             if ($emp->cnic_expiry_date && $emp->cnic_expiry_date->lte($in45Days)) {
                 $daysLeft = (int) $today->diffInDays($emp->cnic_expiry_date, false);
-                $expiringAlerts->push([
+                $row = [
                     'category' => 'CNIC',
                     'employee_id' => $emp->id,
                     'employee_code' => $emp->employee_code,
                     'employee_name' => $emp->name,
+                    'designation' => $desig,
+                    'department' => $deptName,
                     'title' => 'CNIC Expiry ('.$emp->cnic.')',
                     'due_date' => $emp->cnic_expiry_date->toDateString(),
                     'days_left' => $daysLeft,
                     'severity' => $daysLeft < 0 ? 'EXPIRED' : ($daysLeft <= 15 ? 'CRITICAL' : 'WARNING'),
-                ]);
+                ];
+                $expiringAlerts->push($row);
+                $cnicWatchlist->push($row);
             }
             if ($emp->status === 'PROBATION' && $emp->probation_end_date && $emp->probation_end_date->lte($in30Days)) {
                 $daysLeft = (int) $today->diffInDays($emp->probation_end_date, false);
-                $expiringAlerts->push([
+                $row = [
                     'category' => 'PROBATION',
                     'employee_id' => $emp->id,
                     'employee_code' => $emp->employee_code,
                     'employee_name' => $emp->name,
+                    'designation' => $desig,
+                    'department' => $deptName,
                     'title' => 'Probation Confirmation Due',
                     'due_date' => $emp->probation_end_date->toDateString(),
                     'days_left' => $daysLeft,
                     'severity' => $daysLeft <= 7 ? 'CRITICAL' : 'WARNING',
-                ]);
+                ];
+                $expiringAlerts->push($row);
+                $probationWatchlist->push($row);
             }
             if ($emp->contract_end_date && $emp->contract_end_date->lte($in45Days)) {
                 $daysLeft = (int) $today->diffInDays($emp->contract_end_date, false);
-                $expiringAlerts->push([
+                $row = [
                     'category' => 'CONTRACT',
                     'employee_id' => $emp->id,
                     'employee_code' => $emp->employee_code,
                     'employee_name' => $emp->name,
+                    'designation' => $desig,
+                    'department' => $deptName,
                     'title' => 'Employment Contract Expiry',
                     'due_date' => $emp->contract_end_date->toDateString(),
                     'days_left' => $daysLeft,
                     'severity' => $daysLeft <= 15 ? 'CRITICAL' : 'WARNING',
-                ]);
+                ];
+                $expiringAlerts->push($row);
+                $contractWatchlist->push($row);
             }
         }
 
-        $expiringDocs = HrEmployeeDocument::with('employee:id,employee_code,name,status')
+        $expiringDocs = HrEmployeeDocument::with(['employee.department:id,name', 'employee.designationRef:id,title'])
             ->whereNotNull('expiry_date')
             ->where('expiry_date', '<=', $in45Days->toDateString())
             ->get();
@@ -132,11 +153,63 @@ class HrEmployeeController extends Controller
                 'employee_id' => $doc->employee->id,
                 'employee_code' => $doc->employee->employee_code,
                 'employee_name' => $doc->employee->name,
+                'designation' => $doc->employee->designationRef?->title ?? $doc->employee->designation ?? '—',
+                'department' => $doc->employee->department?->name ?? 'Unassigned',
                 'title' => $doc->title.' ('.$doc->document_type.')',
                 'due_date' => $doc->expiry_date->toDateString(),
                 'days_left' => $daysLeft,
                 'severity' => $daysLeft < 0 ? 'EXPIRED' : ($daysLeft <= 15 ? 'CRITICAL' : 'WARNING'),
             ]);
+        }
+
+        // Data Hygiene & Composite Compliance Score (just like sag-erp Compliance Center, improved!)
+        $activeCount = max(1, $activeEmployees->count());
+        $missingCnic = $activeEmployees->filter(fn (Employee $e) => empty($e->cnic))->count();
+        $missingBank = $activeEmployees->filter(fn (Employee $e) => $e->payment_mode === 'BANK' && empty($e->bank_account_number) && empty($e->iban))->count();
+        $missingShift = $activeEmployees->filter(fn (Employee $e) => empty($e->shift_id))->count();
+        $avgCompletion = $activeEmployees->count() > 0
+            ? (int) round($activeEmployees->avg(fn (Employee $e) => $e->profile_completion))
+            : 100;
+
+        $penalty = min(100,
+            ($cnicWatchlist->count() * 8)
+            + ($probationWatchlist->count() * 6)
+            + ($contractWatchlist->count() * 6)
+            + ($missingCnic * 5)
+            + ($missingBank * 4)
+            + ($missingShift * 3)
+            + ($statusCounts['suspended'] * 5)
+            + max(0, (int) round((100 - $avgCompletion) * 0.25))
+        );
+        $complianceScore = $activeEmployees->count() === 0 ? 100 : max(15, 100 - $penalty);
+        $complianceGrade = $complianceScore >= 90 ? 'Excellent' : ($complianceScore >= 75 ? 'Good' : ($complianceScore >= 55 ? 'Needs Review' : 'Action Required'));
+        $complianceTone = $complianceScore >= 90 ? 'success' : ($complianceScore >= 75 ? 'info' : ($complianceScore >= 55 ? 'warning' : 'danger'));
+
+        $complianceIssues = [
+            ['key' => 'cnic_expiring', 'label' => 'CNIC Expiry Watchlist', 'hint' => 'Expiring within 45 days or overdue', 'count' => $cnicWatchlist->count(), 'severity' => $cnicWatchlist->count() > 0 ? 'danger' : 'success', 'filter' => ['tab' => 'cnic']],
+            ['key' => 'probation_due', 'label' => 'Probation Reviews Due', 'hint' => 'Confirmation decisions needed within 30 days', 'count' => $probationWatchlist->count(), 'severity' => $probationWatchlist->count() > 0 ? 'warning' : 'success', 'filter' => ['status' => 'PROBATION']],
+            ['key' => 'contract_expiring', 'label' => 'Contract Renewals Due', 'hint' => 'Fixed-term contracts ending within 45 days', 'count' => $contractWatchlist->count(), 'severity' => $contractWatchlist->count() > 0 ? 'warning' : 'success', 'filter' => ['employment_type' => 'CONTRACT']],
+            ['key' => 'missing_cnic', 'label' => 'Missing National ID / CNIC', 'hint' => 'Active employees without CNIC on record', 'count' => $missingCnic, 'severity' => $missingCnic > 0 ? 'warning' : 'success', 'filter' => ['missing_field' => 'cnic']],
+            ['key' => 'missing_bank', 'label' => 'Missing Bank Account Details', 'hint' => 'Bank-mode staff missing account or IBAN', 'count' => $missingBank, 'severity' => $missingBank > 0 ? 'warning' : 'success', 'filter' => ['missing_field' => 'bank']],
+            ['key' => 'missing_shift', 'label' => 'Unassigned Work Shift', 'hint' => 'Active staff without a shift schedule', 'count' => $missingShift, 'severity' => $missingShift > 0 ? 'info' : 'success', 'filter' => ['missing_field' => 'shift']],
+        ];
+
+        // 12-Month Workforce Movement (Hires vs Exits)
+        $year = (int) now()->format('Y');
+        $months = [];
+        $hiredYtd = 0;
+        $exitsYtd = 0;
+        for ($m = 1; $m <= 12; $m++) {
+            $hired = $employees->filter(fn (Employee $e) => $e->joining_date && (int) $e->joining_date->format('Y') === $year && (int) $e->joining_date->format('n') === $m)->count();
+            $exited = $employees->filter(fn (Employee $e) => $e->exit_date && (int) $e->exit_date->format('Y') === $year && (int) $e->exit_date->format('n') === $m)->count();
+            $hiredYtd += $hired;
+            $exitsYtd += $exited;
+            $months[] = [
+                'month' => $m,
+                'label' => date('M', mktime(0, 0, 0, $m, 1)),
+                'hired' => $hired,
+                'exited' => $exited,
+            ];
         }
 
         $recentHires = Employee::with(['department:id,code,name', 'designationRef:id,title', 'location:id,code,name'])
@@ -153,12 +226,79 @@ class HrEmployeeController extends Controller
                 'departments_count' => $departments->count(),
                 'alerts_count' => $expiringAlerts->count(),
                 'ess_enabled_count' => $activeEmployees->whereNotNull('user_id')->count(),
+                'avg_profile_completion' => $avgCompletion,
+            ],
+            'compliance' => [
+                'score' => $complianceScore,
+                'grade' => $complianceGrade,
+                'tone' => $complianceTone,
+                'issues' => $complianceIssues,
+                'probation_watchlist' => $probationWatchlist->sortBy('days_left')->values(),
+                'cnic_watchlist' => $cnicWatchlist->sortBy('days_left')->values(),
+                'contract_watchlist' => $contractWatchlist->sortBy('days_left')->values(),
+            ],
+            'workforce_movement' => [
+                'year' => $year,
+                'months' => $months,
+                'hired_ytd' => $hiredYtd,
+                'exits_ytd' => $exitsYtd,
+                'net_ytd' => $hiredYtd - $exitsYtd,
             ],
             'departments' => $departments,
             'employment_types' => $employmentTypes,
             'gender_breakdown' => $genderBreakdown,
             'alerts' => $expiringAlerts->sortBy('days_left')->values(),
             'recent_hires' => $recentHires,
+        ]);
+    }
+
+    public function orgChart(): JsonResponse
+    {
+        $employees = Employee::with(['department:id,code,name', 'designationRef:id,title,grade', 'location:id,code,name'])
+            ->whereIn('status', ['ACTIVE', 'PROBATION'])
+            ->orderBy('employee_code')
+            ->get();
+
+        $byId = $employees->keyBy('id');
+        $childrenMap = [];
+        $roots = [];
+
+        foreach ($employees as $emp) {
+            $managerId = $emp->reporting_manager_id;
+            if ($managerId && $managerId !== $emp->id && $byId->has($managerId)) {
+                $childrenMap[$managerId][] = $emp;
+            } else {
+                $roots[] = $emp;
+            }
+        }
+
+        $buildNode = function (Employee $emp, array $visited = []) use (&$buildNode, $childrenMap): array {
+            $visited[] = $emp->id;
+            $kids = [];
+            foreach ($childrenMap[$emp->id] ?? [] as $child) {
+                if (! in_array($child->id, $visited, true)) {
+                    $kids[] = $buildNode($child, $visited);
+                }
+            }
+
+            return [
+                'id' => $emp->id,
+                'employee_code' => $emp->employee_code,
+                'name' => $emp->name,
+                'designation' => $emp->designationRef?->title ?? $emp->designation ?? 'Staff Member',
+                'department' => $emp->department?->name ?? 'General',
+                'department_code' => $emp->department?->code ?? 'GEN',
+                'location' => $emp->location?->name ?? '',
+                'status' => $emp->status,
+                'photo_url' => $emp->photo_url,
+                'direct_reports_count' => count($kids),
+                'children' => $kids,
+            ];
+        };
+
+        return $this->ok([
+            'total_active' => $employees->count(),
+            'roots' => array_map(fn (Employee $r) => $buildNode($r), $roots),
         ]);
     }
 
@@ -187,20 +327,77 @@ class HrEmployeeController extends Controller
         if ($deptId = $request->query('department_id')) {
             $query->where('department_id', $deptId);
         }
+        if ($desigId = $request->query('designation_id')) {
+            $query->where('designation_id', $desigId);
+        }
         if ($locationId = $request->query('location_id')) {
             $query->where('location_id', $locationId);
         }
         if ($status = $request->query('status')) {
-            $query->where('status', $status);
+            if ($status === 'EXITED') {
+                $query->whereIn('status', ['RESIGNED', 'TERMINATED']);
+            } else {
+                $query->where('status', $status);
+            }
         }
         if ($empType = $request->query('employment_type')) {
             $query->where('employment_type', $empType);
+        }
+        if ($gender = $request->query('gender')) {
+            $query->where('gender', $gender);
+        }
+        if ($cnic = trim((string) $request->query('cnic', ''))) {
+            $query->where('cnic', 'like', "%{$cnic}%");
+        }
+        if ($bio = trim((string) $request->query('biometric_code', ''))) {
+            $query->where('biometric_code', 'like', "%{$bio}%");
+        }
+        if ($request->filled('min_salary')) {
+            $query->where('base_salary_minor', '>=', (int) round(((float) $request->query('min_salary')) * 100));
+        }
+        if ($request->filled('max_salary')) {
+            $query->where('base_salary_minor', '<=', (int) round(((float) $request->query('max_salary')) * 100));
+        }
+        if ($request->query('has_ess') === 'yes') {
+            $query->whereNotNull('user_id');
+        } elseif ($request->query('has_ess') === 'no') {
+            $query->whereNull('user_id');
+        }
+        if ($missing = $request->query('missing_field')) {
+            if ($missing === 'cnic') {
+                $query->whereIn('status', ['ACTIVE', 'PROBATION'])->where(fn ($q) => $q->whereNull('cnic')->orWhere('cnic', ''));
+            } elseif ($missing === 'bank') {
+                $query->whereIn('status', ['ACTIVE', 'PROBATION'])->where('payment_mode', 'BANK')->whereNull('bank_account_number')->whereNull('iban');
+            } elseif ($missing === 'shift') {
+                $query->whereIn('status', ['ACTIVE', 'PROBATION'])->whereNull('shift_id');
+            }
         }
 
         $perPage = min(100, max(10, (int) $request->query('per_page', 25)));
         $paginator = $query->orderBy('employee_code')->paginate($perPage);
 
-        return $this->ok($paginator);
+        $allStats = Employee::selectRaw("
+            COUNT(*) as total_count,
+            SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) as active_count,
+            SUM(CASE WHEN status = 'PROBATION' THEN 1 ELSE 0 END) as probation_count,
+            SUM(CASE WHEN employment_type = 'CONTRACT' AND status IN ('ACTIVE','PROBATION') THEN 1 ELSE 0 END) as contractual_count,
+            SUM(CASE WHEN status = 'SUSPENDED' THEN 1 ELSE 0 END) as suspended_count,
+            SUM(CASE WHEN status = 'RESIGNED' THEN 1 ELSE 0 END) as resigned_count,
+            SUM(CASE WHEN status = 'TERMINATED' THEN 1 ELSE 0 END) as terminated_count
+        ")->first();
+
+        $payload = $paginator->toArray();
+        $payload['counts'] = [
+            'total' => (int) ($allStats->total_count ?? 0),
+            'active' => (int) ($allStats->active_count ?? 0),
+            'probation' => (int) ($allStats->probation_count ?? 0),
+            'contractual' => (int) ($allStats->contractual_count ?? 0),
+            'suspended' => (int) ($allStats->suspended_count ?? 0),
+            'resigned' => (int) ($allStats->resigned_count ?? 0),
+            'terminated' => (int) ($allStats->terminated_count ?? 0),
+        ];
+
+        return $this->ok($payload);
     }
 
     public function show(Employee $employee): JsonResponse

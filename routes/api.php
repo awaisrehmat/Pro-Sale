@@ -217,6 +217,7 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
 
         Route::middleware('permission:hr.view')->group(function () {
             Route::get('dashboard', [HrEmployeeController::class, 'dashboard']);
+            Route::get('org-chart', [HrEmployeeController::class, 'orgChart']);
             Route::get('settings/overview', [HrSettingsController::class, 'overview']);
             Route::get('employees', [HrEmployeeController::class, 'index']);
             Route::get('employees/{employee}', [HrEmployeeController::class, 'show']);

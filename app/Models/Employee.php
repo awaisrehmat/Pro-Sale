@@ -12,7 +12,7 @@ class Employee extends Model
 
     protected $guarded = [];
 
-    protected $appends = ['photo_url'];
+    protected $appends = ['photo_url', 'profile_completion', 'tenure_label'];
 
     protected function casts(): array
     {
@@ -104,5 +104,45 @@ class Employee extends Model
     public function getPhotoUrlAttribute(): ?string
     {
         return $this->photo_path ? asset('storage/'.$this->photo_path) : null;
+    }
+
+    public function getProfileCompletionAttribute(): int
+    {
+        $checks = [
+            ! empty($this->cnic),
+            ! empty($this->date_of_birth),
+            ! empty($this->gender),
+            ! empty($this->phone) || ! empty($this->email),
+            ! empty($this->emergency_contact_phone),
+            ! empty($this->department_id),
+            ! empty($this->designation_id) || ! empty($this->designation),
+            ! empty($this->shift_id),
+            ! empty($this->joining_date),
+            $this->payment_mode === 'CASH' || ! empty($this->bank_account_number) || ! empty($this->iban),
+        ];
+
+        $filled = count(array_filter($checks));
+
+        return (int) round(($filled / count($checks)) * 100);
+    }
+
+    public function getTenureLabelAttribute(): string
+    {
+        if (! $this->joining_date) {
+            return 'N/A';
+        }
+        $end = $this->exit_date ?: now();
+        $totalMonths = max(0, (int) $this->joining_date->diffInMonths($end));
+        $years = intdiv($totalMonths, 12);
+        $months = $totalMonths % 12;
+
+        if ($years > 0 && $months > 0) {
+            return "{$years}y {$months}m";
+        }
+        if ($years > 0) {
+            return "{$years} yr".($years > 1 ? 's' : '');
+        }
+
+        return "{$months} mo".($months !== 1 ? 's' : '');
     }
 }

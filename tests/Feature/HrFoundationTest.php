@@ -215,4 +215,34 @@ class HrFoundationTest extends TestCase
             ->getJson("/api/hr/employees/{$empA->id}")
             ->assertNotFound();
     }
+
+    public function test_compliance_center_advanced_filters_and_org_chart_endpoints(): void
+    {
+        HrFoundationSeeder::seedDemoEmployees($this->admin);
+
+        // Dashboard Compliance Center + Workforce Movement
+        $dash = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->getJson('/api/hr/dashboard')
+            ->assertOk();
+
+        $this->assertIsInt($dash->json('data.compliance.score'));
+        $this->assertCount(12, $dash->json('data.workforce_movement.months'));
+        $this->assertGreaterThan(0, $dash->json('data.summary.active_headcount'));
+
+        // Advanced Directory Filters + 6 Status Counts
+        $dir = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->getJson('/api/hr/employees?min_salary=150000&gender=FEMALE')
+            ->assertOk();
+
+        $this->assertGreaterThanOrEqual(2, count($dir->json('data.data')));
+        $this->assertEquals(6, $dir->json('data.counts.total'));
+
+        // Org Chart Tree
+        $org = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->getJson('/api/hr/org-chart')
+            ->assertOk();
+
+        $this->assertEquals(6, $org->json('data.total_active'));
+        $this->assertNotEmpty($org->json('data.roots'));
+    }
 }
