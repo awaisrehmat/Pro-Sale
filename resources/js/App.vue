@@ -11,14 +11,13 @@ const user=authUser,permissionList=authPermissions;
 const company=ref({company_name:currentCompany.value?.name||'Stock Manager',company_tagline:'Business operations'});
 const companyMark=computed(()=>company.value.company_name?.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase()||'CO');
 const groups=[
- {label:'Overview',links:[['/','dashboard','Dashboard','dashboard.view']]},
- {label:'Operations',links:[['/purchases','purchase','Purchases','purchases.view'],['/sales','sale','Sales','sales.view'],['/expenses','expense','Expenses','expenses.view'],['/payment-vouchers','payment-out','Payment vouchers','payments.view'],['/receipt-vouchers','receipt','Receipt vouchers','payments.view']]},
- {label:'Directory',links:[['/products','product','Products','products.view'],['/suppliers','supplier','Suppliers','suppliers.view'],['/customers','customer','Customers','customers.view']]},
- {label:'Insights',links:[['/stock-movements','stock','Stock ledger','stock.view'],['/reports','report','Reports','reports.view']]},
- {label:'Human Resources',links:[['/hr','briefcase','HR dashboard','hr.view'],['/hr/employees','customer','Employees','hr.view'],['/hr/org-chart','building','Org chart','hr.view'],['/hr/settings','settings','HR configuration','hr.settings'],['/payroll','payment','Payroll & loans','payroll.manage'],['/my-hr','award','My HR portal','hr.ess']]},
- {label:'Accounting',links:[['/general-ledger','ledger','General ledger','gl.view'],['/chart-of-accounts','shield','Chart of accounts','gl.view'],['/fiscal-periods','lock','Fiscal periods','fiscal_periods.manage'],['/procurement','purchase','Procurement','procurement.manage']]},
- {label:'Administration',links:[['/users','customer','User administration','users.manage'],['/company-settings','settings','Company settings','settings.manage'],['/product-settings','product','Product settings','settings.manage'],['/fiscal-years','calendar','Fiscal years','financial_years.manage']]},
- {label:'Group',links:[['/companies','settings','Companies','companies.manage']]},
+ {label:'Dashboards',links:[['/hr','briefcase','HR dashboard','hr.view'],['/','dashboard','Business dashboard','dashboard.view']]},
+ {label:'HRMS',links:[['/hr/employees','customer','Employees','hr.view'],['/hr/org-chart','building','Org chart','hr.view'],['/payroll','payment','Payroll & loans','payroll.manage'],['/hr/settings','settings','HR configuration','hr.settings'],['/my-hr','award','My HR portal','hr.ess']]},
+ {label:'Procurement',links:[['/procurement','purchase','Purchase orders & GRN','procurement.manage'],['/purchases','purchase','Purchases','purchases.view'],['/suppliers','supplier','Suppliers','suppliers.view'],['/payment-vouchers','payment-out','Payment vouchers','payments.view']]},
+ {label:'Sales',links:[['/sales','sale','Sales','sales.view'],['/customers','customer','Customers','customers.view'],['/receipt-vouchers','receipt','Receipt vouchers','payments.view']]},
+ {label:'Accounting',links:[['/general-ledger','ledger','General ledger','gl.view'],['/chart-of-accounts','shield','Chart of accounts','gl.view'],['/expenses','expense','Expenses','expenses.view'],['/fiscal-periods','lock','Fiscal periods','fiscal_periods.manage'],['/fiscal-years','calendar','Fiscal years','financial_years.manage']]},
+ {label:'Inventory & Insights',links:[['/products','product','Products','products.view'],['/stock-movements','stock','Stock ledger','stock.view'],['/reports','report','Reports','reports.view']]},
+ {label:'Administration',links:[['/users','customer','User administration','users.manage'],['/company-settings','settings','Company settings','settings.manage'],['/product-settings','product','Product settings','settings.manage'],['/companies','building','Companies','companies.manage']]},
 ];
 const visibleGroups=computed(()=>groups.map(group=>({...group,links:group.links.filter(link=>permissionList.value.includes(link[3]))})).filter(group=>group.links.length));
 const title=computed(()=>{
