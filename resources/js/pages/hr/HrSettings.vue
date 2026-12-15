@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
 
@@ -274,6 +274,13 @@ const removeItem = (url, label) => {
     runAction(() => api.delete(url), `${label} removed.`);
 };
 
+const deptHodPrimary = computed(() =>
+    deptForm.id ? data.employees_min.filter((e) => String(e.department_id) === String(deptForm.id)) : []
+);
+const deptHodOther = computed(() =>
+    deptForm.id ? data.employees_min.filter((e) => String(e.department_id) !== String(deptForm.id)) : data.employees_min
+);
+
 onMounted(load);
 </script>
 
@@ -323,7 +330,12 @@ onMounted(load);
                         <label>Head of Department (HOD)</label>
                         <select v-model="deptForm.hod_employee_id">
                             <option value="">Unassigned</option>
-                            <option v-for="e in data.employees_min" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
+                            <optgroup v-if="deptHodPrimary.length" label="Employees in this Department">
+                                <option v-for="e in deptHodPrimary" :key="'p-' + e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
+                            </optgroup>
+                            <optgroup v-if="deptHodOther.length" :label="deptHodPrimary.length ? 'Other Departments' : 'All Active Staff'">
+                                <option v-for="e in deptHodOther" :key="'o-' + e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
+                            </optgroup>
                         </select>
                     </div>
                     <div class="field" style="margin-bottom: 14px"><label>Cost Center</label><input v-model="deptForm.cost_center" placeholder="CC-OPS" /></div>

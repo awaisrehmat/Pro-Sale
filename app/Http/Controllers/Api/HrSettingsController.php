@@ -44,7 +44,7 @@ class HrSettingsController extends Controller
             'biometric_devices' => HrBiometricDevice::with('location:id,code,name')->orderBy('name')->get(),
             'employees_min' => Employee::whereIn('status', ['ACTIVE', 'PROBATION'])
                 ->orderBy('name')
-                ->get(['id', 'employee_code', 'name', 'designation', 'department_id']),
+                ->get(['id', 'employee_code', 'name', 'designation', 'department_id', 'designation_id', 'location_id']),
         ]);
     }
 

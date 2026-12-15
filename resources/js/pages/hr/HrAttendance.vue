@@ -41,6 +41,7 @@ const register = ref({
 
 // Modals
 const showMarkModal = ref(false);
+const markDeptId = ref('');
 const markForm = reactive({ employee_id: '', attendance_date: localDateString(), check_in: '09:00', check_out: '18:00', status: '', remarks: '' });
 
 const showGenerateModal = ref(false);
@@ -57,6 +58,7 @@ const bioForm = reactive({ device_id: '', from_date: localDateString(), to_date:
 const adjustments = ref({ data: [], current_page: 1, last_page: 1, total: 0 });
 const adjFilter = reactive({ search: '', hr_status: '' });
 const showAdjModal = ref(false);
+const adjDeptId = ref('');
 const adjForm = reactive({ employee_id: '', attendance_date: localDateString(), adjustment_type: 'BOTH', requested_check_in: '09:00', requested_check_out: '18:00', reason: '' });
 
 // Tab 3: Overtime
@@ -71,6 +73,81 @@ const showBulkGpModal = ref(false);
 const bulkGpForm = reactive({ year: now.getFullYear(), month: now.getMonth() + 1, total_minutes: 60, department_id: '', location_id: '', designation_id: '' });
 const editingGp = ref(null);
 const gpEditMins = ref(60);
+
+// Cascading Dropdowns: Department -> Designations -> Employees (SAG-ERP pattern)
+const selectedAttDept = computed(() =>
+    lookups.value.departments.find((d) => String(d.id) === String(attFilters.department_id)) || null
+);
+const regDesignations = computed(() => {
+    if (!attFilters.department_id) return lookups.value.designations;
+    return lookups.value.designations.filter(
+        (d) => !d.department_id || String(d.department_id) === String(attFilters.department_id)
+    );
+});
+const regEmployees = computed(() =>
+    lookups.value.employees_min.filter((e) => {
+        if (attFilters.department_id && String(e.department_id) !== String(attFilters.department_id)) return false;
+        if (attFilters.designation_id && String(e.designation_id) !== String(attFilters.designation_id)) return false;
+        return true;
+    })
+);
+const markEmployees = computed(() =>
+    markDeptId.value
+        ? lookups.value.employees_min.filter((e) => String(e.department_id) === String(markDeptId.value))
+        : lookups.value.employees_min
+);
+const adjEmployees = computed(() =>
+    adjDeptId.value
+        ? lookups.value.employees_min.filter((e) => String(e.department_id) === String(adjDeptId.value))
+        : lookups.value.employees_min
+);
+const gpDesignations = computed(() =>
+    gpFilter.department_id
+        ? lookups.value.designations.filter((d) => !d.department_id || String(d.department_id) === String(gpFilter.department_id))
+        : lookups.value.designations
+);
+const bulkGpDesignations = computed(() =>
+    bulkGpForm.department_id
+        ? lookups.value.designations.filter((d) => !d.department_id || String(d.department_id) === String(bulkGpForm.department_id))
+        : lookups.value.designations
+);
+
+function onAttDepartmentChange() {
+    if (attFilters.designation_id && !regDesignations.value.some((d) => String(d.id) === String(attFilters.designation_id))) {
+        attFilters.designation_id = '';
+    }
+    if (attFilters.employee_id && !regEmployees.value.some((e) => String(e.id) === String(attFilters.employee_id))) {
+        attFilters.employee_id = '';
+    }
+    loadRegister(1);
+}
+function onAttDesignationChange() {
+    if (attFilters.employee_id && !regEmployees.value.some((e) => String(e.id) === String(attFilters.employee_id))) {
+        attFilters.employee_id = '';
+    }
+    loadRegister(1);
+}
+function onGpDepartmentChange() {
+    if (gpFilter.designation_id && !gpDesignations.value.some((d) => String(d.id) === String(gpFilter.designation_id))) {
+        gpFilter.designation_id = '';
+    }
+    loadGracePeriods();
+}
+function onBulkGpDepartmentChange() {
+    if (bulkGpForm.designation_id && !bulkGpDesignations.value.some((d) => String(d.id) === String(bulkGpForm.designation_id))) {
+        bulkGpForm.designation_id = '';
+    }
+}
+function onMarkDeptChange() {
+    if (markForm.employee_id && !markEmployees.value.some((e) => String(e.id) === String(markForm.employee_id))) {
+        markForm.employee_id = '';
+    }
+}
+function onAdjDeptChange() {
+    if (adjForm.employee_id && !adjEmployees.value.some((e) => String(e.id) === String(adjForm.employee_id))) {
+        adjForm.employee_id = '';
+    }
+}
 
 const statusMeta = {
     P: { label: 'Present', badge: 'success', color: '#16a34a' },
@@ -432,26 +509,33 @@ onMounted(async () => {
         <!-- ==================== TAB 1: ATTENDANCE REGISTER ==================== -->
         <template v-if="activeTab === 'register'">
             <section class="hr-filter-card">
-                <div class="hr-filter-grid-adv">
+                <div class="hr-filter-grid-adv" style="grid-template-columns: repeat(7, minmax(0, 1fr))">
                     <div class="field"><label>From Date</label><input v-model="attFilters.from_date" type="date" /></div>
                     <div class="field"><label>To Date</label><input v-model="attFilters.to_date" type="date" /></div>
                     <div class="field">
-                        <label>Employee</label>
-                        <select v-model="attFilters.employee_id">
-                            <option value="">All Employees</option>
-                            <option v-for="e in lookups.employees_min" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
-                        </select>
-                    </div>
-                    <div class="field">
                         <label>Department</label>
-                        <select v-model="attFilters.department_id">
+                        <select v-model="attFilters.department_id" @change="onAttDepartmentChange">
                             <option value="">All Departments</option>
                             <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                         </select>
                     </div>
                     <div class="field">
+                        <label>Designation</label>
+                        <select v-model="attFilters.designation_id" @change="onAttDesignationChange">
+                            <option value="">{{ selectedAttDept ? `All in ${selectedAttDept.name}` : 'All Designations' }}</option>
+                            <option v-for="d in regDesignations" :key="d.id" :value="d.id">{{ d.title }}</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Employee</label>
+                        <select v-model="attFilters.employee_id" @change="loadRegister(1)">
+                            <option value="">{{ selectedAttDept ? `Employees of ${selectedAttDept.name}` : 'All Employees' }}</option>
+                            <option v-for="e in regEmployees" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
+                        </select>
+                    </div>
+                    <div class="field">
                         <label>Status</label>
-                        <select v-model="attFilters.status">
+                        <select v-model="attFilters.status" @change="loadRegister(1)">
                             <option value="ALL">All Statuses</option>
                             <option value="P">Present (P)</option>
                             <option value="L">Late (L)</option>
@@ -711,19 +795,26 @@ onMounted(async () => {
                         <AppIcon name="edit" :size="13" /> Update Overall GP
                     </button>
                 </div>
-                <div class="hr-filter-grid-5">
+                <div class="hr-filter-grid-adv">
                     <div class="field"><label>Year</label><input v-model.number="gpFilter.year" type="number" /></div>
                     <div class="field"><label>Month</label><input v-model.number="gpFilter.month" type="number" min="1" max="12" /></div>
                     <div class="field">
                         <label>Department</label>
-                        <select v-model="gpFilter.department_id">
+                        <select v-model="gpFilter.department_id" @change="onGpDepartmentChange">
                             <option value="">All Departments</option>
                             <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                         </select>
                     </div>
                     <div class="field">
+                        <label>Designation</label>
+                        <select v-model="gpFilter.designation_id" @change="loadGracePeriods">
+                            <option value="">All Designations</option>
+                            <option v-for="d in gpDesignations" :key="d.id" :value="d.id">{{ d.title }}</option>
+                        </select>
+                    </div>
+                    <div class="field">
                         <label>Location</label>
-                        <select v-model="gpFilter.location_id">
+                        <select v-model="gpFilter.location_id" @change="loadGracePeriods">
                             <option value="">All Locations</option>
                             <option v-for="l in lookups.locations" :key="l.id" :value="l.id">{{ l.name }}</option>
                         </select>
@@ -770,11 +861,18 @@ onMounted(async () => {
                 <div class="modal-toolbar"><div><span class="eyebrow">Manual Attendance</span><strong>Mark / Edit Daily Record</strong></div><button class="secondary icon-only" @click="showMarkModal = false"><AppIcon name="close" :size="14" /></button></div>
                 <form class="hr-modal-body" @submit.prevent="submitMark">
                     <div class="form-grid" style="grid-template-columns: 1fr 1fr">
-                        <div class="field" style="grid-column: span 2">
+                        <div class="field">
+                            <label>Department (filter)</label>
+                            <select v-model="markDeptId" @change="onMarkDeptChange">
+                                <option value="">All Departments</option>
+                                <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+                            </select>
+                        </div>
+                        <div class="field">
                             <label>Employee *</label>
                             <select v-model="markForm.employee_id" required>
                                 <option value="">Select employee</option>
-                                <option v-for="e in lookups.employees_min" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
+                                <option v-for="e in markEmployees" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
                             </select>
                         </div>
                         <div class="field"><label>Date *</label><input v-model="markForm.attendance_date" type="date" required /></div>
@@ -881,11 +979,18 @@ onMounted(async () => {
                 <div class="modal-toolbar"><div><span class="eyebrow">Attendance Correction</span><strong>Apply Time Adjustment</strong></div><button class="secondary icon-only" @click="showAdjModal = false"><AppIcon name="close" :size="14" /></button></div>
                 <form class="hr-modal-body" @submit.prevent="submitTimeAdjustment">
                     <div class="form-grid" style="grid-template-columns: 1fr 1fr">
-                        <div class="field" style="grid-column: span 2">
+                        <div class="field">
+                            <label>Department (filter)</label>
+                            <select v-model="adjDeptId" @change="onAdjDeptChange">
+                                <option value="">All Departments</option>
+                                <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+                            </select>
+                        </div>
+                        <div class="field">
                             <label>Employee *</label>
                             <select v-model="adjForm.employee_id" required>
                                 <option value="">Select employee</option>
-                                <option v-for="e in lookups.employees_min" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
+                                <option v-for="e in adjEmployees" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
                             </select>
                         </div>
                         <div class="field"><label>Date *</label><input v-model="adjForm.attendance_date" type="date" required /></div>
@@ -920,12 +1025,19 @@ onMounted(async () => {
                         <div class="field" style="grid-column: span 2"><label>Monthly Grace Allowance (Minutes) *</label><input v-model.number="bulkGpForm.total_minutes" type="number" min="0" max="1440" required /></div>
                         <div class="field">
                             <label>Department (optional)</label>
-                            <select v-model="bulkGpForm.department_id">
+                            <select v-model="bulkGpForm.department_id" @change="onBulkGpDepartmentChange">
                                 <option value="">All Departments</option>
                                 <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                             </select>
                         </div>
                         <div class="field">
+                            <label>Designation (optional)</label>
+                            <select v-model="bulkGpForm.designation_id">
+                                <option value="">All Designations</option>
+                                <option v-for="d in bulkGpDesignations" :key="d.id" :value="d.id">{{ d.title }}</option>
+                            </select>
+                        </div>
+                        <div class="field" style="grid-column: span 2">
                             <label>Location (optional)</label>
                             <select v-model="bulkGpForm.location_id">
                                 <option value="">All Locations</option>

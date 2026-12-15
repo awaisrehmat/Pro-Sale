@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import { can } from '../../services/auth';
@@ -95,6 +95,61 @@ const defaultForm = () => ({
 });
 
 const form = reactive(defaultForm());
+
+// Cascading dropdowns: Department -> Designations (Filter bar)
+const selectedFilterDept = computed(() =>
+    lookups.value.departments.find((d) => String(d.id) === String(filters.department_id)) || null
+);
+const filterDesignations = computed(() => {
+    if (!filters.department_id) return lookups.value.designations;
+    return lookups.value.designations.filter(
+        (d) => !d.department_id || String(d.department_id) === String(filters.department_id)
+    );
+});
+
+// Cascading dropdowns: Department -> Designations & Reporting Managers (Onboarding/Edit Modal)
+const formDesignations = computed(() => {
+    if (!form.department_id) return lookups.value.designations;
+    return lookups.value.designations.filter(
+        (d) => !d.department_id || String(d.department_id) === String(form.department_id)
+    );
+});
+const formDeptManagers = computed(() =>
+    lookups.value.employees_min.filter(
+        (m) => String(m.id) !== String(editingId.value) && form.department_id && String(m.department_id) === String(form.department_id)
+    )
+);
+const formOtherManagers = computed(() =>
+    lookups.value.employees_min.filter(
+        (m) => String(m.id) !== String(editingId.value) && (!form.department_id || String(m.department_id) !== String(form.department_id))
+    )
+);
+
+function onFilterDepartmentChange() {
+    if (
+        filters.designation_id &&
+        !filterDesignations.value.some((d) => String(d.id) === String(filters.designation_id))
+    ) {
+        filters.designation_id = '';
+    }
+    loadEmployees(1);
+}
+
+function onFormDepartmentChange() {
+    if (
+        form.designation_id &&
+        !formDesignations.value.some((d) => String(d.id) === String(form.designation_id))
+    ) {
+        form.designation_id = '';
+    }
+    // Auto-suggest Department HOD as Reporting Manager during new onboarding
+    if (!editingId.value && form.department_id && !form.reporting_manager_id) {
+        const dept = lookups.value.departments.find((d) => String(d.id) === String(form.department_id));
+        if (dept?.hod_employee_id) {
+            form.reporting_manager_id = dept.hod_employee_id;
+        }
+    }
+}
 
 const fmtMoney = (minor) =>
     'PKR ' + Number((minor || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -414,7 +469,7 @@ onMounted(async () => {
                 </div>
                 <div class="field">
                     <label>Department</label>
-                    <select v-model="filters.department_id" @change="loadEmployees(1)">
+                    <select v-model="filters.department_id" @change="onFilterDepartmentChange">
                         <option value="">All Departments</option>
                         <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                     </select>
@@ -422,8 +477,8 @@ onMounted(async () => {
                 <div class="field">
                     <label>Designation</label>
                     <select v-model="filters.designation_id" @change="loadEmployees(1)">
-                        <option value="">All Designations</option>
-                        <option v-for="d in lookups.designations" :key="d.id" :value="d.id">{{ d.title }}</option>
+                        <option value="">{{ selectedFilterDept ? `All in ${selectedFilterDept.name}` : 'All Designations' }}</option>
+                        <option v-for="d in filterDesignations" :key="d.id" :value="d.id">{{ d.title }}</option>
                     </select>
                 </div>
                 <div class="field">
@@ -644,7 +699,7 @@ onMounted(async () => {
                         <div class="form-grid">
                             <div class="field">
                                 <label>Department</label>
-                                <select v-model="form.department_id">
+                                <select v-model="form.department_id" @change="onFormDepartmentChange">
                                     <option value="">Select department</option>
                                     <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                                 </select>
@@ -653,7 +708,7 @@ onMounted(async () => {
                                 <label>Designation</label>
                                 <select v-model="form.designation_id">
                                     <option value="">Select designation</option>
-                                    <option v-for="d in lookups.designations" :key="d.id" :value="d.id">{{ d.title }} {{ d.grade ? `(${d.grade})` : '' }}</option>
+                                    <option v-for="d in formDesignations" :key="d.id" :value="d.id">{{ d.title }} {{ d.grade ? `(${d.grade})` : '' }}</option>
                                 </select>
                             </div>
                             <div class="field">
@@ -674,7 +729,12 @@ onMounted(async () => {
                                 <label>Reporting Manager</label>
                                 <select v-model="form.reporting_manager_id">
                                     <option value="">None / Top Level</option>
-                                    <option v-for="m in lookups.employees_min" :key="m.id" :value="m.id">{{ m.name }} ({{ m.employee_code }})</option>
+                                    <optgroup v-if="formDeptManagers.length" label="Same Department / HOD">
+                                        <option v-for="m in formDeptManagers" :key="'dm-' + m.id" :value="m.id">{{ m.name }} ({{ m.employee_code }})</option>
+                                    </optgroup>
+                                    <optgroup v-if="formOtherManagers.length" :label="formDeptManagers.length ? 'Other Departments' : 'All Active Staff'">
+                                        <option v-for="m in formOtherManagers" :key="'om-' + m.id" :value="m.id">{{ m.name }} ({{ m.employee_code }})</option>
+                                    </optgroup>
                                 </select>
                             </div>
                             <div class="field"><label>Biometric Device Code</label><input v-model="form.biometric_code" placeholder="BioTime ID e.g. 1007" /></div>
