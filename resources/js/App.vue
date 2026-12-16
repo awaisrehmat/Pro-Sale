@@ -42,6 +42,7 @@ const menuSections = [
                 icon: 'dashboard',
                 children: [
                     { key: 'dash-hr', label: 'HR Dashboard', to: '/hr', permission: 'hr.view' },
+                    { key: 'dash-payroll', label: 'Payroll Dashboard', to: '/payroll/dashboard', permission: 'payroll.manage' },
                     { key: 'dash-biz', label: 'Business Dashboard', to: '/', permission: 'dashboard.view' },
                 ],
             },
@@ -75,7 +76,12 @@ const menuSections = [
                 key: 'payroll',
                 label: 'Payroll',
                 icon: 'payment',
-                children: [{ key: 'payroll-main', label: 'Payroll & Loans', to: '/payroll', permission: 'payroll.manage' }],
+                children: [
+                    { key: 'payroll-pipeline', label: 'Salary Processing', to: '/payroll', permission: 'payroll.manage' },
+                    { key: 'payroll-held', label: 'Held / Pending Salaries', to: '/payroll?stage=pending', permission: 'payroll.manage' },
+                    { key: 'payroll-adj', label: 'Allowances & Bonuses', to: '/payroll?tab=adjustments', permission: 'payroll.manage' },
+                    { key: 'payroll-loans', label: 'Employee Loans', to: '/payroll?tab=loans', permission: 'payroll.manage' },
+                ],
             },
             {
                 key: 'hr-config',
@@ -237,7 +243,7 @@ function expandForCurrentRoute(nodes, ancestors = []) {
 }
 
 watch(
-    () => [route.path, route.query.tab],
+    () => [route.path, route.query.tab, route.query.stage],
     () => expandForCurrentRoute(allRootItems),
     { immediate: true }
 );

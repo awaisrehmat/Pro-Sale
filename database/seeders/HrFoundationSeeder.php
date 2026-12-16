@@ -14,6 +14,7 @@ use App\Models\{
     HrHoliday,
     HrLeaveType,
     HrLocation,
+    HrPayrollAdjustment,
     HrRoster,
     HrRosterEnrollment,
     HrShift,
@@ -578,6 +579,40 @@ class HrFoundationSeeder extends Seeder
                 'is_active' => true,
                 'assigned_by' => $actor?->id,
             ]);
+        }
+
+        // Seed realistic recurring Pay Components (Allowances, Fuel, Welfare, Bonus)
+        if (! HrPayrollAdjustment::exists()) {
+            $year = (int) now()->format('Y');
+            $month = (int) now()->format('n');
+            $adjRows = [
+                ['EMP-001', 'FUEL', 'EARNING', 'Executive Fuel Allowance', 25_000_00, true, false],
+                ['EMP-001', 'ALLOWANCE', 'EARNING', 'House Rent Allowance', 20_000_00, true, true],
+                ['EMP-002', 'FUEL', 'EARNING', 'Manager Fuel Allowance', 18_000_00, true, false],
+                ['EMP-002', 'WELFARE', 'EARNING', 'Medical & Welfare Allowance', 10_000_00, true, false],
+                ['EMP-003', 'ALLOWANCE', 'EARNING', 'Tech & Internet Allowance', 12_000_00, true, true],
+                ['EMP-004', 'FUEL', 'EARNING', 'Operations Conveyance Fuel', 10_000_00, true, false],
+                ['EMP-005', 'BONUS', 'EARNING', 'Sales Target Achievement Bonus', 15_000_00, false, true],
+            ];
+            foreach ($adjRows as [$code, $cat, $dir, $title, $amountMinor, $recurring, $taxable]) {
+                if (! isset($employeesByCode[$code])) {
+                    continue;
+                }
+                HrPayrollAdjustment::create([
+                    'employee_id' => $employeesByCode[$code]->id,
+                    'period_year' => $year,
+                    'period_month' => $month,
+                    'category' => $cat,
+                    'direction' => $dir,
+                    'title' => $title,
+                    'amount_minor' => $amountMinor,
+                    'is_recurring' => $recurring,
+                    'is_taxable' => $taxable,
+                    'status' => 'APPROVED',
+                    'created_by' => $actor?->id,
+                    'approved_by' => $actor?->id,
+                ]);
+            }
         }
 
         if (HrAttendanceRecord::exists()) {

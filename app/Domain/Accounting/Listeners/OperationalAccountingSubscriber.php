@@ -157,6 +157,7 @@ class OperationalAccountingSubscriber
             "Gross salaries for {$run->run_number}",
         );
 
+        $totalStatutoryAndOther = 0;
         foreach ($run->items as $item) {
             if ($item->loan_deduction_minor > 0) {
                 $builder->credit(
@@ -167,6 +168,11 @@ class OperationalAccountingSubscriber
                     "Loan installment deduction ({$run->run_number})",
                 );
             }
+            $totalStatutoryAndOther += (int) $item->tax_deduction_minor
+                + (int) $item->eobi_deduction_minor
+                + (int) $item->pf_employee_minor
+                + (int) $item->other_deductions_minor;
+
             if ($item->net_salary_minor > 0) {
                 $builder->credit(
                     SystemAccountTag::NET_SALARY_PAYABLE,
@@ -178,6 +184,16 @@ class OperationalAccountingSubscriber
             }
         }
 
+        if ($totalStatutoryAndOther > 0) {
+            $builder->credit(
+                SystemAccountTag::TAX_PAYABLE,
+                $totalStatutoryAndOther,
+                null,
+                null,
+                "Payroll income tax, EOBI, PF & statutory withholdings ({$run->run_number})",
+            );
+        }
+
         $tx = $this->postingService->post($builder);
         $run->update(['gl_transaction_id' => $tx->id]);
     }
@@ -186,6 +202,12 @@ class OperationalAccountingSubscriber
     {
         $run = $event->payrollRun->loadMissing('items');
         $paymentTag = SystemAccountTag::forPaymentMethod($event->paymentMethod);
+
+        $payableItems = $run->items->filter(fn ($i) => $i->payout_status !== 'HELD' && $i->net_salary_minor > 0);
+        $disburseMinor = (int) $payableItems->sum('net_salary_minor');
+        if ($disburseMinor <= 0) {
+            return;
+        }
 
         $builder = JournalEntryBuilder::forEvent(
             eventType: 'PAYROLL_PAID',
@@ -199,24 +221,22 @@ class OperationalAccountingSubscriber
             ->auditSnapshot([
                 'run_number' => $run->run_number,
                 'payment_method' => $event->paymentMethod,
-                'total_net_payable_minor' => $run->total_net_payable_minor,
+                'disbursed_minor' => $disburseMinor,
             ]);
 
-        foreach ($run->items as $item) {
-            if ($item->net_salary_minor > 0) {
-                $builder->debit(
-                    SystemAccountTag::NET_SALARY_PAYABLE,
-                    $item->net_salary_minor,
-                    SubledgerType::EMPLOYEE,
-                    $item->employee_id,
-                    "Salary payout ({$run->run_number})",
-                );
-            }
+        foreach ($payableItems as $item) {
+            $builder->debit(
+                SystemAccountTag::NET_SALARY_PAYABLE,
+                $item->net_salary_minor,
+                SubledgerType::EMPLOYEE,
+                $item->employee_id,
+                "Salary payout ({$run->run_number})",
+            );
         }
 
         $builder->credit(
             $paymentTag,
-            $run->total_net_payable_minor,
+            $disburseMinor,
             null,
             null,
             "Payroll bank/cash payout ({$run->run_number})",

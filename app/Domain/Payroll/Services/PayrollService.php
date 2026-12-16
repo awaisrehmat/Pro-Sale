@@ -2,24 +2,529 @@
 
 namespace App\Domain\Payroll\Services;
 
+use App\Domain\Accounting\DTO\JournalEntryBuilder;
+use App\Domain\Accounting\Enums\{PostingChannel, SubledgerType, SystemAccountTag};
 use App\Domain\Accounting\Events\{PayrollPaid, PayrollPosted};
 use App\Domain\Accounting\Services\AccountingPostingService;
 use App\Domain\Accounting\ValueObjects\Money;
-use App\Models\{Employee, EmployeeLoan, PayrollRun};
+use App\Models\{Employee, EmployeeLoan, HrAttendanceRecord, HrPayrollAdjustment, PayrollItem, PayrollRun};
 use App\Services\FinancialYearService;
 use App\Support\Numbers;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\{DB, Event};
 use Illuminate\Validation\ValidationException;
 
 class PayrollService
 {
+    public const DEFAULT_EOBI_EMPLOYEE_MINOR = 370_00; // Standard employee EOBI contribution (PKR 370)
+
     public function __construct(
         private readonly AccountingPostingService $accounting,
+        private readonly TaxCalculatorService $taxCalculator,
     ) {}
 
     /**
-     * Post a monthly payroll run with automatic employee loan installment deductions.
-     * GL: DR Salaries Expense / CR Employee Loans Receivable (EMPLOYEE) + CR Net Salary Payable (EMPLOYEE).
+     * STAGE 1 (GENERATED): Auto-generate monthly payroll from Employees, Attendance, Approved Overtime,
+     * Allowances/Bonuses/Arrears/Fines, Progressive FBR Tax Slabs, EOBI, PF, and Active Employee Loans.
+     * No GL posting occurs until Finance Approval (Stage 3).
+     */
+    public function generateMonthlyRun(array $data, int $userId): PayrollRun
+    {
+        return DB::transaction(function () use ($data, $userId) {
+            app(FinancialYearService::class)->lockActive();
+
+            $year = (int) $data['period_year'];
+            $month = (int) $data['period_month'];
+            $postingDate = (string) $data['posting_date'];
+            $departmentId = ! empty($data['department_id']) ? (int) $data['department_id'] : null;
+
+            $existingActive = PayrollRun::where('period_year', $year)
+                ->where('period_month', $month)
+                ->whereNotIn('status', ['REVERSED'])
+                ->when(! $departmentId, fn ($q) => $q)
+                ->exists();
+
+            if ($existingActive && empty($data['allow_multiple'])) {
+                throw ValidationException::withMessages([
+                    'period_month' => "A payroll run already exists for {$year}-".str_pad((string) $month, 2, '0', STR_PAD_LEFT).'. Open it in the 5-stage pipeline or reverse/delete it first.',
+                ]);
+            }
+
+            $employees = Employee::with(['department:id,code,name', 'designationRef:id,title', 'shift'])
+                ->whereIn('status', ['ACTIVE', 'PROBATION'])
+                ->where('is_active', true)
+                ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
+                ->orderBy('employee_code')
+                ->get();
+
+            if ($employees->isEmpty()) {
+                throw ValidationException::withMessages(['department_id' => 'No active employees found to generate payroll for.']);
+            }
+
+            $fromDate = Carbon::createFromDate($year, $month, 1)->startOfMonth();
+            $toDate = $fromDate->copy()->endOfMonth();
+            $daysInMonth = max(28, $fromDate->daysInMonth);
+
+            $empIds = $employees->pluck('id')->all();
+
+            // Attendance records for the month
+            $attendanceByEmp = HrAttendanceRecord::whereIn('employee_id', $empIds)
+                ->whereDate('attendance_date', '>=', $fromDate->toDateString())
+                ->whereDate('attendance_date', '<=', $toDate->toDateString())
+                ->get()
+                ->groupBy('employee_id');
+
+            // Approved pay components for this month (plus recurring components from earlier periods)
+            $adjustmentsByEmp = HrPayrollAdjustment::whereIn('employee_id', $empIds)
+                ->where('status', 'APPROVED')
+                ->where(function ($q) use ($year, $month) {
+                    $q->where(fn ($sub) => $sub->where('period_year', $year)->where('period_month', $month))
+                        ->orWhere(fn ($sub) => $sub->where('is_recurring', true)
+                            ->where(fn ($dt) => $dt->where('period_year', '<', $year)
+                                ->orWhere(fn ($same) => $same->where('period_year', $year)->where('period_month', '<=', $month))));
+                })
+                ->get()
+                ->groupBy('employee_id');
+
+            // Active loans
+            $activeLoans = EmployeeLoan::query()
+                ->whereIn('employee_id', $empIds)
+                ->where('status', 'ACTIVE')
+                ->where('remaining_minor', '>', 0)
+                ->orderBy('id')
+                ->get()
+                ->groupBy('employee_id');
+
+            $totals = [
+                'gross' => 0,
+                'allowances' => 0,
+                'overtime' => 0,
+                'bonuses_arrears' => 0,
+                'attendance_ded' => 0,
+                'loan_ded' => 0,
+                'tax' => 0,
+                'eobi' => 0,
+                'pf_emp' => 0,
+                'pf_er' => 0,
+                'other_ded' => 0,
+                'net' => 0,
+            ];
+            $prepared = [];
+            $appliedAdjustmentIds = [];
+
+            foreach ($employees as $emp) {
+                $baseMinor = (int) $emp->base_salary_minor;
+                $stipendMinor = (int) $emp->stipend_minor;
+                if ($baseMinor + $stipendMinor <= 0) {
+                    continue;
+                }
+
+                $empAdjs = $adjustmentsByEmp->get($emp->id, collect());
+                $allowancesMinor = 0;
+                $fuelWelfareMinor = 0;
+                $bonusArrearsMinor = 0;
+                $otherDeductionsMinor = 0;
+                $taxableAdditions = 0;
+                $earningLines = [
+                    ['label' => 'Basic Salary', 'amount_minor' => $baseMinor],
+                ];
+                if ($stipendMinor > 0) {
+                    $earningLines[] = ['label' => 'Stipend', 'amount_minor' => $stipendMinor];
+                }
+                $deductionLines = [];
+
+                foreach ($empAdjs as $adj) {
+                    if ($adj->direction === 'EARNING') {
+                        if (in_array($adj->category, ['FUEL', 'WELFARE'], true)) {
+                            $fuelWelfareMinor += $adj->amount_minor;
+                        } elseif (in_array($adj->category, ['BONUS', 'ARREARS'], true)) {
+                            $bonusArrearsMinor += $adj->amount_minor;
+                        } else {
+                            $allowancesMinor += $adj->amount_minor;
+                        }
+                        if ($adj->is_taxable) {
+                            $taxableAdditions += $adj->amount_minor;
+                        }
+                        $earningLines[] = ['label' => $adj->title.' ('.$adj->category.')', 'amount_minor' => $adj->amount_minor];
+                    } else {
+                        $otherDeductionsMinor += $adj->amount_minor;
+                        $deductionLines[] = ['label' => $adj->title.' ('.$adj->category.')', 'amount_minor' => $adj->amount_minor];
+                    }
+                    if (! $adj->is_recurring && $adj->period_year === $year && $adj->period_month === $month) {
+                        $appliedAdjustmentIds[] = $adj->id;
+                    }
+                }
+
+                // Attendance & Approved Overtime integration
+                $empAtt = $attendanceByEmp->get($emp->id, collect());
+                $absentDays = $empAtt->where('status', 'A')->count();
+                $halfDays = $empAtt->where('status', 'HD')->count();
+                $lateDays = $empAtt->where('status', 'L')->count();
+                $latesPerDay = max(1, (int) ($emp->shift?->lates_per_deduction_day ?? 3));
+                $latePenaltyDays = intdiv($lateDays, $latesPerDay);
+                $deductibleDays = $absentDays + $latePenaltyDays + ($halfDays * 0.5);
+
+                $perDayMinor = $baseMinor / $daysInMonth;
+                $attendanceDeductionMinor = (int) round($perDayMinor * $deductibleDays);
+
+                $approvedOtMins = (int) $empAtt->where('overtime_status', 'APPROVED')->sum('overtime_approved_minutes');
+                $otMultiplier = (float) ($emp->shift?->ot_weekday_multiplier ?? 1.5);
+                $shiftHours = max(1, ((int) ($emp->shift?->working_minutes ?? 540)) / 60);
+                $hourlyMinor = $perDayMinor / $shiftHours;
+                $overtimePayMinor = $approvedOtMins > 0 ? (int) round(($approvedOtMins / 60) * $hourlyMinor * $otMultiplier) : 0;
+
+                if ($overtimePayMinor > 0) {
+                    $earningLines[] = ['label' => "Approved Overtime ({$approvedOtMins}m @ {$otMultiplier}x)", 'amount_minor' => $overtimePayMinor];
+                }
+                if ($attendanceDeductionMinor > 0) {
+                    $deductionLines[] = ['label' => "Attendance Deduction ({$absentDays}A, {$lateDays}L)", 'amount_minor' => $attendanceDeductionMinor];
+                }
+
+                // Gross Salary (post attendance adjustment so GL Salaries Expense = earned compensation)
+                $grossEarned = max(0, $baseMinor + $stipendMinor + $allowancesMinor + $fuelWelfareMinor + $bonusArrearsMinor + $overtimePayMinor - $attendanceDeductionMinor);
+                if ($grossEarned <= 0) {
+                    continue;
+                }
+
+                // Progressive FBR Income Tax
+                $taxableMonthly = max(0, $baseMinor + $taxableAdditions + $overtimePayMinor - $attendanceDeductionMinor);
+                $taxMinor = $this->taxCalculator->calculateMonthlyTaxMinor($emp, $taxableMonthly);
+                if ($taxMinor > 0) {
+                    $deductionLines[] = ['label' => 'Income Tax (FBR Slabs)', 'amount_minor' => $taxMinor];
+                }
+
+                // EOBI & Provident Fund
+                $eobiMinor = $emp->eobi_enabled ? self::DEFAULT_EOBI_EMPLOYEE_MINOR : 0;
+                if ($eobiMinor > 0) {
+                    $deductionLines[] = ['label' => 'EOBI Contribution', 'amount_minor' => $eobiMinor];
+                }
+
+                $pfEmployeeMinor = ($emp->pf_enabled && $emp->pf_employee_percent > 0)
+                    ? (int) round($baseMinor * ($emp->pf_employee_percent / 100))
+                    : 0;
+                $pfEmployerMinor = ($emp->pf_enabled && $emp->pf_employer_percent > 0)
+                    ? (int) round($baseMinor * ($emp->pf_employer_percent / 100))
+                    : 0;
+                if ($pfEmployeeMinor > 0) {
+                    $deductionLines[] = ['label' => "Provident Fund ({$emp->pf_employee_percent}%)", 'amount_minor' => $pfEmployeeMinor];
+                }
+
+                // Employee Loan installment (capped so net never goes negative)
+                /** @var EmployeeLoan|null $loan */
+                $loan = $activeLoans->get($emp->id, collect())->first();
+                $nonLoanDeductions = min($grossEarned, $taxMinor + $eobiMinor + $pfEmployeeMinor + $otherDeductionsMinor);
+                $headroom = max(0, $grossEarned - $nonLoanDeductions);
+                $loanDeductionMinor = $loan ? min($loan->installment_minor, $loan->remaining_minor, $headroom) : 0;
+                if ($loanDeductionMinor > 0) {
+                    $deductionLines[] = ['label' => "Loan Installment ({$loan->loan_number})", 'amount_minor' => $loanDeductionMinor];
+                }
+
+                // Cap other deductions cleanly if total exceeds gross
+                $totalStatutory = $taxMinor + $eobiMinor + $pfEmployeeMinor + $otherDeductionsMinor;
+                if ($totalStatutory + $loanDeductionMinor > $grossEarned) {
+                    $otherDeductionsMinor = max(0, $grossEarned - $loanDeductionMinor - $taxMinor - $eobiMinor - $pfEmployeeMinor);
+                }
+
+                $netMinor = max(0, $grossEarned - $loanDeductionMinor - $taxMinor - $eobiMinor - $pfEmployeeMinor - $otherDeductionsMinor);
+
+                $totals['gross'] += $grossEarned;
+                $totals['allowances'] += ($allowancesMinor + $fuelWelfareMinor);
+                $totals['overtime'] += $overtimePayMinor;
+                $totals['bonuses_arrears'] += $bonusArrearsMinor;
+                $totals['attendance_ded'] += $attendanceDeductionMinor;
+                $totals['loan_ded'] += $loanDeductionMinor;
+                $totals['tax'] += $taxMinor;
+                $totals['eobi'] += $eobiMinor;
+                $totals['pf_emp'] += $pfEmployeeMinor;
+                $totals['pf_er'] += $pfEmployerMinor;
+                $totals['other_ded'] += $otherDeductionsMinor;
+                $totals['net'] += $netMinor;
+
+                $prepared[] = [
+                    'employee_id' => $emp->id,
+                    'employee_loan_id' => $loanDeductionMinor > 0 ? $loan?->id : null,
+                    'base_salary_minor' => $baseMinor,
+                    'stipend_minor' => $stipendMinor,
+                    'allowances_minor' => $allowancesMinor,
+                    'fuel_welfare_minor' => $fuelWelfareMinor,
+                    'bonus_arrears_minor' => $bonusArrearsMinor,
+                    'overtime_minutes' => $approvedOtMins,
+                    'overtime_pay_minor' => $overtimePayMinor,
+                    'gross_salary_minor' => $grossEarned,
+                    'absent_days' => $absentDays,
+                    'late_days' => $lateDays,
+                    'attendance_deduction_minor' => $attendanceDeductionMinor,
+                    'loan_deduction_minor' => $loanDeductionMinor,
+                    'tax_deduction_minor' => $taxMinor,
+                    'eobi_deduction_minor' => $eobiMinor,
+                    'pf_employee_minor' => $pfEmployeeMinor,
+                    'pf_employer_minor' => $pfEmployerMinor,
+                    'other_deductions_minor' => $otherDeductionsMinor,
+                    'net_salary_minor' => $netMinor,
+                    'payout_status' => 'PENDING',
+                    'payment_mode' => $emp->payment_mode ?: 'BANK',
+                    'breakdown_json' => [
+                        'earnings' => $earningLines,
+                        'deductions' => $deductionLines,
+                        'days_in_month' => $daysInMonth,
+                        'absent_days' => $absentDays,
+                        'late_days' => $lateDays,
+                        'half_days' => $halfDays,
+                        'approved_ot_minutes' => $approvedOtMins,
+                    ],
+                ];
+            }
+
+            if (empty($prepared)) {
+                throw ValidationException::withMessages(['items' => 'No active employees have a positive base salary or stipend.']);
+            }
+
+            $run = PayrollRun::create([
+                'run_number' => Numbers::next('PAY', $postingDate),
+                'period_year' => $year,
+                'period_month' => $month,
+                'posting_date' => $postingDate,
+                'status' => 'DRAFT',
+                'stage' => 'GENERATED',
+                'total_gross_minor' => $totals['gross'],
+                'total_allowances_minor' => $totals['allowances'],
+                'total_overtime_minor' => $totals['overtime'],
+                'total_bonuses_arrears_minor' => $totals['bonuses_arrears'],
+                'total_attendance_deduction_minor' => $totals['attendance_ded'],
+                'total_loan_deduction_minor' => $totals['loan_ded'],
+                'total_tax_minor' => $totals['tax'],
+                'total_eobi_minor' => $totals['eobi'],
+                'total_pf_employee_minor' => $totals['pf_emp'],
+                'total_pf_employer_minor' => $totals['pf_er'],
+                'total_other_deductions_minor' => $totals['other_ded'],
+                'total_net_payable_minor' => $totals['net'],
+                'total_held_minor' => 0,
+                'notes' => $data['notes'] ?? null,
+                'created_by' => $userId,
+            ]);
+
+            foreach ($prepared as $itemRow) {
+                $run->items()->create($itemRow);
+            }
+
+            if (! empty($appliedAdjustmentIds)) {
+                HrPayrollAdjustment::whereIn('id', $appliedAdjustmentIds)->update(['applied_payroll_run_id' => $run->id]);
+            }
+
+            return $run->fresh(['items.employee.department:id,code,name', 'items.employee.designationRef:id,title', 'items.employeeLoan']);
+        });
+    }
+
+    /**
+     * STAGE 2: HR Approval (verifies generated payroll before Finance GL posting).
+     */
+    public function hrApproveRun(PayrollRun $run, int $userId): PayrollRun
+    {
+        return DB::transaction(function () use ($run, $userId) {
+            $locked = PayrollRun::query()->lockForUpdate()->findOrFail($run->id);
+            if ($locked->stage !== 'GENERATED') {
+                throw ValidationException::withMessages(['stage' => 'Only a GENERATED payroll run can be HR-approved.']);
+            }
+
+            $locked->update([
+                'stage' => 'HR_APPROVED',
+                'hr_approved_by' => $userId,
+                'hr_approved_at' => now(),
+            ]);
+
+            return $locked->fresh(['items.employee', 'hrApprover:id,name']);
+        });
+    }
+
+    /**
+     * STAGE 3: Finance Approval -> deducts employee loans & posts immutable GL accrual journal!
+     */
+    public function financeApproveRun(PayrollRun $run, int $userId): PayrollRun
+    {
+        return DB::transaction(function () use ($run, $userId) {
+            app(FinancialYearService::class)->lockActive();
+            $locked = PayrollRun::query()->with('items')->lockForUpdate()->findOrFail($run->id);
+
+            if (! in_array($locked->stage, ['GENERATED', 'HR_APPROVED'], true)) {
+                throw ValidationException::withMessages(['stage' => 'Only a GENERATED or HR_APPROVED payroll run can receive Finance approval.']);
+            }
+
+            // Deduct employee loan installments under lock
+            foreach ($locked->items->sortBy('employee_loan_id') as $item) {
+                if ($item->employee_loan_id && $item->loan_deduction_minor > 0) {
+                    $loan = EmployeeLoan::query()->lockForUpdate()->findOrFail($item->employee_loan_id);
+                    $remaining = max(0, $loan->remaining_minor - $item->loan_deduction_minor);
+                    $loan->update([
+                        'remaining_minor' => $remaining,
+                        'status' => $remaining === 0 ? 'SETTLED' : 'ACTIVE',
+                    ]);
+                }
+            }
+
+            HrPayrollAdjustment::where('applied_payroll_run_id', $locked->id)
+                ->where('is_recurring', false)
+                ->update(['status' => 'APPLIED']);
+
+            $locked->update([
+                'status' => 'POSTED',
+                'stage' => 'FINANCE_APPROVED',
+                'hr_approved_by' => $locked->hr_approved_by ?? $userId,
+                'hr_approved_at' => $locked->hr_approved_at ?? now(),
+                'finance_approved_by' => $userId,
+                'finance_approved_at' => now(),
+            ]);
+
+            Event::dispatch(new PayrollPosted($locked, $userId));
+
+            return $locked->fresh(['items.employee', 'glTransaction.entries.account', 'hrApprover:id,name', 'financeApprover:id,name']);
+        });
+    }
+
+    /**
+     * STAGE 4: Distribute non-held salaries (Bank/Cash) and post balanced GL payout.
+     * Any HELD items remain cleanly queued in Stage 5 (Pending / Held Salaries).
+     */
+    public function distributeRun(PayrollRun $run, string $paymentMethod, string $paymentDate, int $userId): PayrollRun
+    {
+        return DB::transaction(function () use ($run, $paymentMethod, $paymentDate, $userId) {
+            app(FinancialYearService::class)->lockActive();
+            $locked = PayrollRun::query()->with('items')->lockForUpdate()->findOrFail($run->id);
+
+            if ($locked->status !== 'POSTED') {
+                throw ValidationException::withMessages(['status' => 'Only a Finance-approved (POSTED) payroll run can be distributed.']);
+            }
+
+            $payableItems = $locked->items->where('payout_status', 'PENDING')->filter(fn ($i) => $i->net_salary_minor > 0);
+            $heldMinor = (int) $locked->items->where('payout_status', 'HELD')->sum('net_salary_minor');
+
+            if ($payableItems->isNotEmpty()) {
+                Event::dispatch(new PayrollPaid($locked, $paymentMethod, $paymentDate, $userId));
+                foreach ($payableItems as $item) {
+                    $item->update([
+                        'payout_status' => 'DISTRIBUTED',
+                        'distributed_at' => now(),
+                        'distributed_reference' => strtoupper($paymentMethod).'-'.$locked->run_number,
+                    ]);
+                }
+            }
+
+            $locked->update([
+                'status' => 'PAID',
+                'stage' => 'DISTRIBUTED',
+                'total_held_minor' => $heldMinor,
+                'distributed_by' => $userId,
+                'distributed_at' => now(),
+            ]);
+
+            return $locked->fresh(['items.employee', 'glTransaction', 'paymentGlTransaction.entries.account']);
+        });
+    }
+
+    /**
+     * Hold or Unhold an individual employee's salary before distribution (Stage 1-3).
+     */
+    public function toggleHoldItem(PayrollItem $item, bool $hold, ?string $reason): PayrollItem
+    {
+        return DB::transaction(function () use ($item, $hold, $reason) {
+            $locked = PayrollItem::query()->with('payrollRun')->lockForUpdate()->findOrFail($item->id);
+            if ($locked->payout_status === 'DISTRIBUTED') {
+                throw ValidationException::withMessages(['payout_status' => 'This salary has already been distributed.']);
+            }
+
+            $locked->update([
+                'payout_status' => $hold ? 'HELD' : 'PENDING',
+                'hold_reason' => $hold ? ($reason ?: 'Held by HR/Finance pending review') : null,
+            ]);
+
+            $heldSum = (int) PayrollItem::where('payroll_run_id', $locked->payroll_run_id)
+                ->where('payout_status', 'HELD')
+                ->sum('net_salary_minor');
+            $locked->payrollRun->update(['total_held_minor' => $heldSum]);
+
+            return $locked->fresh(['employee', 'payrollRun']);
+        });
+    }
+
+    /**
+     * STAGE 5: Release a single HELD/Pending salary and post its exact GL disbursement!
+     */
+    public function releaseHeldItem(PayrollItem $item, string $paymentMethod, string $paymentDate, ?string $reference, int $userId): PayrollItem
+    {
+        return DB::transaction(function () use ($item, $paymentMethod, $paymentDate, $reference, $userId) {
+            app(FinancialYearService::class)->lockActive();
+            $locked = PayrollItem::query()->with(['payrollRun', 'employee'])->lockForUpdate()->findOrFail($item->id);
+
+            if ($locked->payout_status !== 'HELD') {
+                throw ValidationException::withMessages(['payout_status' => 'Only a HELD salary item can be released.']);
+            }
+            if (! in_array($locked->payrollRun->status, ['POSTED', 'PAID'], true)) {
+                throw ValidationException::withMessages(['payroll_run' => 'Parent payroll run must be Finance-approved before releasing held salaries.']);
+            }
+
+            if ($locked->net_salary_minor > 0) {
+                $paymentTag = SystemAccountTag::forPaymentMethod($paymentMethod);
+                $builder = JournalEntryBuilder::forEvent(
+                    eventType: 'PAYROLL_HELD_RELEASED',
+                    postingDate: $paymentDate,
+                    idempotencyKey: "payroll_item:{$locked->id}:release:v1",
+                    createdBy: $userId,
+                )
+                    ->channel(PostingChannel::SYSTEM)
+                    ->source('payroll_item', $locked->id)
+                    ->description("Held salary released for {$locked->employee->name} ({$locked->payrollRun->run_number})")
+                    ->auditSnapshot([
+                        'run_number' => $locked->payrollRun->run_number,
+                        'employee_id' => $locked->employee_id,
+                        'payment_method' => $paymentMethod,
+                        'net_salary_minor' => $locked->net_salary_minor,
+                    ])
+                    ->debit(
+                        SystemAccountTag::NET_SALARY_PAYABLE,
+                        $locked->net_salary_minor,
+                        SubledgerType::EMPLOYEE,
+                        $locked->employee_id,
+                        "Held salary payout ({$locked->payrollRun->run_number})"
+                    )
+                    ->credit(
+                        $paymentTag,
+                        $locked->net_salary_minor,
+                        null,
+                        null,
+                        "Held salary bank/cash payout ({$locked->employee->employee_code})"
+                    );
+
+                $tx = $this->accounting->post($builder);
+                $locked->release_gl_transaction_id = $tx->id;
+            }
+
+            $locked->payout_status = 'DISTRIBUTED';
+            $locked->distributed_at = now();
+            $locked->distributed_reference = $reference ?: ('REL-'.strtoupper($paymentMethod).'-'.$locked->id);
+            $locked->save();
+
+            $heldSum = (int) PayrollItem::where('payroll_run_id', $locked->payroll_run_id)
+                ->where('payout_status', 'HELD')
+                ->sum('net_salary_minor');
+            $locked->payrollRun->update(['total_held_minor' => $heldSum]);
+
+            return $locked->fresh(['employee', 'payrollRun', 'releaseGlTransaction']);
+        });
+    }
+
+    public function deleteDraftRun(PayrollRun $run): void
+    {
+        DB::transaction(function () use ($run) {
+            $locked = PayrollRun::query()->lockForUpdate()->findOrFail($run->id);
+            if ($locked->gl_transaction_id !== null || ! in_array($locked->stage, ['GENERATED', 'HR_APPROVED'], true)) {
+                throw ValidationException::withMessages(['status' => 'Only unposted draft runs (Generated / HR Approved) can be deleted. Finance-posted runs must be reversed.']);
+            }
+            HrPayrollAdjustment::where('applied_payroll_run_id', $locked->id)->update(['applied_payroll_run_id' => null]);
+            $locked->delete();
+        });
+    }
+
+    /**
+     * Direct single-step payroll posting (kept 100% backward-compatible with existing GL API & tests).
      */
     public function postRun(array $data, int $userId): PayrollRun
     {
@@ -96,10 +601,15 @@ class PayrollService
                 'period_month' => (int) $data['period_month'],
                 'posting_date' => $data['posting_date'],
                 'status' => 'POSTED',
+                'stage' => 'FINANCE_APPROVED',
                 'total_gross_minor' => $totalGross,
                 'total_loan_deduction_minor' => $totalDeduction,
                 'total_net_payable_minor' => $totalNet,
                 'created_by' => $userId,
+                'hr_approved_by' => $userId,
+                'hr_approved_at' => now(),
+                'finance_approved_by' => $userId,
+                'finance_approved_at' => now(),
             ]);
 
             foreach ($prepared as $entry) {
@@ -108,9 +618,11 @@ class PayrollService
                 $run->items()->create([
                     'employee_id' => $entry['employee_id'],
                     'employee_loan_id' => $loan?->id,
+                    'base_salary_minor' => $entry['gross_salary_minor'],
                     'gross_salary_minor' => $entry['gross_salary_minor'],
                     'loan_deduction_minor' => $entry['loan_deduction_minor'],
                     'net_salary_minor' => $entry['net_salary_minor'],
+                    'payout_status' => 'PENDING',
                 ]);
 
                 if ($loan && $entry['loan_deduction_minor'] > 0) {
@@ -130,19 +642,7 @@ class PayrollService
 
     public function payRun(PayrollRun $run, string $paymentMethod, string $paymentDate, int $userId): PayrollRun
     {
-        return DB::transaction(function () use ($run, $paymentMethod, $paymentDate, $userId) {
-            app(FinancialYearService::class)->lockActive();
-            $locked = PayrollRun::query()->with('items')->lockForUpdate()->findOrFail($run->id);
-
-            if ($locked->status !== 'POSTED') {
-                throw ValidationException::withMessages(['status' => 'Only a POSTED payroll run can be disbursed.']);
-            }
-
-            Event::dispatch(new PayrollPaid($locked, $paymentMethod, $paymentDate, $userId));
-            $locked->update(['status' => 'PAID']);
-
-            return $locked->fresh(['items.employee', 'glTransaction', 'paymentGlTransaction.entries.account']);
-        });
+        return $this->distributeRun($run, $paymentMethod, $paymentDate, $userId);
     }
 
     public function reverseRun(PayrollRun $run, string $reason, int $userId): PayrollRun
@@ -169,7 +669,10 @@ class PayrollService
                 $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId);
             }
 
-            $locked->update(['status' => 'REVERSED']);
+            HrPayrollAdjustment::where('applied_payroll_run_id', $locked->id)
+                ->update(['status' => 'APPROVED', 'applied_payroll_run_id' => null]);
+
+            $locked->update(['status' => 'REVERSED', 'stage' => 'REVERSED']);
 
             return $locked->fresh(['items.employee', 'glTransaction.reversal']);
         });

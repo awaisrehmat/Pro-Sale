@@ -26,8 +26,8 @@ function matchesRoute(item) {
             }
             return true;
         }
-        // For routes with sub-tabs without ?tab=, only active when no sub-tab query is set
-        if ((path === '/hr/attendance' || path === '/hr/settings') && route.path === path && route.query.tab) {
+        // For routes with sub-tabs without ?tab=/stage=, only active when no sub-tab query is set
+        if ((path === '/hr/attendance' || path === '/hr/settings' || path === '/payroll') && route.path === path && (route.query.tab || route.query.stage)) {
             return false;
         }
         if (path === '/hr/employees' && route.path.startsWith('/hr/employees')) {

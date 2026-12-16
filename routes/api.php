@@ -219,6 +219,7 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('me', [HrEmployeeController::class, 'essProfile']);
             Route::get('me/attendance', [HrAttendanceController::class, 'essAttendance']);
             Route::post('me/time-adjustments', [HrAttendanceController::class, 'essStoreTimeAdjustment']);
+            Route::get('me/payslips/{item}/pdf', [PayrollController::class, 'essPayslipPdf']);
         });
 
         Route::middleware('permission:hr.view')->group(function () {
@@ -311,6 +312,22 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
 
     // Payroll & Employee Loans
     Route::middleware('permission:payroll.manage')->group(function () {
+        Route::get('payroll/dashboard', [PayrollController::class, 'dashboard']);
+        Route::get('payroll/pipeline', [PayrollController::class, 'pipeline']);
+        Route::post('payroll/runs/generate', [PayrollController::class, 'generateRun']);
+        Route::get('payroll/runs/{payrollRun}', [PayrollController::class, 'showRun']);
+        Route::post('payroll/runs/{payrollRun}/hr-approve', [PayrollController::class, 'hrApproveRun']);
+        Route::post('payroll/runs/{payrollRun}/finance-approve', [PayrollController::class, 'financeApproveRun']);
+        Route::post('payroll/runs/{payrollRun}/distribute', [PayrollController::class, 'distributeRun']);
+        Route::delete('payroll/runs/{payrollRun}', [PayrollController::class, 'destroyRun']);
+        Route::get('payroll/runs/{payrollRun}/bank-advice', [PayrollController::class, 'bankAdviceCsv']);
+        Route::post('payroll/items/{item}/hold', [PayrollController::class, 'toggleHold']);
+        Route::post('payroll/items/{item}/release', [PayrollController::class, 'releaseHeld']);
+        Route::get('payroll/items/{item}/payslip/pdf', [PayrollController::class, 'payslipPdf']);
+        Route::get('payroll/adjustments', [PayrollController::class, 'adjustments']);
+        Route::post('payroll/adjustments', [PayrollController::class, 'storeAdjustment']);
+        Route::delete('payroll/adjustments/{adjustment}', [PayrollController::class, 'destroyAdjustment']);
+
         Route::get('employees', [PayrollController::class, 'employees']);
         Route::post('employees', [PayrollController::class, 'storeEmployee']);
         Route::get('employee-loans', [PayrollController::class, 'loans']);
