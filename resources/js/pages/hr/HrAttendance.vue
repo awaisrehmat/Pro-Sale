@@ -1,11 +1,12 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import { localDateString, localMonthStartString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
 
 const route = useRoute();
+const router = useRouter();
 const activeTab = ref('register'); // register | adjustments | overtime | grace
 const loading = ref(true);
 const busy = ref(false);
@@ -256,9 +257,12 @@ async function loadGracePeriods() {
     }
 }
 
-function switchTab(tab) {
+function switchTab(tab, syncUrl = true) {
     activeTab.value = tab;
     error.value = '';
+    if (syncUrl) {
+        router.replace({ path: '/hr/attendance', query: tab === 'register' ? {} : { tab } });
+    }
     if (tab === 'register') loadRegister(1);
     else if (tab === 'adjustments') loadAdjustments();
     else if (tab === 'overtime') loadOvertime();
@@ -458,13 +462,26 @@ async function submitBulkGp() {
     }
 }
 
+watch(
+    () => route.query.tab,
+    (newTab) => {
+        const target = ['adjustments', 'overtime', 'grace'].includes(String(newTab || '')) ? String(newTab) : 'register';
+        if (target !== activeTab.value) {
+            switchTab(target, false);
+        }
+    }
+);
+
 onMounted(async () => {
     if (route.query.status) attFilters.status = String(route.query.status);
     if (route.query.department_id) attFilters.department_id = String(route.query.department_id);
     if (route.query.from_date) attFilters.from_date = String(route.query.from_date);
     if (route.query.to_date) attFilters.to_date = String(route.query.to_date);
     await loadLookups();
-    await loadRegister(1);
+    const initialTab = ['adjustments', 'overtime', 'grace'].includes(String(route.query.tab || ''))
+        ? String(route.query.tab)
+        : 'register';
+    switchTab(initialTab, false);
 });
 </script>
 

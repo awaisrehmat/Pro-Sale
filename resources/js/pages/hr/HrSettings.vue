@@ -1,13 +1,29 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
 
+const route = useRoute();
+const router = useRouter();
+const validTabs = ['departments', 'designations', 'locations', 'shifts', 'leaves', 'holidays', 'warnings', 'tax', 'biometric'];
 const loading = ref(true);
 const busy = ref(false);
 const error = ref('');
 const success = ref('');
-const activeTab = ref('departments');
+const activeTab = ref(validTabs.includes(String(route.query.tab || '')) ? String(route.query.tab) : 'departments');
+
+watch(
+    () => route.query.tab,
+    (tab) => {
+        activeTab.value = validTabs.includes(String(tab || '')) ? String(tab) : 'departments';
+    }
+);
+
+function setTab(tab) {
+    activeTab.value = tab;
+    router.replace({ path: '/hr/settings', query: tab === 'departments' ? {} : { tab } });
+}
 
 const data = reactive({
     departments: [],
@@ -298,15 +314,15 @@ onMounted(load);
         <div v-if="error" class="error">{{ error }}</div>
 
         <div class="report-tabs">
-            <button :class="{ active: activeTab === 'departments' }" @click="activeTab = 'departments'">Departments ({{ data.departments.length }})</button>
-            <button :class="{ active: activeTab === 'designations' }" @click="activeTab = 'designations'">Designations ({{ data.designations.length }})</button>
-            <button :class="{ active: activeTab === 'locations' }" @click="activeTab = 'locations'">Locations ({{ data.locations.length }})</button>
-            <button :class="{ active: activeTab === 'shifts' }" @click="activeTab = 'shifts'">Shifts & Grace ({{ data.shifts.length }})</button>
-            <button :class="{ active: activeTab === 'leaves' }" @click="activeTab = 'leaves'">Leave Types ({{ data.leave_types.length }})</button>
-            <button :class="{ active: activeTab === 'holidays' }" @click="activeTab = 'holidays'">Holidays ({{ data.holidays.length }})</button>
-            <button :class="{ active: activeTab === 'warnings' }" @click="activeTab = 'warnings'">Warning Reasons ({{ data.warning_reasons.length }})</button>
-            <button :class="{ active: activeTab === 'tax' }" @click="activeTab = 'tax'">Tax Slabs ({{ data.tax_slabs.length }})</button>
-            <button :class="{ active: activeTab === 'biometric' }" @click="activeTab = 'biometric'">BioTime Devices ({{ data.biometric_devices.length }})</button>
+            <button :class="{ active: activeTab === 'departments' }" @click="setTab('departments')">Departments ({{ data.departments.length }})</button>
+            <button :class="{ active: activeTab === 'designations' }" @click="setTab('designations')">Designations ({{ data.designations.length }})</button>
+            <button :class="{ active: activeTab === 'locations' }" @click="setTab('locations')">Locations ({{ data.locations.length }})</button>
+            <button :class="{ active: activeTab === 'shifts' }" @click="setTab('shifts')">Shifts &amp; Grace ({{ data.shifts.length }})</button>
+            <button :class="{ active: activeTab === 'leaves' }" @click="setTab('leaves')">Leave Types ({{ data.leave_types.length }})</button>
+            <button :class="{ active: activeTab === 'holidays' }" @click="setTab('holidays')">Holidays ({{ data.holidays.length }})</button>
+            <button :class="{ active: activeTab === 'warnings' }" @click="setTab('warnings')">Warning Reasons ({{ data.warning_reasons.length }})</button>
+            <button :class="{ active: activeTab === 'tax' }" @click="setTab('tax')">Tax Slabs ({{ data.tax_slabs.length }})</button>
+            <button :class="{ active: activeTab === 'biometric' }" @click="setTab('biometric')">BioTime Devices ({{ data.biometric_devices.length }})</button>
         </div>
 
         <div v-if="loading" class="dashboard-loading panel">
