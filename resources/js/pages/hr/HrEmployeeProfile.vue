@@ -345,6 +345,9 @@ onMounted(load);
                     <button :class="{ active: activeTab === 'attendance' }" @click="activeTab = 'attendance'">
                         <AppIcon name="calendar" :size="14" /> Attendance &amp; Roster ({{ emp.attendance_records?.length || 0 }})
                     </button>
+                    <button :class="{ active: activeTab === 'leaves' }" @click="activeTab = 'leaves'">
+                        <AppIcon name="file" :size="14" /> Leaves ({{ emp.leave_requests?.length || 0 }})
+                    </button>
                     <button :class="{ active: activeTab === 'audit' }" @click="activeTab = 'audit'">
                         <AppIcon name="calendar" :size="14" /> Timeline ({{ emp.status_logs?.length || 0 }})
                     </button>
@@ -648,6 +651,44 @@ onMounted(load);
                                             <span v-if="!ar.late_minutes && !ar.overtime_minutes" style="color: #6c7589">—</span>
                                         </td>
                                         <td><span class="status" :class="ar.status === 'P' ? 'success' : ar.status === 'A' ? 'danger' : ar.status === 'L' ? 'warning' : 'info'">{{ ar.status }}</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Tab: Leaves & Balances -->
+                <div v-if="activeTab === 'leaves'" style="display: grid; gap: 16px">
+                    <section class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head">
+                            <div><h2 class="hrd-card__title">Current Year Leave Balances</h2><p class="hrd-card__sub">Allocated, carry-forward, used, pending &amp; remaining days</p></div>
+                            <RouterLink to="/hr/leaves" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 11px">Open Leaves →</RouterLink>
+                        </div>
+                        <div class="hrd-card__body">
+                            <div v-if="!emp.leave_balances?.length" class="empty-state">No leave balances allocated yet.</div>
+                            <div v-else class="ep-salary-tiles" style="margin-bottom: 0">
+                                <div v-for="lb in emp.leave_balances" :key="lb.id" class="ep-sal-tile">
+                                    <span>{{ lb.leave_type?.name }} ({{ lb.leave_type?.code }})</span>
+                                    <strong style="color: #16a34a">{{ lb.remaining_days }}d left</strong>
+                                    <small style="color: #6c7589">Alloc {{ lb.allocated_days }} · Used {{ lb.used_days }} · Pend {{ lb.pending_days }}</small>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head"><div><h2 class="hrd-card__title">Leave History</h2><p class="hrd-card__sub">Recent applications and approval status</p></div></div>
+                        <div class="hrd-card__body hrd-card__body--flush">
+                            <div v-if="!emp.leave_requests?.length" class="empty-state">No leave applications on record.</div>
+                            <table v-else>
+                                <thead><tr><th>Ref #</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th></tr></thead>
+                                <tbody>
+                                    <tr v-for="lr in emp.leave_requests" :key="lr.id">
+                                        <td><strong>{{ lr.request_number }}</strong></td>
+                                        <td>{{ lr.leave_type?.name }}</td>
+                                        <td>{{ fmtDate(lr.from_date) }} → {{ fmtDate(lr.to_date) }}</td>
+                                        <td>{{ lr.total_days }}d</td>
+                                        <td><span class="status" :class="lr.status === 'APPROVED' ? 'success' : lr.status === 'PENDING' ? 'warning' : lr.status === 'HOD_APPROVED' ? 'info' : 'danger'">{{ lr.status }}</span></td>
                                     </tr>
                                 </tbody>
                             </table>

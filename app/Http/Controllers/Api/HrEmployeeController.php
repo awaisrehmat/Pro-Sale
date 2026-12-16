@@ -463,6 +463,8 @@ class HrEmployeeController extends Controller
             'payrollItems.payrollRun',
             'activeRosterEnrollment.roster',
             'attendanceRecords' => fn ($q) => $q->limit(30),
+            'leaveBalances' => fn ($q) => $q->with('leaveType:id,code,name,is_paid')->where('year', (int) now()->format('Y')),
+            'leaveRequests' => fn ($q) => $q->with('leaveType:id,code,name')->limit(20),
             'user:id,name,email,is_active',
         ]);
 

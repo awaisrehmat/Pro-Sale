@@ -68,6 +68,14 @@ const menuSections = [
                             { key: 'hr-att-gp', label: 'Grace Periods', to: '/hr/attendance?tab=grace', permission: 'hr.attendance' },
                         ],
                     },
+                    {
+                        key: 'hr-leaves-group',
+                        label: 'Leaves Details',
+                        children: [
+                            { key: 'hr-leave-apps', label: 'Leave Applications', to: '/hr/leaves', permission: 'hr.leaves' },
+                            { key: 'hr-leave-bal', label: 'Leave Balances', to: '/hr/leaves?tab=balances', permission: 'hr.leaves' },
+                        ],
+                    },
                     { key: 'hr-org', label: 'Organization Chart', to: '/hr/org-chart', permission: 'hr.view' },
                     { key: 'hr-ess', label: 'My HR Portal', to: '/my-hr', permission: 'hr.ess' },
                 ],

@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Domain\Hr\Services\AttendanceEngineService;
+use App\Domain\Hr\Services\{AttendanceEngineService, LeaveEngineService};
 use App\Models\{
     Employee,
     HrAttendanceRecord,
@@ -12,6 +12,8 @@ use App\Models\{
     HrEmployeeQualification,
     HrEmployeeStatusLog,
     HrHoliday,
+    HrLeaveBalance,
+    HrLeaveRequest,
     HrLeaveType,
     HrLocation,
     HrPayrollAdjustment,
@@ -612,6 +614,33 @@ class HrFoundationSeeder extends Seeder
                     'created_by' => $actor?->id,
                     'approved_by' => $actor?->id,
                 ]);
+            }
+        }
+
+        // Seed annual leave balances & 2 sample leave applications for demo testing
+        $leaveYear = (int) now()->format('Y');
+        if (! HrLeaveBalance::where('year', $leaveYear)->exists()) {
+            app(LeaveEngineService::class)->allocateAnnualBalances($leaveYear);
+        }
+        if (! HrLeaveRequest::exists() && isset($employeesByCode['EMP-003'], $employeesByCode['EMP-005'])) {
+            $leaveEngine = app(LeaveEngineService::class);
+            $al = HrLeaveType::where('code', 'AL')->first();
+            $cl = HrLeaveType::where('code', 'CL')->first();
+            $nextMonday = now()->next(Carbon::MONDAY);
+            if ($al) {
+                $leaveEngine->applyLeave($employeesByCode['EMP-003'], $al, [
+                    'from_date' => $nextMonday->toDateString(),
+                    'to_date' => $nextMonday->copy()->addDay()->toDateString(),
+                    'reason' => 'Family travel to Islamabad',
+                ], $actor?->id ?? 1);
+            }
+            if ($cl) {
+                $req2 = $leaveEngine->applyLeave($employeesByCode['EMP-005'], $cl, [
+                    'from_date' => $nextMonday->copy()->addDays(2)->toDateString(),
+                    'to_date' => $nextMonday->copy()->addDays(2)->toDateString(),
+                    'reason' => 'Personal bank and documentation work',
+                ], $actor?->id ?? 1);
+                $leaveEngine->decide($req2, 'HOD', 'APPROVED', 'Approved by department head', $actor?->id ?? 1);
             }
         }
 

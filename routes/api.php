@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\{
     GeneralLedgerController,
     HrAttendanceController,
     HrEmployeeController,
+    HrLeaveController,
     HrRosterController,
     HrSettingsController,
     OperationsController,
@@ -219,6 +220,8 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('me', [HrEmployeeController::class, 'essProfile']);
             Route::get('me/attendance', [HrAttendanceController::class, 'essAttendance']);
             Route::post('me/time-adjustments', [HrAttendanceController::class, 'essStoreTimeAdjustment']);
+            Route::get('me/leaves', [HrLeaveController::class, 'essLeaves']);
+            Route::post('me/leaves', [HrLeaveController::class, 'essApplyLeave']);
             Route::get('me/payslips/{item}/pdf', [PayrollController::class, 'essPayslipPdf']);
         });
 
@@ -259,6 +262,19 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::post('time-adjustments/{adjustment}/decide', [HrAttendanceController::class, 'decideTimeAdjustment']);
             Route::get('overtime', [HrAttendanceController::class, 'overtime']);
             Route::post('overtime/{record}/decide', [HrAttendanceController::class, 'decideOvertime']);
+        });
+
+        Route::middleware('permission:hr.leaves')->group(function () {
+            Route::get('leaves', [HrLeaveController::class, 'index']);
+            Route::post('leaves', [HrLeaveController::class, 'store']);
+            Route::post('leaves/{leaveRequest}/cancel', [HrLeaveController::class, 'cancel']);
+            Route::get('leave-balances', [HrLeaveController::class, 'balances']);
+            Route::get('employees/{employee}/leave-balances', [HrLeaveController::class, 'employeeBalances']);
+        });
+        Route::middleware('permission:hr.leaves.approve')->group(function () {
+            Route::post('leaves/{leaveRequest}/decide', [HrLeaveController::class, 'decide']);
+            Route::post('leave-balances/allocate', [HrLeaveController::class, 'allocateBalances']);
+            Route::post('leave-balances/assign', [HrLeaveController::class, 'assignBalance']);
         });
 
         Route::middleware('permission:hr.manage')->group(function () {

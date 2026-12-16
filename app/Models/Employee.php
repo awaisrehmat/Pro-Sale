@@ -127,6 +127,16 @@ class Employee extends Model
         return $this->hasMany(HrTimeAdjustment::class)->latest('attendance_date');
     }
 
+    public function leaveBalances(): HasMany
+    {
+        return $this->hasMany(HrLeaveBalance::class)->orderByDesc('year');
+    }
+
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(HrLeaveRequest::class)->latest('from_date');
+    }
+
     public function getPhotoUrlAttribute(): ?string
     {
         return $this->photo_path ? asset('storage/'.$this->photo_path) : null;
