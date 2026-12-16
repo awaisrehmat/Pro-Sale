@@ -37,6 +37,11 @@ class PayrollRun extends Model
         ];
     }
 
+    public function payrollSession(): BelongsTo
+    {
+        return $this->belongsTo(PayrollSession::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(PayrollItem::class);

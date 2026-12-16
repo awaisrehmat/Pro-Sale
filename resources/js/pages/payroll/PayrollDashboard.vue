@@ -3,10 +3,12 @@ import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import api from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
+import PayrollSessionBar from '../../components/payroll/PayrollSessionBar.vue';
 
 const router = useRouter();
 const loading = ref(true);
 const error = ref('');
+const selectedSessionId = ref(null);
 
 const data = ref({
     summary: {
@@ -39,7 +41,8 @@ async function load() {
     loading.value = true;
     error.value = '';
     try {
-        const res = await api.get('/payroll/dashboard');
+        const params = selectedSessionId.value ? { payroll_session_id: selectedSessionId.value } : {};
+        const res = await api.get('/payroll/dashboard', { params });
         data.value = res.data.data;
     } catch (e) {
         error.value = e.response?.data?.message || 'Unable to load payroll dashboard.';
@@ -68,6 +71,8 @@ onMounted(load);
                 <RouterLink to="/payroll" class="hrd-btn-primary"><AppIcon name="payment" :size="14" /> Open 5-Stage Pipeline</RouterLink>
             </div>
         </section>
+
+        <PayrollSessionBar v-model="selectedSessionId" @changed="load" />
 
         <div v-if="error" class="error">{{ error }}</div>
 

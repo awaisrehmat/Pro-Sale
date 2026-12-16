@@ -46,6 +46,9 @@ class PayrollSalaryController extends Controller
         if ($request->filled('location_id')) {
             $baseQuery->where('location_id', (int) $request->input('location_id'));
         }
+        if ($request->filled('payroll_session_id')) {
+            $query->where('payroll_session_id', (int) $request->input('payroll_session_id'));
+        }
         if ($request->filled('employee_id')) {
             $baseQuery->where('id', (int) $request->input('employee_id'));
         }
@@ -178,6 +181,7 @@ class PayrollSalaryController extends Controller
     public function revise(Request $request, Employee $employee): JsonResponse
     {
         $data = $request->validate([
+            'payroll_session_id' => ['nullable', 'integer'],
             'change_mode' => ['required', Rule::in(SalaryRevisionService::CHANGE_MODES)],
             'value' => ['required', 'numeric'],
             'new_stipend' => ['nullable', 'numeric', 'min:0'],
@@ -259,6 +263,9 @@ class PayrollSalaryController extends Controller
             ->orderByDesc('effective_date')
             ->orderByDesc('id');
 
+        if ($request->filled('payroll_session_id')) {
+            $query->where('payroll_session_id', (int) $request->input('payroll_session_id'));
+        }
         if ($request->filled('employee_id')) {
             $query->where('employee_id', (int) $request->input('employee_id'));
         }

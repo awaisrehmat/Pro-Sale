@@ -109,6 +109,13 @@ class SalaryRevisionService
                 : $prevStipend;
 
             $effectiveDate = Carbon::parse($payload['effective_date'] ?? now()->toDateString())->toDateString();
+            $effCarbon = Carbon::parse($effectiveDate);
+            $session = app(PayrollSessionService::class)->resolve(
+                ! empty($payload['payroll_session_id']) ? (int) $payload['payroll_session_id'] : null,
+                (int) $effCarbon->year,
+                (int) $effCarbon->month,
+                $actor?->id,
+            );
             $revisionType = strtoupper((string) ($payload['revision_type'] ?? 'ANNUAL_INCREMENT'));
             if (! in_array($revisionType, self::REVISION_TYPES, true)) {
                 $revisionType = 'ANNUAL_INCREMENT';
@@ -119,6 +126,7 @@ class SalaryRevisionService
 
             $revision = HrSalaryRevision::create([
                 'company_id' => $emp->company_id,
+                'payroll_session_id' => $session->id,
                 'employee_id' => $emp->id,
                 'revision_number' => $this->nextRevisionNumber($emp->company_id, (int) substr($effectiveDate, 0, 4)),
                 'revision_type' => $revisionType,

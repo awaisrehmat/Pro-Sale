@@ -36,7 +36,15 @@ Complete commercial-grade Human Resources & Payroll Suite integrated with the im
 ---
 
 ### [x] Chunk 4 — Employee Salaries, Increments, 5-Stage Payroll Pipeline, Components, Loans & Automated GL (`DONE`)
-- **Migrations:** `2026_12_16_000300_upgrade_payroll_to_enterprise_pipeline.php`, `2026_12_16_000500_create_hr_salary_revisions_table.php`
+- **Migrations:** `2026_12_16_000300_upgrade_payroll_to_enterprise_pipeline.php`, `2026_12_16_000500_create_hr_salary_revisions_table.php`, `2026_12_16_000600_upgrade_employee_loans_for_advances_and_repayments.php`, `2026_12_16_000700_create_payroll_sessions_and_link_records.php`
+- **Payroll Processing Sessions (`PayrollSessionService`, `/payroll/sessions`, `PayrollSessionBar`):**
+  - **Strictly one active working session at a time** per company (`PS-YYYY-MM`) — backend & UI block opening or activating a second session until the active session is closed.
+  - Customizable attendance cut-off window (`start_date → end_date`), session lifecycle (`OPEN → LOCKED → CLOSED`), read-only guards on closed/locked sessions, and one-click Close & Auto-Open Next Month (or Close Only for a custom period).
+  - Every payroll run, pay component, loan/advance, repayment, and salary revision is linked to `payroll_session_id` and filterable from the top session switcher bar.
+- **Employee Loans, Salary Advances & Flexible Repayments (`EmployeeLoanService`, `/payroll?tab=loans`):**
+  - Supports both **Employee Loans** (`ELN...`) and **Salary Advances** (`ADV...` with target recovery salary month).
+  - 3 Repayment Modes: **Salary Deduction** (`SALARY`), **Manual Cash/Bank Only** (`MANUAL` — skipped by payroll), and **Both** (`BOTH` — payroll deduction + voluntary manual payoff anytime).
+  - Manual Cash/Bank Repayments post balanced GL entries (`DR Cash/Bank / CR Employee Loans Receivable`), support full/partial payoff and mirror reversals, and combine with payroll deductions in one unified `employee_loan_repayments` ledger.
 - **Employee Salaries & Increments (`SalaryRevisionService`, `SalaryIncrementPdfService`, `/payroll/salaries`):**
   - Employee Compensation Directory with cascading `Dept → Desig → Emp` filters, live Per-Day (30-day) & Per-Hour (8-hr) rates, Base + Stipend totals, and Payout Mode (`BANK`/`CASH`).
   - 3-Mode Single Revision Calculator (`Percentage +%`, `Fixed PKR`, `New Base Salary`) with live annual cost impact, optional Bank/Statutory updates, Immediate Apply or `PENDING → Approve/Reject` workflow.

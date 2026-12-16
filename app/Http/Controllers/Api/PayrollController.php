@@ -4,19 +4,23 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Accounting\Services\ChartOfAccountsService;
 use App\Domain\Accounting\ValueObjects\Money;
-use App\Domain\Payroll\Services\{EmployeeLoanService, PayrollService};
+use App\Domain\Payroll\Services\{EmployeeLoanService, PayrollService, PayrollSessionService};
 use App\Http\Controllers\Controller;
-use App\Models\{Employee, EmployeeLoan, HrDepartment, HrPayrollAdjustment, PayrollItem, PayrollRun};
+use App\Models\{Employee, EmployeeLoan, EmployeeLoanRepayment, HrDepartment, HrPayrollAdjustment, PayrollItem, PayrollRun, PayrollSession};
 use App\Services\Pdf\PayslipPdfService;
 use App\Support\{FinancialYearRule, TenantRule};
 use Illuminate\Http\{JsonResponse, Request, Response};
 
 class PayrollController extends Controller
 {
-    public function dashboard(): JsonResponse
+    public function dashboard(Request $request, PayrollSessionService $sessions): JsonResponse
     {
+        $activeSession = $sessions->ensureActive($request->user()?->id);
+        $sessionId = $request->filled('payroll_session_id') ? $request->integer('payroll_session_id') : null;
+
         $runs = PayrollRun::currentFinancialYear()
             ->where('status', '!=', 'REVERSED')
+            ->when($sessionId, fn ($q) => $q->where('payroll_session_id', $sessionId))
             ->orderBy('period_year')
             ->orderBy('period_month')
             ->get();
@@ -83,13 +87,19 @@ class PayrollController extends Controller
                 'cash_minor' => $cashMinor,
             ],
             'held_items' => $heldItems,
+            'active_session' => $activeSession,
         ]);
     }
 
-    public function pipeline(): JsonResponse
+    public function pipeline(Request $request, PayrollSessionService $sessions): JsonResponse
     {
+        $activeSession = $sessions->ensureActive($request->user()?->id);
+        $sessionId = $request->filled('payroll_session_id') ? $request->integer('payroll_session_id') : null;
+
         $runs = PayrollRun::currentFinancialYear()
+            ->when($sessionId, fn ($q) => $q->where('payroll_session_id', $sessionId))
             ->with([
+                'payrollSession:id,code,name,status,is_active',
                 'items.employee:id,employee_code,name,department_id,designation_id,designation,bank_name,iban,payment_mode',
                 'items.employee.department:id,code,name',
                 'items.employee.designationRef:id,title',
@@ -105,9 +115,10 @@ class PayrollController extends Controller
         $heldItems = PayrollItem::with([
             'employee:id,employee_code,name,department_id,designation_id,designation,bank_name,iban',
             'employee.department:id,code,name',
-            'payrollRun:id,run_number,period_year,period_month,status,stage',
+            'payrollRun:id,run_number,period_year,period_month,status,stage,payroll_session_id',
         ])
             ->where('payout_status', 'HELD')
+            ->when($sessionId, fn ($q) => $q->whereHas('payrollRun', fn ($r) => $r->where('payroll_session_id', $sessionId)))
             ->latest('id')
             ->get();
 
@@ -120,6 +131,7 @@ class PayrollController extends Controller
         ];
 
         return $this->ok([
+            'active_session' => $activeSession,
             'state' => $state,
             'runs' => $runs,
             'held_items' => $heldItems,
@@ -145,6 +157,7 @@ class PayrollController extends Controller
     {
         $coa->ensureSeededForActiveCompany();
         $data = $request->validate([
+            'payroll_session_id' => ['nullable', 'integer', TenantRule::exists('payroll_sessions')],
             'period_year' => ['required', 'integer', 'min:2020', 'max:2100'],
             'period_month' => ['required', 'integer', 'min:1', 'max:12'],
             'posting_date' => ['required', 'date', FinancialYearRule::date()],
@@ -289,11 +302,23 @@ class PayrollController extends Controller
             'appliedRun:id,run_number',
         ]);
 
-        if ($year = $request->query('period_year')) {
-            $query->where('period_year', (int) $year);
-        }
-        if ($month = $request->query('period_month')) {
-            $query->where('period_month', (int) $month);
+        if ($sessionId = $request->query('payroll_session_id')) {
+            $session = PayrollSession::find((int) $sessionId);
+            if ($session) {
+                $query->where(function ($q) use ($session) {
+                    $q->where('payroll_session_id', $session->id)
+                        ->orWhere(fn ($r) => $r->where('is_recurring', true)
+                            ->where(fn ($dt) => $dt->where('period_year', '<', $session->period_year)
+                                ->orWhere(fn ($s) => $s->where('period_year', $session->period_year)->where('period_month', '<=', $session->period_month))));
+                });
+            }
+        } else {
+            if ($year = $request->query('period_year')) {
+                $query->where('period_year', (int) $year);
+            }
+            if ($month = $request->query('period_month')) {
+                $query->where('period_month', (int) $month);
+            }
         }
         if ($deptId = $request->query('department_id')) {
             $query->whereHas('employee', fn ($q) => $q->where('department_id', $deptId));
@@ -311,9 +336,10 @@ class PayrollController extends Controller
         return $this->ok($query->latest('id')->paginate(30));
     }
 
-    public function storeAdjustment(Request $request): JsonResponse
+    public function storeAdjustment(Request $request, PayrollSessionService $sessions): JsonResponse
     {
         $data = $request->validate([
+            'payroll_session_id' => ['nullable', 'integer', TenantRule::exists('payroll_sessions')],
             'employee_id' => ['required', 'integer', TenantRule::exists('employees')],
             'period_year' => ['required', 'integer', 'min:2020', 'max:2100'],
             'period_month' => ['required', 'integer', 'min:1', 'max:12'],
@@ -326,10 +352,19 @@ class PayrollController extends Controller
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $session = $sessions->resolve(
+            ! empty($data['payroll_session_id']) ? (int) $data['payroll_session_id'] : null,
+            (int) $data['period_year'],
+            (int) $data['period_month'],
+            $request->user()->id,
+        );
+        $sessions->assertWritable($session, 'add pay components');
+
         $adj = HrPayrollAdjustment::create([
+            'payroll_session_id' => $session->id,
             'employee_id' => $data['employee_id'],
-            'period_year' => $data['period_year'],
-            'period_month' => $data['period_month'],
+            'period_year' => $session->period_year,
+            'period_month' => $session->period_month,
             'category' => $data['category'],
             'direction' => $data['direction'],
             'title' => trim($data['title']),
@@ -390,36 +425,126 @@ class PayrollController extends Controller
 
     public function loans(Request $request)
     {
-        $perPage = max(1, min(100, $request->integer('per_page', 15)));
+        $perPage = max(1, min(100, $request->integer('per_page', 30)));
+        $query = EmployeeLoan::currentFinancialYear()
+            ->with([
+                'employee:id,employee_code,name,department_id,designation_id,designation',
+                'employee.department:id,code,name',
+                'employee.designationRef:id,title',
+            ])
+            ->withCount('repayments')
+            ->latest('disbursed_date')
+            ->latest('id');
 
-        return $this->ok(
-            EmployeeLoan::currentFinancialYear()
-                ->with(['employee:id,employee_code,name,department_id', 'employee.department:id,code,name'])
-                ->latest('disbursed_date')
-                ->paginate($perPage)
-        );
+        if ($request->filled('payroll_session_id')) {
+            $query->where('payroll_session_id', $request->integer('payroll_session_id'));
+        }
+        if ($request->filled('loan_type')) {
+            $query->where('loan_type', $request->string('loan_type')->toString());
+        }
+        if ($request->filled('repayment_mode')) {
+            $query->where('repayment_mode', $request->string('repayment_mode')->toString());
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+        if ($request->filled('employee_id')) {
+            $query->where('employee_id', $request->integer('employee_id'));
+        }
+        if ($request->filled('department_id')) {
+            $deptId = $request->integer('department_id');
+            $query->whereHas('employee', fn ($q) => $q->where('department_id', $deptId));
+        }
+
+        $paginated = $query->paginate($perPage);
+
+        $allActive = EmployeeLoan::currentFinancialYear()->where('status', 'ACTIVE')->get();
+        $totalRepaid = (int) EmployeeLoan::currentFinancialYear()->where('status', '!=', 'REVERSED')->sum('total_repaid_minor');
+
+        $payload = $paginated->toArray();
+        $payload['summary'] = [
+            'active_loans_count' => $allActive->where('loan_type', 'LOAN')->count(),
+            'active_loans_minor' => (int) $allActive->where('loan_type', 'LOAN')->sum('remaining_minor'),
+            'active_advances_count' => $allActive->where('loan_type', 'SALARY_ADVANCE')->count(),
+            'active_advances_minor' => (int) $allActive->where('loan_type', 'SALARY_ADVANCE')->sum('remaining_minor'),
+            'total_repaid_minor' => $totalRepaid,
+            'active_total_count' => $allActive->count(),
+        ];
+
+        return $this->ok($payload);
     }
 
     public function disburseLoan(Request $request, EmployeeLoanService $service, ChartOfAccountsService $coa)
     {
         $coa->ensureSeededForActiveCompany();
         $data = $request->validate([
+            'payroll_session_id' => ['nullable', 'integer', TenantRule::exists('payroll_sessions')],
             'employee_id' => ['required', TenantRule::exists('employees')->where('is_active', true)],
+            'loan_type' => ['nullable', 'in:LOAN,SALARY_ADVANCE'],
+            'repayment_mode' => ['nullable', 'in:SALARY,MANUAL,BOTH'],
+            'target_period_year' => ['nullable', 'integer', 'min:2020', 'max:2050'],
+            'target_period_month' => ['nullable', 'integer', 'min:1', 'max:12'],
             'disbursed_date' => ['required', 'date', FinancialYearRule::date()],
             'principal' => ['required', 'numeric', 'gt:0'],
-            'installment' => ['required', 'numeric', 'gt:0'],
+            'installment' => ['nullable', 'numeric', 'gt:0'],
             'payment_method' => ['required', 'in:cash,bank_transfer,card,other'],
             'notes' => ['nullable', 'string'],
         ]);
 
-        return $this->ok($service->disburse($data, $request->user()->id), 'Employee loan disbursed and posted to GL.', 201);
+        $loan = $service->disburse($data, $request->user()->id);
+        $label = $loan->loan_type === 'SALARY_ADVANCE' ? 'Salary advance' : 'Employee loan';
+
+        return $this->ok($loan, "{$label} {$loan->loan_number} disbursed and posted to GL.", 201);
+    }
+
+    public function loanRepayments(EmployeeLoan $loan)
+    {
+        $loan->load([
+            'employee:id,employee_code,name,department_id',
+            'employee.department:id,code,name',
+            'repayments.payrollRun:id,run_number,period_year,period_month',
+            'repayments.creator:id,name',
+            'repayments.glTransaction:id,transaction_number',
+        ]);
+
+        return $this->ok([
+            'loan' => $loan,
+            'repayments' => $loan->repayments,
+        ]);
+    }
+
+    public function recordLoanRepayment(Request $request, EmployeeLoan $loan, EmployeeLoanService $service, ChartOfAccountsService $coa)
+    {
+        $coa->ensureSeededForActiveCompany();
+        $data = $request->validate([
+            'payroll_session_id' => ['nullable', 'integer', TenantRule::exists('payroll_sessions')],
+            'repayment_date' => ['required', 'date', FinancialYearRule::date()],
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'payment_method' => ['required', 'in:cash,bank_transfer,card,other'],
+            'reference_number' => ['nullable', 'string', 'max:80'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $repayment = $service->recordManualRepayment($loan, $data, $request->user()->id);
+
+        return $this->ok($repayment, "Manual repayment {$repayment->repayment_number} recorded and posted to GL.", 201);
+    }
+
+    public function reverseLoanRepayment(Request $request, EmployeeLoanRepayment $repayment, EmployeeLoanService $service)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+
+        return $this->ok(
+            $service->reverseRepayment($repayment, $data['reason'], $request->user()->id),
+            'Manual repayment reversed and GL entry mirrored.'
+        );
     }
 
     public function reverseLoan(Request $request, EmployeeLoan $loan, EmployeeLoanService $service)
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
 
-        return $this->ok($service->reverse($loan, $data['reason'], $request->user()->id), 'Employee loan reversed.');
+        return $this->ok($service->reverse($loan, $data['reason'], $request->user()->id), 'Employee loan/advance reversed.');
     }
 
     public function runs(Request $request)

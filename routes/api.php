@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\{
     PartyController,
     PayrollController,
     PayrollSalaryController,
+    PayrollSessionController,
     PdfController,
     ProcurementController,
     ProductCategoryController,
@@ -329,6 +330,14 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
 
     // Payroll & Employee Loans
     Route::middleware('permission:payroll.manage')->group(function () {
+        // Payroll Processing Sessions
+        Route::get('payroll/sessions', [PayrollSessionController::class, 'index']);
+        Route::post('payroll/sessions', [PayrollSessionController::class, 'store']);
+        Route::post('payroll/sessions/{session}/activate', [PayrollSessionController::class, 'activate']);
+        Route::post('payroll/sessions/{session}/lock', [PayrollSessionController::class, 'lock']);
+        Route::post('payroll/sessions/{session}/unlock', [PayrollSessionController::class, 'unlock']);
+        Route::post('payroll/sessions/{session}/close', [PayrollSessionController::class, 'close']);
+
         Route::get('payroll/dashboard', [PayrollController::class, 'dashboard']);
         Route::get('payroll/pipeline', [PayrollController::class, 'pipeline']);
         Route::post('payroll/runs/generate', [PayrollController::class, 'generateRun']);
@@ -359,6 +368,9 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::post('employees', [PayrollController::class, 'storeEmployee']);
         Route::get('employee-loans', [PayrollController::class, 'loans']);
         Route::post('employee-loans', [PayrollController::class, 'disburseLoan']);
+        Route::get('employee-loans/{loan}/repayments', [PayrollController::class, 'loanRepayments']);
+        Route::post('employee-loans/{loan}/repay', [PayrollController::class, 'recordLoanRepayment']);
+        Route::post('employee-loan-repayments/{repayment}/reverse', [PayrollController::class, 'reverseLoanRepayment']);
         Route::post('employee-loans/{loan}/reverse', [PayrollController::class, 'reverseLoan']);
         Route::get('payroll-runs', [PayrollController::class, 'runs']);
         Route::post('payroll-runs', [PayrollController::class, 'postRun']);

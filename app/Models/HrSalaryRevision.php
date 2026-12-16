@@ -30,6 +30,11 @@ class HrSalaryRevision extends Model
         ];
     }
 
+    public function payrollSession(): BelongsTo
+    {
+        return $this->belongsTo(PayrollSession::class);
+    }
+
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);

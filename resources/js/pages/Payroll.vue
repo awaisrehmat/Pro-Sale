@@ -5,6 +5,7 @@ import api from '../services/api';
 import { localDateString } from '../services/format';
 import AppIcon from '../components/common/AppIcon.vue';
 import PayrollFlowSteps from '../components/payroll/PayrollFlowSteps.vue';
+import PayrollSessionBar from '../components/payroll/PayrollSessionBar.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -12,6 +13,12 @@ const router = useRouter();
 const now = new Date();
 const activeTab = ref('pipeline'); // pipeline | adjustments | loans
 const activeStage = ref('gen'); // gen | hr | fin | dis | pending
+const selectedSessionId = ref(null);
+const selectedSession = ref(null);
+const sessionBarRef = ref(null);
+const isReadOnlySession = computed(
+    () => Boolean(selectedSession.value && (!selectedSession.value.is_active || selectedSession.value.status !== 'OPEN'))
+);
 
 const loading = ref(true);
 const busy = ref(false);
@@ -62,18 +69,56 @@ const adjForm = reactive({
     notes: '',
 });
 
-// Employee Loans state
-const loans = ref({ data: [], current_page: 1, last_page: 1, total: 0 });
+// Employee Loans & Salary Advances state
+const loans = ref({
+    data: [],
+    current_page: 1,
+    last_page: 1,
+    total: 0,
+    summary: {
+        active_loans_count: 0,
+        active_loans_minor: 0,
+        active_advances_count: 0,
+        active_advances_minor: 0,
+        total_repaid_minor: 0,
+        active_total_count: 0,
+    },
+});
+const loanFilter = reactive({ department_id: '', employee_id: '', loan_type: '', repayment_mode: '', status: '' });
 const showLoanModal = ref(false);
 const loanDeptId = ref('');
 const loanForm = reactive({
+    loan_type: 'LOAN',
+    repayment_mode: 'SALARY',
     employee_id: '',
     disbursed_date: localDateString(),
+    target_period_year: now.getFullYear(),
+    target_period_month: now.getMonth() + 1,
     principal: 50000,
     installment: 5000,
     payment_method: 'bank_transfer',
     notes: '',
 });
+
+const showRepayModal = ref(false);
+const repayTarget = ref(null);
+const repayForm = reactive({
+    repayment_date: localDateString(),
+    amount: 0,
+    payment_method: 'cash',
+    reference_number: '',
+    notes: '',
+});
+
+const showRepayLedgerModal = ref(false);
+const repayLedgerData = ref(null);
+const repayLedgerLoading = ref(false);
+
+const loanFilterEmployees = computed(() =>
+    loanFilter.department_id
+        ? lookups.value.employees_min.filter((e) => String(e.department_id) === String(loanFilter.department_id))
+        : lookups.value.employees_min
+);
 
 // Cascading dropdowns: Department -> Employee
 const adjEmployees = computed(() =>
@@ -140,7 +185,9 @@ async function loadPipeline() {
     loading.value = true;
     error.value = '';
     try {
-        const res = await api.get('/payroll/pipeline');
+        const params = {};
+        if (selectedSessionId.value) params.payroll_session_id = selectedSessionId.value;
+        const res = await api.get('/payroll/pipeline', { params });
         pipeline.value = res.data.data;
         if (selectedRun.value) {
             const refreshed = (pipeline.value.runs || []).find((r) => r.id === selectedRun.value.id);
@@ -168,6 +215,11 @@ async function loadAdjustments() {
     error.value = '';
     try {
         const params = { ...adjFilter };
+        if (selectedSessionId.value) {
+            params.payroll_session_id = selectedSessionId.value;
+            delete params.period_year;
+            delete params.period_month;
+        }
         Object.keys(params).forEach((k) => {
             if (!params[k]) delete params[k];
         });
@@ -184,14 +236,92 @@ async function loadLoans() {
     loading.value = true;
     error.value = '';
     try {
-        const res = await api.get('/employee-loans?per_page=50');
-        loans.value = res.data.data;
+        const params = { per_page: 50, ...loanFilter };
+        if (selectedSessionId.value) params.payroll_session_id = selectedSessionId.value;
+        Object.keys(params).forEach((k) => {
+            if (!params[k]) delete params[k];
+        });
+        const res = await api.get('/employee-loans', { params });
+        loans.value = {
+            ...loans.value,
+            ...res.data.data,
+            summary: res.data.data?.summary || loans.value.summary,
+        };
     } catch (e) {
-        error.value = e.response?.data?.message || 'Unable to load employee loans.';
+        error.value = e.response?.data?.message || 'Unable to load employee loans & advances.';
     } finally {
         loading.value = false;
     }
 }
+
+function openDisburseModal(type = 'LOAN') {
+    loanForm.loan_type = type;
+    loanForm.repayment_mode = type === 'SALARY_ADVANCE' ? 'SALARY' : 'BOTH';
+    loanForm.principal = type === 'SALARY_ADVANCE' ? 25000 : 50000;
+    loanForm.installment = type === 'SALARY_ADVANCE' ? 25000 : 5000;
+    loanForm.target_period_year = now.getFullYear();
+    loanForm.target_period_month = now.getMonth() + 1;
+    loanForm.disbursed_date = localDateString();
+    loanForm.notes = '';
+    showLoanModal.value = true;
+}
+
+function onLoanTypeChange() {
+    if (loanForm.loan_type === 'SALARY_ADVANCE') {
+        loanForm.installment = loanForm.principal;
+    }
+}
+
+function openRepayModal(ln) {
+    repayTarget.value = ln;
+    const defaultAmt = Math.min(ln.installment_minor || ln.remaining_minor, ln.remaining_minor);
+    repayForm.repayment_date = localDateString();
+    repayForm.amount = Number((defaultAmt / 100).toFixed(2));
+    repayForm.payment_method = 'cash';
+    repayForm.reference_number = '';
+    repayForm.notes = '';
+    showRepayModal.value = true;
+}
+
+async function submitManualRepayment() {
+    if (!repayTarget.value) return;
+    const payload = { ...repayForm, payroll_session_id: selectedSessionId.value || null };
+    const res = await runApi(() => api.post(`/employee-loans/${repayTarget.value.id}/repay`, payload), 'loans');
+    if (res) {
+        showRepayModal.value = false;
+        sessionBarRef.value?.reload();
+        if (showRepayLedgerModal.value && repayLedgerData.value?.loan?.id === repayTarget.value.id) {
+            await openRepayLedger(repayTarget.value);
+        }
+    }
+}
+
+async function openRepayLedger(ln) {
+    showRepayLedgerModal.value = true;
+    repayLedgerLoading.value = true;
+    repayLedgerData.value = null;
+    try {
+        const res = await api.get(`/employee-loans/${ln.id}/repayments`);
+        repayLedgerData.value = res.data.data;
+    } catch (e) {
+        error.value = e.response?.data?.message || 'Unable to load repayment ledger.';
+        showRepayLedgerModal.value = false;
+    } finally {
+        repayLedgerLoading.value = false;
+    }
+}
+
+async function reverseManualRepayment(rep) {
+    const reason = prompt(`Enter reversal reason for manual repayment ${rep.repayment_number}:`);
+    if (!reason) return;
+    const res = await runApi(() => api.post(`/employee-loan-repayments/${rep.id}/reverse`, { reason }), 'loans');
+    if (res && repayLedgerData.value?.loan) {
+        await openRepayLedger(repayLedgerData.value.loan);
+    }
+}
+
+const repaymentModeLabel = (mode) =>
+    mode === 'MANUAL' ? 'Manual Only' : mode === 'BOTH' ? 'Salary + Manual' : 'Salary Deduction';
 
 function switchTab(tab, syncUrl = true) {
     activeTab.value = tab;
@@ -229,12 +359,47 @@ async function runApi(fn, after = 'pipeline') {
     }
 }
 
+function syncSessionToForms(session) {
+    selectedSession.value = session;
+    if (!session) return;
+    genForm.period_year = session.period_year;
+    genForm.period_month = session.period_month;
+    adjForm.period_year = session.period_year;
+    adjForm.period_month = session.period_month;
+    adjFilter.period_year = session.period_year;
+    adjFilter.period_month = session.period_month;
+    loanForm.target_period_year = session.period_year;
+    loanForm.target_period_month = session.period_month;
+}
+
+function onSessionChanged(session) {
+    syncSessionToForms(session);
+    if (activeTab.value === 'pipeline') loadPipeline();
+    else if (activeTab.value === 'adjustments') loadAdjustments();
+    else if (activeTab.value === 'loans') loadLoans();
+}
+
+function onSessionLoaded(session) {
+    const firstLoad = !selectedSession.value && Boolean(session);
+    syncSessionToForms(session);
+    if (firstLoad) {
+        if (activeTab.value === 'pipeline') loadPipeline();
+        else if (activeTab.value === 'adjustments') loadAdjustments();
+        else if (activeTab.value === 'loans') loadLoans();
+    }
+}
+
 async function submitGenerate() {
-    const payload = { ...genForm, department_id: genForm.department_id || null };
+    const payload = {
+        ...genForm,
+        payroll_session_id: selectedSessionId.value || null,
+        department_id: genForm.department_id || null,
+    };
     const res = await runApi(() => api.post('/payroll/runs/generate', payload), 'pipeline');
     if (res) {
         showGenerateModal.value = false;
         activeStage.value = 'hr';
+        sessionBarRef.value?.reload();
         if (res.data.data?.id) await inspectRun(res.data.data.id);
     }
 }
@@ -323,12 +488,14 @@ async function downloadBankAdvice(run) {
 }
 
 async function submitAdjustment() {
-    const res = await runApi(() => api.post('/payroll/adjustments', adjForm), 'adjustments');
+    const payload = { ...adjForm, payroll_session_id: selectedSessionId.value || null };
+    const res = await runApi(() => api.post('/payroll/adjustments', payload), 'adjustments');
     if (res) {
         showAdjModal.value = false;
         adjForm.title = '';
         adjForm.amount = 0;
         adjForm.notes = '';
+        sessionBarRef.value?.reload();
     }
 }
 
@@ -338,10 +505,19 @@ const deleteAdjustment = (adj) => {
 };
 
 async function submitLoan() {
-    const res = await runApi(() => api.post('/employee-loans', loanForm), 'loans');
+    const payload = {
+        ...loanForm,
+        payroll_session_id: selectedSessionId.value || null,
+        installment:
+            loanForm.repayment_mode === 'MANUAL' && !loanForm.installment
+                ? loanForm.principal
+                : loanForm.installment,
+    };
+    const res = await runApi(() => api.post('/employee-loans', payload), 'loans');
     if (res) {
         showLoanModal.value = false;
         loanForm.notes = '';
+        sessionBarRef.value?.reload();
     }
 }
 
@@ -387,11 +563,27 @@ onMounted(async () => {
             <div class="hrd-toolbar__actions">
                 <RouterLink to="/payroll/dashboard" class="hrd-btn-ghost"><AppIcon name="dashboard" :size="14" /> Payroll Dashboard</RouterLink>
                 <RouterLink to="/payroll/salaries" class="hrd-btn-ghost"><AppIcon name="customer" :size="14" /> Employee Salaries</RouterLink>
-                <button v-if="activeTab === 'adjustments'" type="button" class="hrd-btn-primary" @click="showAdjModal = true"><AppIcon name="plus" :size="14" /> Add Pay Component</button>
-                <button v-else-if="activeTab === 'loans'" type="button" class="hrd-btn-primary" @click="showLoanModal = true"><AppIcon name="plus" :size="14" /> Disburse Loan (GL)</button>
-                <button v-else type="button" class="hrd-btn-primary" @click="showGenerateModal = true"><AppIcon name="plus" :size="15" /> Generate Monthly Payroll</button>
+                <button v-if="activeTab === 'adjustments'" type="button" class="hrd-btn-primary" :disabled="isReadOnlySession" @click="showAdjModal = true"><AppIcon name="plus" :size="14" /> Add Pay Component</button>
+                <template v-else-if="activeTab === 'loans'">
+                    <button type="button" class="hrd-btn-ghost" :disabled="isReadOnlySession" @click="openDisburseModal('SALARY_ADVANCE')"><AppIcon name="plus" :size="14" /> Salary Advance (GL)</button>
+                    <button type="button" class="hrd-btn-primary" :disabled="isReadOnlySession" @click="openDisburseModal('LOAN')"><AppIcon name="plus" :size="14" /> Disburse Loan (GL)</button>
+                </template>
+                <button v-else type="button" class="hrd-btn-primary" :disabled="isReadOnlySession" @click="showGenerateModal = true"><AppIcon name="plus" :size="15" /> Generate Monthly Payroll</button>
             </div>
         </section>
+
+        <!-- Active Payroll Session Switcher Bar -->
+        <PayrollSessionBar
+            ref="sessionBarRef"
+            v-model="selectedSessionId"
+            @session-loaded="onSessionLoaded"
+            @changed="onSessionChanged"
+        />
+
+        <div v-if="isReadOnlySession" class="inline-warning">
+            Viewing read-only session <strong>{{ selectedSession?.name }} ({{ selectedSession?.status }})</strong>.
+            Only the single active OPEN session accepts new payroll runs, pay components, loans, or advances.
+        </div>
 
         <!-- Top Pill Switcher -->
         <div class="ep-pills">
@@ -680,41 +872,160 @@ onMounted(async () => {
             </section>
         </template>
 
-        <!-- ==================== TAB 3: EMPLOYEE LOANS ==================== -->
-        <section v-if="activeTab === 'loans'" class="hrd-card">
-            <div class="hrd-card__head">
-                <div>
-                    <h2 class="hrd-card__title">Employee Loans &amp; Advances (GL Subledger)</h2>
-                    <p class="hrd-card__sub">Disbursements post DR Employee Loans Receivable / CR Bank or Cash; installments auto-deduct in Payroll</p>
+        <!-- ==================== TAB 3: EMPLOYEE LOANS & SALARY ADVANCES ==================== -->
+        <template v-if="activeTab === 'loans'">
+            <div class="hrd-kpis" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+                <div class="hrd-kpi hrd-kpi--primary" style="cursor: default">
+                    <div class="hrd-kpi__icon"><AppIcon name="payment" :size="18" /></div>
+                    <div class="hrd-kpi__meta">
+                        <span class="hrd-kpi__value">{{ fmtShort(loans.summary?.active_loans_minor) }}</span>
+                        <span class="hrd-kpi__label">Active Loans Receivable</span>
+                        <span class="hrd-kpi__hint">{{ loans.summary?.active_loans_count || 0 }} active loan(s)</span>
+                    </div>
                 </div>
-                <button type="button" class="hrd-btn-primary" @click="showLoanModal = true"><AppIcon name="plus" :size="14" /> Disburse Loan</button>
+                <div class="hrd-kpi hrd-kpi--warning" style="cursor: default">
+                    <div class="hrd-kpi__icon"><AppIcon name="calendar" :size="18" /></div>
+                    <div class="hrd-kpi__meta">
+                        <span class="hrd-kpi__value">{{ fmtShort(loans.summary?.active_advances_minor) }}</span>
+                        <span class="hrd-kpi__label">Active Salary Advances</span>
+                        <span class="hrd-kpi__hint">{{ loans.summary?.active_advances_count || 0 }} pending advance(s)</span>
+                    </div>
+                </div>
+                <div class="hrd-kpi hrd-kpi--success" style="cursor: default">
+                    <div class="hrd-kpi__icon"><AppIcon name="report" :size="18" /></div>
+                    <div class="hrd-kpi__meta">
+                        <span class="hrd-kpi__value">{{ fmtShort(loans.summary?.total_repaid_minor) }}</span>
+                        <span class="hrd-kpi__label">Total Recovered (FY)</span>
+                        <span class="hrd-kpi__hint">Payroll + manual cash/bank</span>
+                    </div>
+                </div>
+                <div class="hrd-kpi hrd-kpi--info" style="cursor: default">
+                    <div class="hrd-kpi__icon"><AppIcon name="customer" :size="18" /></div>
+                    <div class="hrd-kpi__meta">
+                        <span class="hrd-kpi__value">{{ loans.summary?.active_total_count || 0 }}</span>
+                        <span class="hrd-kpi__label">Open Facilities</span>
+                        <span class="hrd-kpi__hint">GL sub-ledger reconciled 1:1</span>
+                    </div>
+                </div>
             </div>
-            <div class="hrd-card__body hrd-card__body--flush">
-                <table>
-                    <thead><tr><th>Loan #</th><th>Employee</th><th>Disbursed</th><th class="number">Principal</th><th class="number">Installment</th><th class="number">Remaining</th><th>Repayment</th><th>Status</th><th class="number">Actions</th></tr></thead>
-                    <tbody>
-                        <tr v-if="!loans.data.length"><td colspan="9" class="empty-state">No employee loans disbursed in this Fiscal Year.</td></tr>
-                        <tr v-for="ln in loans.data" :key="ln.id">
-                            <td><strong>{{ ln.loan_number }}</strong><small>{{ ln.payment_method }}</small></td>
-                            <td><strong>{{ ln.employee?.name }}</strong><small>{{ ln.employee?.employee_code }} · {{ ln.employee?.department?.name }}</small></td>
-                            <td>{{ String(ln.disbursed_date).slice(0, 10) }}</td>
-                            <td class="number">{{ fmtMoney(ln.principal_minor) }}</td>
-                            <td class="number">{{ fmtMoney(ln.installment_minor) }}</td>
-                            <td class="number"><strong>{{ fmtMoney(ln.remaining_minor) }}</strong></td>
-                            <td style="width: 120px">
-                                <div class="hr-comp-track">
-                                    <div class="hr-comp-fill high" :style="{ width: Math.round(((ln.principal_minor - ln.remaining_minor) / Math.max(1, ln.principal_minor)) * 100) + '%' }"></div>
-                                </div>
-                            </td>
-                            <td><span class="status" :class="ln.status === 'SETTLED' ? 'success' : ln.status === 'REVERSED' ? 'danger' : 'info'">{{ ln.status }}</span></td>
-                            <td class="number">
-                                <button v-if="ln.status === 'ACTIVE' && ln.remaining_minor === ln.principal_minor" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" @click="reverseLoan(ln)">Reverse</button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
+
+            <section class="hr-filter-card">
+                <div class="hr-filter-grid-5">
+                    <div class="field">
+                        <label>Department</label>
+                        <select v-model="loanFilter.department_id" @change="loanFilter.employee_id = ''; loadLoans()">
+                            <option value="">All Departments</option>
+                            <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Employee</label>
+                        <select v-model="loanFilter.employee_id" @change="loadLoans">
+                            <option value="">All Employees</option>
+                            <option v-for="e in loanFilterEmployees" :key="e.id" :value="e.id">{{ e.employee_code }} — {{ e.name }}</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Facility Type</label>
+                        <select v-model="loanFilter.loan_type" @change="loadLoans">
+                            <option value="">Loans &amp; Advances</option>
+                            <option value="LOAN">Employee Loans</option>
+                            <option value="SALARY_ADVANCE">Salary Advances</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Repayment Mode</label>
+                        <select v-model="loanFilter.repayment_mode" @change="loadLoans">
+                            <option value="">All Modes</option>
+                            <option value="SALARY">Salary Deduction</option>
+                            <option value="MANUAL">Manual Cash/Bank Only</option>
+                            <option value="BOTH">Salary + Manual</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Status</label>
+                        <select v-model="loanFilter.status" @change="loadLoans">
+                            <option value="">All Statuses</option>
+                            <option value="ACTIVE">Active</option>
+                            <option value="SETTLED">Settled</option>
+                            <option value="REVERSED">Reversed</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <section class="hrd-card">
+                <div class="hrd-card__head">
+                    <div>
+                        <h2 class="hrd-card__title">Employee Loans &amp; Salary Advances (GL Subledger)</h2>
+                        <p class="hrd-card__sub">Disburse loans or salary advances, auto-deduct from payroll, or accept manual cash/bank repayments anytime with automatic GL posting</p>
+                    </div>
+                    <div class="row-actions">
+                        <button type="button" class="hrd-btn-ghost" @click="openDisburseModal('SALARY_ADVANCE')"><AppIcon name="plus" :size="14" /> Salary Advance</button>
+                        <button type="button" class="hrd-btn-primary" @click="openDisburseModal('LOAN')"><AppIcon name="plus" :size="14" /> Disburse Loan</button>
+                    </div>
+                </div>
+                <div class="hrd-card__body hrd-card__body--flush">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Ref #</th>
+                                    <th>Employee</th>
+                                    <th>Type &amp; Mode</th>
+                                    <th>Disbursed</th>
+                                    <th class="number">Principal</th>
+                                    <th class="number">Installment</th>
+                                    <th class="number">Remaining</th>
+                                    <th>Progress</th>
+                                    <th>Status</th>
+                                    <th class="number">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!loans.data.length"><td colspan="10" class="empty-state">No employee loans or salary advances match the current filters.</td></tr>
+                                <tr v-for="ln in loans.data" :key="ln.id">
+                                    <td><strong>{{ ln.loan_number }}</strong><small>{{ String(ln.payment_method || '').replaceAll('_', ' ') }}</small></td>
+                                    <td><strong>{{ ln.employee?.name }}</strong><small>{{ ln.employee?.employee_code }} · {{ ln.employee?.department?.name }}</small></td>
+                                    <td>
+                                        <span class="status" :class="ln.loan_type === 'SALARY_ADVANCE' ? 'warning' : 'info'">
+                                            {{ ln.loan_type === 'SALARY_ADVANCE' ? 'Salary Advance' : 'Loan' }}
+                                        </span>
+                                        <small>
+                                            {{ repaymentModeLabel(ln.repayment_mode) }}
+                                            <template v-if="ln.target_period_year && ln.target_period_month"> · Due {{ fmtMonth(ln.target_period_year, ln.target_period_month) }}</template>
+                                        </small>
+                                    </td>
+                                    <td>{{ String(ln.disbursed_date).slice(0, 10) }}</td>
+                                    <td class="number">{{ fmtMoney(ln.principal_minor) }}</td>
+                                    <td class="number">
+                                        {{ ln.repayment_mode === 'MANUAL' ? 'Manual' : fmtMoney(ln.installment_minor) }}
+                                    </td>
+                                    <td class="number">
+                                        <strong>{{ fmtMoney(ln.remaining_minor) }}</strong>
+                                        <small v-if="ln.total_repaid_minor > 0">Paid {{ fmtShort(ln.total_repaid_minor) }}</small>
+                                    </td>
+                                    <td style="width: 110px">
+                                        <div class="hr-comp-track">
+                                            <div class="hr-comp-fill high" :style="{ width: Math.round(((ln.principal_minor - ln.remaining_minor) / Math.max(1, ln.principal_minor)) * 100) + '%' }"></div>
+                                        </div>
+                                        <small>{{ Math.round(((ln.principal_minor - ln.remaining_minor) / Math.max(1, ln.principal_minor)) * 100) }}%</small>
+                                    </td>
+                                    <td><span class="status" :class="ln.status === 'SETTLED' ? 'success' : ln.status === 'REVERSED' ? 'danger' : 'info'">{{ ln.status }}</span></td>
+                                    <td class="number">
+                                        <div class="row-actions" style="justify-content: flex-end">
+                                            <button v-if="ln.status === 'ACTIVE' && ln.remaining_minor > 0" type="button" class="hrd-btn-primary" style="padding: 5px 10px" @click="openRepayModal(ln)">Pay Manually</button>
+                                            <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px" @click="openRepayLedger(ln)">Ledger ({{ ln.repayments_count || 0 }})</button>
+                                            <button v-if="ln.status === 'ACTIVE' && ln.remaining_minor === ln.principal_minor" type="button" class="hrd-btn-ghost danger-button" style="padding: 5px 9px" @click="reverseLoan(ln)">Reverse</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </template>
 
         <!-- ==================== MODALS ==================== -->
         <!-- Generate Monthly Payroll Modal -->
@@ -855,11 +1166,21 @@ onMounted(async () => {
             </div>
         </div>
 
-        <!-- Disburse Employee Loan Modal (Cascading Dept -> Employee) -->
+        <!-- Disburse Employee Loan / Salary Advance Modal (Cascading Dept -> Employee) -->
         <div v-if="showLoanModal" class="modal-backdrop" @click.self="showLoanModal = false">
-            <div class="detail-modal" style="max-width: 500px">
-                <div class="modal-toolbar"><div><span class="eyebrow">GL Loan Disbursement</span><strong>Disburse Employee Loan</strong></div><button class="secondary icon-only" @click="showLoanModal = false"><AppIcon name="close" :size="14" /></button></div>
+            <div class="detail-modal" style="max-width: 580px">
+                <div class="modal-toolbar">
+                    <div>
+                        <span class="eyebrow">GL Disbursement</span>
+                        <strong>{{ loanForm.loan_type === 'SALARY_ADVANCE' ? 'Give Salary Advance (GL)' : 'Disburse Employee Loan (GL)' }}</strong>
+                    </div>
+                    <button class="secondary icon-only" @click="showLoanModal = false"><AppIcon name="close" :size="14" /></button>
+                </div>
                 <form class="hr-modal-body" @submit.prevent="submitLoan">
+                    <div class="ep-pills" style="margin-bottom: 14px">
+                        <button type="button" :class="{ active: loanForm.loan_type === 'LOAN' }" @click="loanForm.loan_type = 'LOAN'; onLoanTypeChange()">Employee Loan (Multi-Month)</button>
+                        <button type="button" :class="{ active: loanForm.loan_type === 'SALARY_ADVANCE' }" @click="loanForm.loan_type = 'SALARY_ADVANCE'; onLoanTypeChange()">Salary Advance (Short-Term)</button>
+                    </div>
                     <div class="form-grid" style="grid-template-columns: 1fr 1fr">
                         <div class="field">
                             <label>Department (filter)</label>
@@ -875,23 +1196,193 @@ onMounted(async () => {
                                 <option v-for="e in loanEmployees" :key="e.id" :value="e.id">{{ e.name }} ({{ e.employee_code }})</option>
                             </select>
                         </div>
-                        <div class="field"><label>Disbursed Date *</label><input v-model="loanForm.disbursed_date" type="date" required /></div>
                         <div class="field">
-                            <label>Payment Method *</label>
+                            <label>Repayment Mode *</label>
+                            <select v-model="loanForm.repayment_mode">
+                                <option value="SALARY">Auto-Deduct in Salary (manual payoff also allowed)</option>
+                                <option value="BOTH">Both — Salary Deduction &amp; Manual Cash/Bank</option>
+                                <option value="MANUAL">Manual Cash / Bank Repayment Only (skip payroll)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Disbursement Channel *</label>
                             <select v-model="loanForm.payment_method">
                                 <option value="bank_transfer">Bank Transfer</option>
                                 <option value="cash">Cash</option>
                             </select>
                         </div>
-                        <div class="field"><label>Principal Amount (PKR) *</label><input v-model.number="loanForm.principal" type="number" min="1" required /></div>
-                        <div class="field"><label>Monthly Installment (PKR) *</label><input v-model.number="loanForm.installment" type="number" min="1" required /></div>
-                        <div class="field" style="grid-column: span 2"><label>Notes</label><input v-model="loanForm.notes" placeholder="Reason / approval reference" /></div>
+                        <div class="field"><label>Disbursed Date *</label><input v-model="loanForm.disbursed_date" type="date" required /></div>
+                        <div class="field">
+                            <label>{{ loanForm.loan_type === 'SALARY_ADVANCE' ? 'Advance Amount (PKR) *' : 'Loan Principal (PKR) *' }}</label>
+                            <input
+                                v-model.number="loanForm.principal"
+                                type="number"
+                                min="1"
+                                step="0.01"
+                                required
+                                @input="loanForm.loan_type === 'SALARY_ADVANCE' && (loanForm.installment = loanForm.principal)"
+                            />
+                        </div>
+                        <div v-if="loanForm.repayment_mode !== 'MANUAL'" class="field">
+                            <label>Monthly Salary Deduction (PKR) *</label>
+                            <input v-model.number="loanForm.installment" type="number" min="1" :max="loanForm.principal" step="0.01" required />
+                        </div>
+                        <template v-if="loanForm.loan_type === 'SALARY_ADVANCE'">
+                            <div class="field">
+                                <label>Recovery Salary Month</label>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+                                    <input v-model.number="loanForm.target_period_year" type="number" min="2020" max="2050" placeholder="Year" />
+                                    <input v-model.number="loanForm.target_period_month" type="number" min="1" max="12" placeholder="Month" />
+                                </div>
+                            </div>
+                        </template>
+                        <div class="field" style="grid-column: span 2"><label>Notes / Reference</label><input v-model="loanForm.notes" placeholder="Reason / approval reference" /></div>
                     </div>
                     <div class="form-actions" style="justify-content: flex-end">
                         <button type="button" class="hrd-btn-ghost" @click="showLoanModal = false">Cancel</button>
-                        <button type="submit" :disabled="busy" class="hrd-btn-primary">Disburse &amp; Post GL</button>
+                        <button type="submit" :disabled="busy" class="hrd-btn-primary">
+                            {{ loanForm.loan_type === 'SALARY_ADVANCE' ? 'Disburse Advance & Post GL' : 'Disburse Loan & Post GL' }}
+                        </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- Record Manual Cash / Bank Loan Repayment Modal -->
+        <div v-if="showRepayModal && repayTarget" class="modal-backdrop" @click.self="showRepayModal = false">
+            <div class="detail-modal" style="max-width: 500px">
+                <div class="modal-toolbar">
+                    <div>
+                        <span class="eyebrow">Manual Repayment (DR Cash/Bank · CR Employee Receivable)</span>
+                        <strong>{{ repayTarget.loan_number }} — {{ repayTarget.employee?.name }}</strong>
+                    </div>
+                    <button class="secondary icon-only" @click="showRepayModal = false"><AppIcon name="close" :size="14" /></button>
+                </div>
+                <form class="hr-modal-body" @submit.prevent="submitManualRepayment">
+                    <div class="ep-salary-tiles" style="grid-template-columns: 1fr 1fr; margin-bottom: 14px">
+                        <div class="ep-sal-tile">
+                            <span>Remaining Balance</span>
+                            <strong>{{ fmtMoney(repayTarget.remaining_minor) }}</strong>
+                        </div>
+                        <div class="ep-sal-tile green">
+                            <span>Already Repaid</span>
+                            <strong>{{ fmtMoney(repayTarget.total_repaid_minor) }}</strong>
+                        </div>
+                    </div>
+                    <div class="form-grid" style="grid-template-columns: 1fr 1fr">
+                        <div class="field">
+                            <label>Repayment Date *</label>
+                            <input v-model="repayForm.repayment_date" type="date" required />
+                        </div>
+                        <div class="field">
+                            <label>Payment Method *</label>
+                            <select v-model="repayForm.payment_method">
+                                <option value="cash">Cash Received</option>
+                                <option value="bank_transfer">Bank Transfer / Deposit</option>
+                                <option value="card">Card</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Amount Received (PKR) *</label>
+                            <input v-model.number="repayForm.amount" type="number" min="1" :max="repayTarget.remaining_minor / 100" step="0.01" required />
+                        </div>
+                        <div class="field" style="display: flex; align-items: flex-end">
+                            <button type="button" class="hrd-btn-ghost" style="width: 100%" @click="repayForm.amount = Number((repayTarget.remaining_minor / 100).toFixed(2))">
+                                Fill Full Balance ({{ fmtShort(repayTarget.remaining_minor) }})
+                            </button>
+                        </div>
+                        <div class="field" style="grid-column: span 2">
+                            <label>Receipt / Slip Reference #</label>
+                            <input v-model="repayForm.reference_number" placeholder="e.g. CASH-RCPT-442 / Bank Deposit Slip" />
+                        </div>
+                        <div class="field" style="grid-column: span 2">
+                            <label>Notes</label>
+                            <input v-model="repayForm.notes" placeholder="Early partial/full payoff received from employee" />
+                        </div>
+                    </div>
+                    <div class="form-actions" style="justify-content: flex-end">
+                        <button type="button" class="hrd-btn-ghost" @click="showRepayModal = false">Cancel</button>
+                        <button type="submit" :disabled="busy" class="hrd-btn-primary">Record Repayment &amp; Post GL</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Repayment History Ledger Modal (Manual + Payroll Deductions) -->
+        <div v-if="showRepayLedgerModal" class="modal-backdrop" @click.self="showRepayLedgerModal = false">
+            <div class="detail-modal" style="max-width: 780px">
+                <div class="modal-toolbar">
+                    <div>
+                        <span class="eyebrow">Loan &amp; Advance Recovery Ledger</span>
+                        <strong>{{ repayLedgerData?.loan?.loan_number || 'Loading…' }} — {{ repayLedgerData?.loan?.employee?.name || '' }}</strong>
+                    </div>
+                    <div class="row-actions">
+                        <button
+                            v-if="repayLedgerData?.loan?.status === 'ACTIVE' && repayLedgerData?.loan?.remaining_minor > 0"
+                            type="button"
+                            class="hrd-btn-primary"
+                            @click="openRepayModal(repayLedgerData.loan)"
+                        >
+                            Record Manual Payment
+                        </button>
+                        <button class="secondary icon-only" @click="showRepayLedgerModal = false"><AppIcon name="close" :size="14" /></button>
+                    </div>
+                </div>
+                <div class="hr-modal-body">
+                    <div v-if="repayLedgerLoading" class="empty-state">Loading repayment history…</div>
+                    <template v-else-if="repayLedgerData">
+                        <div class="ep-salary-tiles" style="grid-template-columns: repeat(3, 1fr)">
+                            <div class="ep-sal-tile"><span>Principal</span><strong>{{ fmtMoney(repayLedgerData.loan.principal_minor) }}</strong></div>
+                            <div class="ep-sal-tile green"><span>Total Repaid</span><strong>{{ fmtMoney(repayLedgerData.loan.total_repaid_minor) }}</strong></div>
+                            <div class="ep-sal-tile indigo"><span>Remaining</span><strong>{{ fmtMoney(repayLedgerData.loan.remaining_minor) }}</strong></div>
+                        </div>
+                        <div class="table-wrap" style="border: 1px solid var(--hr-border); border-radius: 10px">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Receipt #</th>
+                                        <th>Date</th>
+                                        <th>Channel</th>
+                                        <th>Reference / Run</th>
+                                        <th class="number">Amount</th>
+                                        <th>Status</th>
+                                        <th class="number">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="rep in repayLedgerData.repayments" :key="rep.id">
+                                        <td><strong>{{ rep.repayment_number }}</strong><small v-if="rep.gl_transaction?.transaction_number">{{ rep.gl_transaction.transaction_number }}</small></td>
+                                        <td>{{ String(rep.repayment_date).slice(0, 10) }}</td>
+                                        <td>
+                                            <span class="status" :class="rep.source === 'MANUAL' ? 'success' : 'info'">
+                                                {{ rep.source === 'MANUAL' ? 'Manual (' + String(rep.payment_method).replaceAll('_', ' ') + ')' : 'Payroll Deduction' }}
+                                            </span>
+                                        </td>
+                                        <td>{{ rep.payroll_run?.run_number || rep.reference_number || '—' }}<small v-if="rep.notes">{{ rep.notes }}</small></td>
+                                        <td class="number"><strong>{{ fmtMoney(rep.amount_minor) }}</strong></td>
+                                        <td><span class="status" :class="rep.status === 'POSTED' ? 'success' : 'danger'">{{ rep.status }}</span></td>
+                                        <td class="number">
+                                            <button
+                                                v-if="rep.source === 'MANUAL' && rep.status === 'POSTED'"
+                                                type="button"
+                                                class="hrd-btn-ghost danger-button"
+                                                style="padding: 4px 8px"
+                                                :disabled="busy"
+                                                @click="reverseManualRepayment(rep)"
+                                            >
+                                                Reverse
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!repayLedgerData.repayments?.length">
+                                        <td colspan="7" class="empty-state">No repayments or salary deductions recorded yet.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                </div>
             </div>
         </div>
     </div>

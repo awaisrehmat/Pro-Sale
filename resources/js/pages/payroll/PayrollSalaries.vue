@@ -3,11 +3,13 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
+import PayrollSessionBar from '../../components/payroll/PayrollSessionBar.vue';
 
 const route = useRoute();
 const router = useRouter();
 
 const activeTab = ref(route.query.tab === 'revisions' ? 'revisions' : 'directory');
+const selectedSessionId = ref(null);
 const loading = ref(true);
 const busy = ref(false);
 const error = ref('');
@@ -307,6 +309,7 @@ async function loadRevisions() {
     error.value = '';
     try {
         const params = {};
+        if (selectedSessionId.value) params.payroll_session_id = selectedSessionId.value;
         Object.entries(revFilters).forEach(([k, v]) => {
             if (v !== '' && v !== null) params[k] = v;
         });
@@ -366,6 +369,7 @@ async function submitRevise() {
     notice.value = '';
     try {
         const payload = {
+            payroll_session_id: selectedSessionId.value || null,
             change_mode: reviseForm.change_mode,
             value: Number(reviseForm.value),
             new_stipend: Number(reviseForm.new_stipend || 0),
@@ -526,6 +530,8 @@ onMounted(async () => {
                 <button type="button" class="hrd-btn-primary" @click="openBulkModal"><AppIcon name="plus" :size="14" /> Bulk Increment</button>
             </div>
         </div>
+
+        <PayrollSessionBar v-model="selectedSessionId" @changed="loadRevisions" />
 
         <div v-if="notice" class="success-message">{{ notice }}</div>
         <div v-if="error" class="error">{{ error }}</div>

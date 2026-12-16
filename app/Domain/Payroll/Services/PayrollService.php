@@ -7,7 +7,7 @@ use App\Domain\Accounting\Enums\{PostingChannel, SubledgerType, SystemAccountTag
 use App\Domain\Accounting\Events\{PayrollPaid, PayrollPosted};
 use App\Domain\Accounting\Services\AccountingPostingService;
 use App\Domain\Accounting\ValueObjects\Money;
-use App\Models\{Employee, EmployeeLoan, HrAttendanceRecord, HrPayrollAdjustment, PayrollItem, PayrollRun};
+use App\Models\{Employee, EmployeeLoan, EmployeeLoanRepayment, HrAttendanceRecord, HrPayrollAdjustment, PayrollItem, PayrollRun};
 use App\Services\FinancialYearService;
 use App\Support\Numbers;
 use Carbon\Carbon;
@@ -21,6 +21,7 @@ class PayrollService
     public function __construct(
         private readonly AccountingPostingService $accounting,
         private readonly TaxCalculatorService $taxCalculator,
+        private readonly PayrollSessionService $sessions,
     ) {}
 
     /**
@@ -33,8 +34,12 @@ class PayrollService
         return DB::transaction(function () use ($data, $userId) {
             app(FinancialYearService::class)->lockActive();
 
-            $year = (int) $data['period_year'];
-            $month = (int) $data['period_month'];
+            $explicitSessionId = ! empty($data['payroll_session_id']) ? (int) $data['payroll_session_id'] : null;
+            $session = $this->sessions->resolve($explicitSessionId, (int) $data['period_year'], (int) $data['period_month'], $userId);
+            $this->sessions->assertWritable($session, 'generate payroll runs');
+
+            $year = $explicitSessionId ? (int) $session->period_year : (int) $data['period_year'];
+            $month = $explicitSessionId ? (int) $session->period_month : (int) $data['period_month'];
             $postingDate = (string) $data['posting_date'];
             $departmentId = ! empty($data['department_id']) ? (int) $data['department_id'] : null;
 
@@ -61,9 +66,9 @@ class PayrollService
                 throw ValidationException::withMessages(['department_id' => 'No active employees found to generate payroll for.']);
             }
 
-            $fromDate = Carbon::createFromDate($year, $month, 1)->startOfMonth();
-            $toDate = $fromDate->copy()->endOfMonth();
-            $daysInMonth = max(28, $fromDate->daysInMonth);
+            $fromDate = $session->start_date ? $session->start_date->copy() : Carbon::createFromDate($year, $month, 1)->startOfMonth();
+            $toDate = $session->end_date ? $session->end_date->copy() : $fromDate->copy()->endOfMonth();
+            $daysInMonth = max(28, (int) $fromDate->diffInDays($toDate) + 1);
 
             $empIds = $employees->pluck('id')->all();
 
@@ -86,11 +91,18 @@ class PayrollService
                 ->get()
                 ->groupBy('employee_id');
 
-            // Active loans
+            // Active salary-deductible loans & due salary advances (MANUAL-only loans are excluded from payroll auto-deduction)
             $activeLoans = EmployeeLoan::query()
                 ->whereIn('employee_id', $empIds)
                 ->where('status', 'ACTIVE')
                 ->where('remaining_minor', '>', 0)
+                ->whereIn('repayment_mode', ['SALARY', 'BOTH'])
+                ->where(function ($q) use ($year, $month) {
+                    $q->whereNull('target_period_year')
+                        ->orWhere('target_period_year', '<', $year)
+                        ->orWhere(fn ($same) => $same->where('target_period_year', $year)->where('target_period_month', '<=', $month));
+                })
+                ->orderByRaw("CASE WHEN loan_type = 'SALARY_ADVANCE' THEN 0 ELSE 1 END")
                 ->orderBy('id')
                 ->get()
                 ->groupBy('employee_id');
@@ -216,7 +228,10 @@ class PayrollService
                 $headroom = max(0, $grossEarned - $nonLoanDeductions);
                 $loanDeductionMinor = $loan ? min($loan->installment_minor, $loan->remaining_minor, $headroom) : 0;
                 if ($loanDeductionMinor > 0) {
-                    $deductionLines[] = ['label' => "Loan Installment ({$loan->loan_number})", 'amount_minor' => $loanDeductionMinor];
+                    $lbl = $loan->loan_type === 'SALARY_ADVANCE'
+                        ? "Salary Advance Recovery ({$loan->loan_number})"
+                        : "Loan Installment ({$loan->loan_number})";
+                    $deductionLines[] = ['label' => $lbl, 'amount_minor' => $loanDeductionMinor];
                 }
 
                 // Cap other deductions cleanly if total exceeds gross
@@ -280,6 +295,7 @@ class PayrollService
             }
 
             $run = PayrollRun::create([
+                'payroll_session_id' => $session->id,
                 'run_number' => Numbers::next('PAY', $postingDate),
                 'period_year' => $year,
                 'period_month' => $month,
@@ -349,14 +365,33 @@ class PayrollService
                 throw ValidationException::withMessages(['stage' => 'Only a GENERATED or HR_APPROVED payroll run can receive Finance approval.']);
             }
 
-            // Deduct employee loan installments under lock
+            // Deduct employee loan/advance installments under lock & log PAYROLL repayment ledger rows
+            $repaymentRowsToLink = [];
             foreach ($locked->items->sortBy('employee_loan_id') as $item) {
                 if ($item->employee_loan_id && $item->loan_deduction_minor > 0) {
                     $loan = EmployeeLoan::query()->lockForUpdate()->findOrFail($item->employee_loan_id);
-                    $remaining = max(0, $loan->remaining_minor - $item->loan_deduction_minor);
+                    $actualDed = min($item->loan_deduction_minor, $loan->remaining_minor);
+                    $remaining = max(0, $loan->remaining_minor - $actualDed);
                     $loan->update([
                         'remaining_minor' => $remaining,
+                        'total_repaid_minor' => $loan->total_repaid_minor + $actualDed,
                         'status' => $remaining === 0 ? 'SETTLED' : 'ACTIVE',
+                    ]);
+                    $repaymentRowsToLink[] = EmployeeLoanRepayment::create([
+                        'payroll_session_id' => $locked->payroll_session_id,
+                        'employee_loan_id' => $loan->id,
+                        'employee_id' => $loan->employee_id,
+                        'repayment_number' => Numbers::next('LRP', $locked->posting_date->toDateString()),
+                        'source' => 'PAYROLL',
+                        'payroll_run_id' => $locked->id,
+                        'payroll_item_id' => $item->id,
+                        'repayment_date' => $locked->posting_date->toDateString(),
+                        'amount_minor' => $actualDed,
+                        'payment_method' => 'salary_deduction',
+                        'reference_number' => $locked->run_number,
+                        'status' => 'POSTED',
+                        'notes' => "Deducted via payroll {$locked->run_number}",
+                        'created_by' => $userId,
                     ]);
                 }
             }
@@ -375,6 +410,12 @@ class PayrollService
             ]);
 
             Event::dispatch(new PayrollPosted($locked, $userId));
+
+            $locked->refresh();
+            if ($locked->gl_transaction_id && count($repaymentRowsToLink) > 0) {
+                EmployeeLoanRepayment::whereIn('id', array_map(fn ($r) => $r->id, $repaymentRowsToLink))
+                    ->update(['gl_transaction_id' => $locked->gl_transaction_id]);
+            }
 
             return $locked->fresh(['items.employee', 'glTransaction.entries.account', 'hrApprover:id,name', 'financeApprover:id,name']);
         });
@@ -539,6 +580,8 @@ class PayrollService
                 ->whereIn('employee_id', $employeeIds)
                 ->where('status', 'ACTIVE')
                 ->where('remaining_minor', '>', 0)
+                ->whereIn('repayment_mode', ['SALARY', 'BOTH'])
+                ->orderByRaw("CASE WHEN loan_type = 'SALARY_ADVANCE' THEN 0 ELSE 1 END")
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
@@ -595,7 +638,15 @@ class PayrollService
                 ];
             }
 
+            $postSession = $this->sessions->resolve(
+                ! empty($data['payroll_session_id']) ? (int) $data['payroll_session_id'] : null,
+                (int) $data['period_year'],
+                (int) $data['period_month'],
+                $userId,
+            );
+
             $run = PayrollRun::create([
+                'payroll_session_id' => $postSession->id,
                 'run_number' => Numbers::next('PAY', $data['posting_date']),
                 'period_year' => (int) $data['period_year'],
                 'period_month' => (int) $data['period_month'],
@@ -615,7 +666,7 @@ class PayrollService
             foreach ($prepared as $entry) {
                 /** @var EmployeeLoan|null $loan */
                 $loan = $entry['loan'];
-                $run->items()->create([
+                $createdItem = $run->items()->create([
                     'employee_id' => $entry['employee_id'],
                     'employee_loan_id' => $loan?->id,
                     'base_salary_minor' => $entry['gross_salary_minor'],
@@ -629,7 +680,24 @@ class PayrollService
                     $remaining = max(0, $loan->remaining_minor - $entry['loan_deduction_minor']);
                     $loan->update([
                         'remaining_minor' => $remaining,
+                        'total_repaid_minor' => $loan->total_repaid_minor + $entry['loan_deduction_minor'],
                         'status' => $remaining === 0 ? 'SETTLED' : 'ACTIVE',
+                    ]);
+                    EmployeeLoanRepayment::create([
+                        'payroll_session_id' => $postSession->id,
+                        'employee_loan_id' => $loan->id,
+                        'employee_id' => $loan->employee_id,
+                        'repayment_number' => Numbers::next('LRP', $data['posting_date']),
+                        'source' => 'PAYROLL',
+                        'payroll_run_id' => $run->id,
+                        'payroll_item_id' => $createdItem->id,
+                        'repayment_date' => $data['posting_date'],
+                        'amount_minor' => $entry['loan_deduction_minor'],
+                        'payment_method' => 'salary_deduction',
+                        'reference_number' => $run->run_number,
+                        'status' => 'POSTED',
+                        'notes' => "Deducted via payroll {$run->run_number}",
+                        'created_by' => $userId,
                     ]);
                 }
             }
@@ -659,11 +727,16 @@ class PayrollService
                 if ($item->employee_loan_id && $item->loan_deduction_minor > 0) {
                     $loan = EmployeeLoan::query()->lockForUpdate()->findOrFail($item->employee_loan_id);
                     $loan->update([
-                        'remaining_minor' => $loan->remaining_minor + $item->loan_deduction_minor,
+                        'remaining_minor' => min($loan->principal_minor, $loan->remaining_minor + $item->loan_deduction_minor),
+                        'total_repaid_minor' => max(0, $loan->total_repaid_minor - $item->loan_deduction_minor),
                         'status' => 'ACTIVE',
                     ]);
                 }
             }
+
+            EmployeeLoanRepayment::where('payroll_run_id', $locked->id)
+                ->where('source', 'PAYROLL')
+                ->update(['status' => 'REVERSED']);
 
             if ($locked->gl_transaction_id) {
                 $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId);

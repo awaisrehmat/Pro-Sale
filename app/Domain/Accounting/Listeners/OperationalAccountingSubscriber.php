@@ -100,6 +100,8 @@ class OperationalAccountingSubscriber
     {
         $loan = $event->loan;
 
+        $label = $loan->loan_type === 'SALARY_ADVANCE' ? 'Employee salary advance' : 'Employee loan';
+
         $builder = $this->rules->buildFromRule(
             ruleCode: 'HR_LOAN_DISBURSE',
             amounts: [
@@ -110,9 +112,11 @@ class OperationalAccountingSubscriber
                 'payment_method' => $loan->payment_method,
                 'source_document_type' => 'employee_loan',
                 'source_document_id' => $loan->id,
-                'description' => "Employee loan {$loan->loan_number} disbursed",
+                'description' => "{$label} {$loan->loan_number} disbursed",
                 'audit_snapshot' => [
                     'loan_number' => $loan->loan_number,
+                    'loan_type' => $loan->loan_type ?? 'LOAN',
+                    'repayment_mode' => $loan->repayment_mode ?? 'SALARY',
                     'employee_id' => $loan->employee_id,
                     'principal_minor' => $loan->principal_minor,
                     'installment_minor' => $loan->installment_minor,
