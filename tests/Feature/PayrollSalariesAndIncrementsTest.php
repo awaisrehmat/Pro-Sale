@@ -67,6 +67,13 @@ class PayrollSalariesAndIncrementsTest extends TestCase
         $emp = Employee::where('employee_code', 'EMP-004')->firstOrFail();
         $origBase = $emp->base_salary_minor;
 
+        // 1b. Single Employee Salary Profile endpoint returns employee, rates, recurring components, and revisions
+        $this->withHeaders($headers)
+            ->getJson("/api/payroll/salaries/{$emp->id}")
+            ->assertOk()
+            ->assertJsonPath('data.employee.id', $emp->id)
+            ->assertJsonStructure(['data' => ['employee', 'rates' => ['per_day_minor', 'per_hour_minor'], 'recurring_components', 'revisions']]);
+
         // 2. Immediate 10% Annual Increment + Stipend update
         $revRes = $this->withHeaders($headers)
             ->postJson("/api/payroll/salaries/{$emp->id}/revise", [

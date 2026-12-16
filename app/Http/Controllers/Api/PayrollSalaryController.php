@@ -158,7 +158,7 @@ class PayrollSalaryController extends Controller
 
         $rates = $this->service->computeRates((int) $employee->base_salary_minor);
         $recurringComponents = HrPayrollAdjustment::where('employee_id', $employee->id)
-            ->where('is_active', true)
+            ->whereIn('status', ['APPROVED', 'APPLIED'])
             ->where('is_recurring', true)
             ->orderBy('direction')
             ->orderBy('category')
