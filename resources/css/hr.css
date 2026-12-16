@@ -764,9 +764,11 @@
     border-bottom: 1px solid #f3f2f7;
     justify-content: space-between;
 }
-.brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.app-shell > aside .brand strong { color: #2f2b3d; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app-shell > aside .brand span { color: #9a97a8; font-size: 10.5px; }
+.brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.app-shell > aside .brand-mark { flex: 0 0 auto; width: 36px; height: 36px; }
+.brand-text { min-width: 0; flex: 1; }
+.app-shell > aside .brand strong { color: #2f2b3d; font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-shell > aside .brand span { color: #9a97a8; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-collapse-btn {
     width: 26px;
     height: 26px;
@@ -797,18 +799,21 @@
 .app-shell > aside nav { scrollbar-color: #dcd9e6 transparent; }
 .app-shell > aside nav::-webkit-scrollbar-thumb { background: #dcd9e6; }
 
-.sb-tree { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.sb-tree { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 12px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .sb-section-header {
+    flex: 0 0 auto;
     font-size: 10px;
+    line-height: 1.4;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: #a6a4b0;
-    padding: 14px 12px 6px;
+    padding: 14px 12px 5px;
     white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
 }
-.sb-node { display: flex; flex-direction: column; }
+.sb-node { display: flex; flex-direction: column; flex: 0 0 auto; }
 .sb-trigger,
 .sb-link {
     width: 100%;

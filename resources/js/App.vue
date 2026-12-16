@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from './services/api';
+import { theme, toggleTheme } from './services/theme';
 import AppIcon from './components/common/AppIcon.vue';
 import SidebarNavItem from './components/common/SidebarNavItem.vue';
 import {
@@ -350,6 +351,20 @@ onMounted(async () => {
                     <strong>{{ title }}</strong>
                 </div>
                 <div class="topbar-actions">
+                    <button
+                        type="button"
+                        class="theme-toggle-btn"
+                        :title="theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+                        @click="toggleTheme"
+                    >
+                        <svg v-if="theme === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="4" />
+                            <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                        </svg>
+                        <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+                        </svg>
+                    </button>
                     <select v-if="authCompanies.length > 1" class="company-switcher" :value="currentCompany?.id" @change="changeCompany">
                         <option v-for="item in authCompanies" :key="item.id" :value="item.id">{{ item.name }}</option>
                     </select>
