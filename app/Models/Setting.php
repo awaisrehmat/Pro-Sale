@@ -12,8 +12,8 @@ class Setting extends Model
     public static function company(): array
     {
         $defaults = [
-            'company_name' => 'Stock Manager',
-            'company_tagline' => 'Procurement, Sales and Inventory',
+            'company_name' => 'Enterprise ERP',
+            'company_tagline' => 'Unified HRMS, Payroll, Supply Chain & Finance',
             'company_address' => '',
             'company_phone' => '',
             'company_email' => '',

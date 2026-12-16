@@ -2,8 +2,8 @@
 import {computed,onBeforeUnmount,onMounted,ref} from 'vue';import api from '../../services/api';import AppIcon from '../common/AppIcon.vue';import {can,companyProfile,currentCompany} from '../../services/auth';
 const props=defineProps({resource:String,apiResource:{type:String,default:null},id:[Number,String]}),emit=defineEmits(['close','updated']),record=ref(null),loading=ref(true),pdfLoading=ref(false),cancelling=ref(false),error=ref('');
 const endpoint=computed(()=>props.apiResource||props.resource);
-const companyName=computed(()=>companyProfile.value?.company_name||currentCompany.value?.name||'Stock Manager');
-const companyTagline=computed(()=>companyProfile.value?.company_tagline||'Procurement, sales & inventory');
+const companyName=computed(()=>companyProfile.value?.company_name||currentCompany.value?.name||'Enterprise ERP');
+const companyTagline=computed(()=>companyProfile.value?.company_tagline||'Unified HRMS, Payroll, Supply Chain & Finance');
 const companyMark=computed(()=>companyName.value.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase()||'CO');
 const currency=computed(()=>String(companyProfile.value?.currency||'PKR').toUpperCase());
 const canCancel=computed(()=>record.value?.status==='completed'&&((props.resource==='purchases'&&can('purchases.cancel'))||(props.resource==='sales'&&can('sales.cancel'))));

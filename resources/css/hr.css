@@ -936,3 +936,396 @@ nav a.sb-link.sb-active {
 .sidebar-collapsed .sb-link { justify-content: center; padding: 10px 0 !important; }
 .sidebar-collapsed .brand { justify-content: center; gap: 0; flex-direction: column; gap: 10px; }
 .sidebar-collapsed .sidebar-footer { flex-direction: column; gap: 10px; }
+
+/* =========================================================================
+   Flagship Enterprise ERP Auth / Entry Experience
+   ========================================================================= */
+.erp-auth-shell {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: minmax(460px, 1.18fr) minmax(380px, 0.82fr);
+    background: #f4f6fb;
+}
+.erp-auth-hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 28px;
+    padding: 36px 46px 32px;
+    background: linear-gradient(135deg, #0b1121 0%, #141e3e 48%, #1e2860 100%);
+    color: #f8fafc;
+}
+.erp-auth-grid-bg {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(165, 180, 252, 0.14) 1px, transparent 1px);
+    background-size: 24px 24px;
+    mask-image: radial-gradient(circle at 30% 40%, #000 35%, transparent 90%);
+    pointer-events: none;
+}
+.erp-auth-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    pointer-events: none;
+}
+.erp-auth-orb--one {
+    width: 380px;
+    height: 380px;
+    top: -120px;
+    right: -80px;
+    background: rgba(99, 102, 241, 0.42);
+}
+.erp-auth-orb--two {
+    width: 340px;
+    height: 340px;
+    bottom: -110px;
+    left: -90px;
+    background: rgba(37, 99, 235, 0.34);
+}
+.erp-auth-hero__top,
+.erp-auth-hero__body,
+.erp-auth-hero__foot {
+    position: relative;
+    z-index: 2;
+}
+.erp-auth-hero__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.erp-auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+.erp-auth-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    overflow: hidden;
+}
+.erp-auth-logo svg { width: 32px; height: 32px; display: block; }
+.erp-auth-logo.has-img { background: #fff; padding: 3px; }
+.erp-auth-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
+.erp-auth-brand strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+}
+.erp-auth-brand span {
+    display: block;
+    font-size: 11.5px;
+    color: #a5b4fc;
+    margin-top: 2px;
+}
+.erp-auth-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #e0e7ff;
+    font-size: 11px;
+    font-weight: 650;
+    white-space: nowrap;
+    backdrop-filter: blur(8px);
+}
+.erp-auth-status-pill i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.24);
+}
+.erp-auth-hero__body {
+    max-width: 680px;
+}
+.erp-auth-kicker {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: #818cf8;
+    margin-bottom: 12px;
+}
+.erp-auth-hero__body h1 {
+    margin: 0;
+    font-size: clamp(28px, 3vw, 40px);
+    line-height: 1.14;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+}
+.erp-auth-hero__body h1 span {
+    background: linear-gradient(90deg, #93c5fd 0%, #c4b5fd 55%, #6ee7b7 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.erp-auth-lead {
+    margin: 14px 0 26px;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: #cbd5e1;
+    max-width: 580px;
+}
+.erp-auth-modules {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+}
+.erp-auth-mod {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 13px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.erp-auth-mod:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.095);
+    border-color: rgba(165, 180, 252, 0.32);
+}
+.erp-auth-mod__ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+}
+.erp-auth-mod__ico.tone-indigo { background: rgba(99, 102, 241, 0.22); color: #a5b4fc; }
+.erp-auth-mod__ico.tone-sky { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+.erp-auth-mod__ico.tone-emerald { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+.erp-auth-mod__ico.tone-violet { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
+.erp-auth-mod__ico.tone-amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+.erp-auth-mod__ico.tone-rose { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+.erp-auth-mod strong {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #f8fafc;
+}
+.erp-auth-mod span {
+    display: block;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #94a3b8;
+    margin-top: 3px;
+}
+.erp-auth-hero__foot {
+    padding-top: 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.erp-auth-trust {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    margin-bottom: 10px;
+}
+.erp-auth-trust span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #cbd5e1;
+}
+.erp-auth-trust svg { color: #34d399; flex: 0 0 auto; }
+.erp-auth-hero__foot small {
+    display: block;
+    font-size: 11px;
+    color: #64748b;
+}
+
+/* Right Sign-In Column */
+.erp-auth-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 24px 36px 36px;
+    background: #f4f6fb;
+}
+.erp-auth-panel__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.erp-auth-secure-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #64748b;
+}
+.erp-auth-card-wrap {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 24px 0;
+}
+.erp-auth-card {
+    width: min(420px, 100%);
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 34px 32px 28px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+}
+.erp-auth-card__emblem {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+    display: grid;
+    place-items: center;
+    margin-bottom: 18px;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.3);
+    overflow: hidden;
+}
+.erp-auth-card__emblem svg { width: 32px; height: 32px; }
+.erp-auth-card__emblem img { width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 3px; }
+.erp-auth-card__eyebrow {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #5b52e5;
+}
+.erp-auth-card__head h2 {
+    margin: 6px 0 6px;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #0f172a;
+}
+.erp-auth-card__head p {
+    margin: 0 0 22px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #64748b;
+}
+.erp-auth-card__head p strong { color: #1e293b; font-weight: 700; }
+.erp-auth-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 13px;
+    border-radius: 10px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 500;
+    margin-bottom: 16px;
+}
+.erp-auth-error svg { flex: 0 0 auto; margin-top: 1px; }
+.erp-auth-field { margin-bottom: 16px; }
+.erp-auth-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 7px;
+}
+.erp-auth-input { position: relative; }
+.erp-auth-input__ico {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    pointer-events: none;
+}
+.erp-auth-input input {
+    width: 100%;
+    padding: 11px 42px 11px 40px;
+    border: 1.5px solid #dbe2ee;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 13.5px;
+    transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.erp-auth-input input:focus {
+    background: #ffffff;
+    border-color: #5b52e5;
+    box-shadow: 0 0 0 4px rgba(91, 82, 229, 0.14);
+}
+.erp-auth-eye {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: #64748b !important;
+    border-radius: 8px;
+}
+.erp-auth-eye:hover { background: #eef2ff !important; color: #4f46e5 !important; }
+.erp-auth-submit {
+    width: 100%;
+    margin-top: 8px;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 11px;
+    background: linear-gradient(118deg, #5b52e5 0%, #3b82f6 100%);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.34);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+.erp-auth-submit:hover {
+    background: linear-gradient(118deg, #4f46e5 0%, #2563eb 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 14px 28px rgba(79, 70, 229, 0.42);
+}
+.erp-auth-card__foot {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid #f1f5f9;
+    text-align: center;
+    font-size: 11.5px;
+    color: #94a3b8;
+}
+
+@media (max-width: 1024px) {
+    .erp-auth-shell { grid-template-columns: 1fr; }
+    .erp-auth-hero { padding: 28px 24px; }
+    .erp-auth-modules { grid-template-columns: 1fr 1fr; }
+    .erp-auth-panel { padding: 20px 18px 36px; }
+}
+@media (max-width: 640px) {
+    .erp-auth-modules { grid-template-columns: 1fr; }
+    .erp-auth-hero__top { flex-direction: column; align-items: flex-start; }
+    .erp-auth-card { padding: 26px 22px; }
+}

@@ -44,7 +44,7 @@ class CompanyAdministrationController extends Controller
 
                 foreach ([
                     'company_name' => $company->name,
-                    'company_tagline' => 'Procurement, Sales and Inventory',
+                    'company_tagline' => 'Unified HRMS, Payroll, Supply Chain & Finance',
                     'company_address' => '',
                     'company_phone' => '',
                     'company_email' => '',

@@ -316,8 +316,39 @@ html.dark-layout .balance-card.payable { background: rgba(245, 158, 11, 0.12); }
 html.dark-layout .balance-card strong { color: #f3f4f6; }
 html.dark-layout .attention-link { border-color: #3b4253; color: #cbd5e1; }
 html.dark-layout .login,
-html.dark-layout .login-form-wrap { background: #161d31; }
+html.dark-layout .login-form-wrap,
+html.dark-layout .erp-auth-shell,
+html.dark-layout .erp-auth-panel { background: #161d31; }
 html.dark-layout .login-page { background: #161d31; }
+html.dark-layout .erp-auth-card {
+    background: #283046;
+    border-color: #3b4253;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
+}
+html.dark-layout .erp-auth-card__head h2 { color: #f8fafc; }
+html.dark-layout .erp-auth-card__head p { color: #a6abb7; }
+html.dark-layout .erp-auth-card__head p strong { color: #e2e8f0; }
+html.dark-layout .erp-auth-card__eyebrow { color: #a5b4fc; }
+html.dark-layout .erp-auth-field label { color: #cbd5e1; }
+html.dark-layout .erp-auth-input input {
+    background: #1e2538;
+    border-color: #3b4253;
+    color: #f1f5f9;
+}
+html.dark-layout .erp-auth-input input:focus {
+    background: #1b2234;
+    border-color: #7367f0;
+    box-shadow: 0 0 0 4px rgba(115, 103, 240, 0.24);
+}
+html.dark-layout .erp-auth-eye { color: #94a3b8 !important; }
+html.dark-layout .erp-auth-eye:hover { background: rgba(115, 103, 240, 0.18) !important; color: #c7d2fe !important; }
+html.dark-layout .erp-auth-card__foot { border-top-color: #353d52; color: #8c93a5; }
+html.dark-layout .erp-auth-secure-tag { color: #a6abb7; }
+html.dark-layout .erp-auth-error {
+    background: rgba(220, 38, 38, 0.16);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
 html.dark-layout .text-link { color: #a5b4fc; }
 html.dark-layout .hrd-gauge-wrap svg circle:first-child,
 html.dark-layout .hrd-donut-wrap svg circle:first-child { stroke: #343d55; }

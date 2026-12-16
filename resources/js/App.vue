@@ -25,8 +25,8 @@ const logged = computed(() => route.path !== '/login' && Boolean(authToken.value
 const user = authUser;
 const permissionList = authPermissions;
 const company = ref({
-    company_name: currentCompany.value?.name || 'Stock Manager',
-    company_tagline: 'Business operations',
+    company_name: currentCompany.value?.name || 'Enterprise ERP',
+    company_tagline: 'Unified HRMS, Payroll & Finance',
 });
 const companyMark = computed(
     () => company.value.company_name?.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || 'CO'
@@ -271,6 +271,19 @@ const title = computed(() => {
     if (route.path.startsWith('/hr/employees/')) return 'Employee 360° Profile';
     return company.value.company_name;
 });
+
+watch(
+    () => [title.value, company.value.company_name, logged.value],
+    ([pageTitle, companyName, isLogged]) => {
+        if (!isLogged) return;
+        const cleanBrand =
+            !companyName || companyName.toLowerCase() === 'laravel' || companyName.toLowerCase() === 'stock manager'
+                ? 'Enterprise ERP'
+                : companyName;
+        document.title = pageTitle && pageTitle !== cleanBrand ? `${pageTitle} · ${cleanBrand}` : cleanBrand;
+    },
+    { immediate: true }
+);
 
 async function logout() {
     try {

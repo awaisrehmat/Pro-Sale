@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="erpBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="55%" stop-color="#5B52E5"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="erpSheen" x1="32" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#erpBg)"/>
+  <rect x="3" y="3" width="58" height="30" rx="15" fill="url(#erpSheen)"/>
+  <rect x="14" y="34" width="9" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.72"/>
+  <rect x="27.5" y="25" width="9" height="25" rx="3" fill="#FFFFFF" fill-opacity="0.9"/>
+  <rect x="41" y="15" width="9" height="35" rx="3" fill="#FFFFFF"/>
+  <circle cx="18.5" cy="21" r="4.5" fill="#34D399"/>
+</svg>
