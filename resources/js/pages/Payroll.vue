@@ -386,6 +386,7 @@ onMounted(async () => {
             </div>
             <div class="hrd-toolbar__actions">
                 <RouterLink to="/payroll/dashboard" class="hrd-btn-ghost"><AppIcon name="dashboard" :size="14" /> Payroll Dashboard</RouterLink>
+                <RouterLink to="/payroll/salaries" class="hrd-btn-ghost"><AppIcon name="customer" :size="14" /> Employee Salaries</RouterLink>
                 <button v-if="activeTab === 'adjustments'" type="button" class="hrd-btn-primary" @click="showAdjModal = true"><AppIcon name="plus" :size="14" /> Add Pay Component</button>
                 <button v-else-if="activeTab === 'loans'" type="button" class="hrd-btn-primary" @click="showLoanModal = true"><AppIcon name="plus" :size="14" /> Disburse Loan (GL)</button>
                 <button v-else type="button" class="hrd-btn-primary" @click="showGenerateModal = true"><AppIcon name="plus" :size="15" /> Generate Monthly Payroll</button>

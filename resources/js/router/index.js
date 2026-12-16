@@ -9,6 +9,7 @@ import FiscalPeriods from '../pages/FiscalPeriods.vue';
 import Procurement from '../pages/Procurement.vue';
 import Payroll from '../pages/Payroll.vue';
 import PayrollDashboard from '../pages/payroll/PayrollDashboard.vue';
+import PayrollSalaries from '../pages/payroll/PayrollSalaries.vue';
 import HrDashboard from '../pages/hr/HrDashboard.vue';
 import HrEmployees from '../pages/hr/HrEmployees.vue';
 import HrEmployeeProfile from '../pages/hr/HrEmployeeProfile.vue';
@@ -33,6 +34,7 @@ const routes=[
  {path:'/fiscal-periods',component:FiscalPeriods,meta:{auth:true,permission:'fiscal_periods.manage'}},
  {path:'/procurement',component:Procurement,meta:{auth:true,permission:'procurement.manage'}},
  {path:'/payroll/dashboard',component:PayrollDashboard,meta:{auth:true,permission:'payroll.manage'}},
+ {path:'/payroll/salaries',component:PayrollSalaries,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/payroll',component:Payroll,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/hr',component:HrDashboard,meta:{auth:true,permission:'hr.view'}},
  {path:'/hr/employees',component:HrEmployees,meta:{auth:true,permission:'hr.view'}},

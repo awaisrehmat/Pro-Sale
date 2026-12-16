@@ -35,6 +35,7 @@
 - [x] **HR Foundation & 360° Profiles:** Master HR Settings (9 tabs), Employee Directory w/ Advanced Filters, 360° Employee Dossier, Document Expiry Compliance Center + SVG Gauge, Org Chart Tree, Employee Self-Service (`/my-hr`), FPDF Employment Certificate
 - [x] **Attendance, Scheduling & Rosters:** Weekly Mon–Sun Shift Rosters, 3-Tab Bulk Enrollment, Monthly Grace Bank, 8-Status Register, ZKTeco BioTime JWT Sync, CSV Punch Import, Approved-Leave Guard, 2-Stage Time Adjustments & Overtime Approvals
 - [x] **Leave Management:** Gender & Overlap Guards, Holiday/Weekly-Off Working-Day Engine, Half-Day Support, HOD → HR Approval Chain, Automatic Attendance `LE` Sync, Annual Quota Allocation & Carry-Forward Cap
+- [x] **Employee Salaries & Salary Increments:** Compensation Directory (Base + Stipend + Per-Day/Hour rates), 3-mode live Increment Calculator (`%`, `Fixed PKR`, `New Base`), Pending Approval/Rejection workflow, Bulk Increment Studio with cost-impact dry-run simulator, FPDF Official Salary Increment Letter, and Employee 360° Profile history sync
 - [x] **Enterprise 5-Stage Payroll & Loans:** `Generate → HR Approve → Finance Approve [GL] → Distribute [GL] → Held/Pending Release [GL]`, Progressive FBR Tax Slabs, Pay Components (`hr_payroll_adjustments`), Employee Loans, FPDF Monthly Payslips, Bank Advice CSV, Payroll Executive Dashboard
 - [ ] **Disciplinary Warnings & Performance Evaluations:** Auto-escalating warnings + Warning Letter PDF; Dynamic KPI Appraisal Form Builder & Cycles
 - [ ] **Resignation, Exit Clearance & Final Settlement:** Multi-department clearance checklist, Gratuity + Leave Encashment + Loan Recovery + Split GL Payout + Experience Certificate PDF
@@ -53,4 +54,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **61/61 tests passing (555 assertions)** across 13 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **63/63 tests passing (590 assertions)** across 14 Feature test suites + Live MySQL 8.4 verification

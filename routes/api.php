@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\{
     OperationsController,
     PartyController,
     PayrollController,
+    PayrollSalaryController,
     PdfController,
     ProcurementController,
     ProductCategoryController,
@@ -343,6 +344,16 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::get('payroll/adjustments', [PayrollController::class, 'adjustments']);
         Route::post('payroll/adjustments', [PayrollController::class, 'storeAdjustment']);
         Route::delete('payroll/adjustments/{adjustment}', [PayrollController::class, 'destroyAdjustment']);
+
+        // Employee Salaries & Increments
+        Route::get('payroll/salaries', [PayrollSalaryController::class, 'index']);
+        Route::post('payroll/salaries/bulk-increment', [PayrollSalaryController::class, 'bulkIncrement']);
+        Route::get('payroll/salaries/{employee}', [PayrollSalaryController::class, 'show']);
+        Route::post('payroll/salaries/{employee}/revise', [PayrollSalaryController::class, 'revise']);
+        Route::get('payroll/salary-revisions', [PayrollSalaryController::class, 'revisions']);
+        Route::post('payroll/salary-revisions/{revision}/approve', [PayrollSalaryController::class, 'approve']);
+        Route::post('payroll/salary-revisions/{revision}/reject', [PayrollSalaryController::class, 'reject']);
+        Route::get('payroll/salary-revisions/{revision}/letter/pdf', [PayrollSalaryController::class, 'letterPdf']);
 
         Route::get('employees', [PayrollController::class, 'employees']);
         Route::post('employees', [PayrollController::class, 'storeEmployee']);

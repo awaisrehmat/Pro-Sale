@@ -19,6 +19,7 @@ use App\Models\{
     HrPayrollAdjustment,
     HrRoster,
     HrRosterEnrollment,
+    HrSalaryRevision,
     HrShift,
     HrTaxSlab,
     HrTimeAdjustment,
@@ -614,6 +615,51 @@ class HrFoundationSeeder extends Seeder
                     'created_by' => $actor?->id,
                     'approved_by' => $actor?->id,
                 ]);
+            }
+        }
+
+        // Seed sample salary revision & increment history
+        if (! HrSalaryRevision::exists()) {
+            $revYear = (int) now()->format('Y');
+            $sampleRevs = [
+                ['EMP-001', 'ANNUAL_INCREMENT', 'PERCENTAGE', 250_000_00, 280_000_00, 12.00, now()->subMonths(4)->startOfMonth()->toDateString(), 'APPLIED', 'Annual FY performance increment'],
+                ['EMP-002', 'PROMOTION', 'FIXED_AMOUNT', 185_000_00, 210_000_00, 13.51, now()->subMonths(3)->startOfMonth()->toDateString(), 'APPLIED', 'Promoted to HR Manager'],
+                ['EMP-003', 'MERIT', 'PERCENTAGE', 195_000_00, 214_500_00, 10.00, now()->addMonth()->startOfMonth()->toDateString(), 'PENDING', 'Recommended merit increment awaiting approval'],
+            ];
+            $seq = 1;
+            foreach ($sampleRevs as [$code, $type, $mode, $prevMinor, $newMinor, $pct, $effDate, $status, $remarks]) {
+                if (! isset($employeesByCode[$code])) {
+                    continue;
+                }
+                $emp = $employeesByCode[$code];
+                $incMinor = $newMinor - $prevMinor;
+                HrSalaryRevision::create([
+                    'employee_id' => $emp->id,
+                    'revision_number' => sprintf('INC-%d-%04d', $revYear, $seq++),
+                    'revision_type' => $type,
+                    'change_mode' => $mode,
+                    'previous_base_minor' => $prevMinor,
+                    'new_base_minor' => $newMinor,
+                    'increment_minor' => $incMinor,
+                    'increment_percent' => $pct,
+                    'previous_stipend_minor' => 0,
+                    'new_stipend_minor' => 0,
+                    'per_day_minor' => (int) round($newMinor / 30),
+                    'per_hour_minor' => (int) round($newMinor / 240),
+                    'effective_date' => $effDate,
+                    'status' => $status,
+                    'remarks' => $remarks,
+                    'created_by' => $actor?->id,
+                    'approved_by' => $status === 'APPLIED' ? $actor?->id : null,
+                    'approved_at' => $status === 'APPLIED' ? now() : null,
+                    'applied_at' => $status === 'APPLIED' ? now() : null,
+                ]);
+                if ($status === 'APPLIED') {
+                    $emp->update([
+                        'last_salary_revised_at' => $effDate,
+                        'last_increment_minor' => $incMinor,
+                    ]);
+                }
             }
         }
 

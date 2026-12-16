@@ -35,15 +35,20 @@ Complete commercial-grade Human Resources & Payroll Suite integrated with the im
 
 ---
 
-### [x] Chunk 4 — Enterprise 5-Stage Payroll Pipeline, Components, Loans & Automated GL (`DONE`)
-- **Migration:** `2026_12_16_000300_upgrade_payroll_to_enterprise_pipeline.php`
-- **Engines (`PayrollService`, `TaxCalculatorService`, `EmployeeLoanService`, `PayslipPdfService`):**
+### [x] Chunk 4 — Employee Salaries, Increments, 5-Stage Payroll Pipeline, Components, Loans & Automated GL (`DONE`)
+- **Migrations:** `2026_12_16_000300_upgrade_payroll_to_enterprise_pipeline.php`, `2026_12_16_000500_create_hr_salary_revisions_table.php`
+- **Employee Salaries & Increments (`SalaryRevisionService`, `SalaryIncrementPdfService`, `/payroll/salaries`):**
+  - Employee Compensation Directory with cascading `Dept → Desig → Emp` filters, live Per-Day (30-day) & Per-Hour (8-hr) rates, Base + Stipend totals, and Payout Mode (`BANK`/`CASH`).
+  - 3-Mode Single Revision Calculator (`Percentage +%`, `Fixed PKR`, `New Base Salary`) with live annual cost impact, optional Bank/Statutory updates, Immediate Apply or `PENDING → Approve/Reject` workflow.
+  - Bulk Increment Studio with `dry_run` monthly/annual cost simulation & atomic department/designation/location batch execution (`BULK-YYYY-NNN`).
+  - Official FPDF **Salary Revision & Increment Letter** + full Revision History synced into Employee 360° Profile Compensation tab.
+- **5-Stage Payroll Engines (`PayrollService`, `TaxCalculatorService`, `EmployeeLoanService`, `PayslipPdfService`):**
   - 5-stage stepper: `1. Generate → 2. HR Approve → 3. Finance Approve [GL] → 4. Distribute Batch [GL] → 5. Held/Pending Release [GL]`.
   - Pay Components (`hr_payroll_adjustments`): Allowances, Fuel, Welfare, Bonus, Arrears, Fines, EOBI, PF, Other Deductions.
   - Progressive FBR tax slabs, statutory withholdings credited to `TAX_PAYABLE`, employee loan recovery credited to `EMPLOYEE_LOANS_RECEIVABLE`, held items safely skipped on batch payout and individually releasable with GL posting.
   - Server-generated FPDF Monthly Payslip & Bank Transfer Advice CSV.
-- **UI (`/payroll/dashboard`, `/payroll`):** Executive Payroll Dashboard, interactive 5-stage `PayrollFlowSteps` pipeline, Pay Components tab, Employee Loans tab, cascading dropdowns.
-- **Tests:** `tests/Feature/EnterprisePayrollPipelineTest.php` (2/2 passing) + `tests/Feature/PayrollLoansGlTest.php` (100% GL reconciled).
+- **UI (`/payroll/dashboard`, `/payroll/salaries`, `/payroll`):** Executive Payroll Dashboard, Employee Salaries & Increments Studio, interactive 5-stage `PayrollFlowSteps` pipeline, Pay Components tab, Employee Loans tab, cascading dropdowns.
+- **Tests:** `tests/Feature/EnterprisePayrollPipelineTest.php` (2/2), `tests/Feature/PayrollSalariesAndIncrementsTest.php` (2/2), `tests/Feature/PayrollLoansGlTest.php` (100% GL reconciled).
 
 ---
 

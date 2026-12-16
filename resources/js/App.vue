@@ -85,6 +85,8 @@ const menuSections = [
                 label: 'Payroll',
                 icon: 'payment',
                 children: [
+                    { key: 'payroll-salaries', label: 'Employee Salaries', to: '/payroll/salaries', permission: 'payroll.manage' },
+                    { key: 'payroll-increments', label: 'Salary Increments', to: '/payroll/salaries?tab=revisions', permission: 'payroll.manage' },
                     { key: 'payroll-pipeline', label: 'Salary Processing', to: '/payroll', permission: 'payroll.manage' },
                     { key: 'payroll-held', label: 'Held / Pending Salaries', to: '/payroll?stage=pending', permission: 'payroll.manage' },
                     { key: 'payroll-adj', label: 'Allowances & Bonuses', to: '/payroll?tab=adjustments', permission: 'payroll.manage' },

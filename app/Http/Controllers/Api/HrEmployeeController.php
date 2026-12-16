@@ -461,6 +461,7 @@ class HrEmployeeController extends Controller
             'statusLogs.actor:id,name',
             'loans',
             'payrollItems.payrollRun',
+            'salaryRevisions' => fn ($q) => $q->with('approver:id,name')->limit(20),
             'activeRosterEnrollment.roster',
             'attendanceRecords' => fn ($q) => $q->limit(30),
             'leaveBalances' => fn ($q) => $q->with('leaveType:id,code,name,is_paid')->where('year', (int) now()->format('Y')),
@@ -803,6 +804,7 @@ class HrEmployeeController extends Controller
             'documents',
             'loans',
             'payrollItems.payrollRun',
+            'salaryRevisions' => fn ($q) => $q->with('approver:id,name')->limit(20),
         ])->where('user_id', $request->user()->id)->first();
 
         if (! $employee) {

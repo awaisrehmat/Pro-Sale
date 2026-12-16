@@ -420,6 +420,48 @@ onMounted(load);
                             <div class="hr-info-item"><span>EOBI Enrollment</span><strong>{{ emp.eobi_enabled ? 'Enrolled' : 'Not Enrolled' }}</strong></div>
                             <div class="hr-info-item" style="grid-column: span 2"><span>Provident Fund</span><strong>{{ emp.pf_enabled ? `Employee ${emp.pf_employee_percent}% · Employer ${emp.pf_employer_percent}%` : 'Not Enrolled' }}</strong></div>
                         </div>
+
+                        <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hr-border)">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px">
+                                <div>
+                                    <h3 style="margin: 0; font-size: 15px">Salary Revision &amp; Increment History</h3>
+                                    <small style="color: var(--hr-muted)">Chronological base salary updates, promotions, and annual increments</small>
+                                </div>
+                                <RouterLink v-if="can('payroll.manage')" to="/payroll/salaries" class="hrd-btn-ghost">Manage Salaries &amp; Increments →</RouterLink>
+                            </div>
+                            <div v-if="!emp.salary_revisions?.length" class="empty-state">No salary revisions or increments recorded yet.</div>
+                            <div v-else class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Ref #</th>
+                                            <th>Effective Date</th>
+                                            <th>Type</th>
+                                            <th class="number">Previous Base</th>
+                                            <th class="number">Increment</th>
+                                            <th class="number">Revised Base</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="rev in emp.salary_revisions" :key="rev.id">
+                                            <td><strong>{{ rev.revision_number }}</strong></td>
+                                            <td>{{ fmtDate(rev.effective_date) }}</td>
+                                            <td>{{ String(rev.revision_type || '').replaceAll('_', ' ') }}<small v-if="rev.remarks">{{ rev.remarks }}</small></td>
+                                            <td class="number">{{ fmtMoney(rev.previous_base_minor) }}</td>
+                                            <td class="number">
+                                                <strong :style="{ color: rev.increment_minor >= 0 ? '#16a34a' : '#dc2626' }">
+                                                    {{ rev.increment_minor >= 0 ? '+' : '-' }}{{ fmtMoney(Math.abs(rev.increment_minor)) }}
+                                                </strong>
+                                                <small>{{ rev.increment_percent >= 0 ? '+' : '' }}{{ Number(rev.increment_percent || 0).toFixed(2) }}%</small>
+                                            </td>
+                                            <td class="number"><strong>{{ fmtMoney(rev.new_base_minor) }}</strong></td>
+                                            <td><span class="status" :class="rev.status === 'APPLIED' ? 'success' : rev.status === 'PENDING' ? 'warning' : 'danger'">{{ rev.status }}</span></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </section>
 

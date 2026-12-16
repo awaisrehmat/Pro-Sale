@@ -62,6 +62,7 @@ onMounted(load);
                 </div>
             </div>
             <div class="hrd-toolbar__actions">
+                <RouterLink to="/payroll/salaries" class="hrd-btn-ghost"><AppIcon name="customer" :size="14" /> Employee Salaries</RouterLink>
                 <RouterLink to="/payroll?tab=adjustments" class="hrd-btn-ghost"><AppIcon name="award" :size="14" /> Pay Components</RouterLink>
                 <RouterLink to="/payroll?tab=loans" class="hrd-btn-ghost"><AppIcon name="ledger" :size="14" /> Employee Loans</RouterLink>
                 <RouterLink to="/payroll" class="hrd-btn-primary"><AppIcon name="payment" :size="14" /> Open 5-Stage Pipeline</RouterLink>

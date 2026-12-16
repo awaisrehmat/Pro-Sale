@@ -1,7 +1,7 @@
 # Enterprise ERP — Master System Design & Architecture Catalogue
 
 > **Last Updated:** December 16, 2026  
-> **Status:** Production-Hardened Core · 61/61 Automated PHPUnit Tests Passing (555 Assertions) · Live MySQL 8.4 Verified
+> **Status:** Production-Hardened Core · 63/63 Automated PHPUnit Tests Passing (590 Assertions) · Live MySQL 8.4 Verified
 
 This document is the living architectural blueprint of the **Enterprise ERP** platform. It is maintained alongside every feature delivery so stakeholders and engineers can see everything designed, implemented, tested, and planned in one place.
 
@@ -18,6 +18,7 @@ This document is the living architectural blueprint of the **Enterprise ERP** pl
 | **HRMS** | HR Foundation, Org Chart & 360° Profiles | **Done** | `/hr/employees`, `/hr/employees/:id`, `/hr/org-chart`, `/hr/settings`, `/my-hr` | Departments w/ HODs, Designations, Locations, Shifts, Holidays, Leave Types, Tax Slabs, Biometric Devices; 360° Employee Dossier (photo, qualifications, experience, documents w/ expiry watchlists, PDF Employment Certificate); interactive Org Tree; Employee Self-Service portal |
 | **HRMS** | Attendance, Scheduling, Rosters & BioTime | **Done** | `/hr/attendance`, `/hr/rosters` | Weekly Mon–Sun shift rosters, 3-tab bulk enrollment, monthly grace-minute bank, 8-status daily register (`P/L/LE/A/H/WO/E/HD`), ZKTeco BioTime JWT sync, CSV punch import, Approved-Leave Guard, 2-stage Time Adjustments & Overtime Approvals |
 | **HRMS** | Leave Management | **Done** | `/hr/leaves`, `/hr/leaves?tab=balances` | Working-day calculation (excludes holidays & weekly offs, supports 0.5 half-day), Gender Guard (Maternity/Paternity), Date-Overlap Guard, HOD → HR approval chain, automatic Attendance `LE` synchronization, Annual Quota Allocation & Carry-Forward Cap |
+| **Payroll** | Employee Salaries & Increments | **Done** | `/payroll/salaries`, `/payroll/salaries?tab=revisions` | Employee Salary Directory (Base + Stipend + Per-Day/Hour rates), 3-mode Salary Revision & Increment Calculator (`%`, `Fixed PKR`, `New Base`), Pending Approval/Reject workflow, Bulk Increment Cost Simulator & Atomic Execution, FPDF Official Increment Letter, 360° Profile Salary History |
 | **Payroll** | Enterprise 5-Stage Payroll & Loans | **Done** | `/payroll`, `/payroll/dashboard` | `GENERATED → HR_APPROVED → FINANCE_APPROVED [GL] → DISTRIBUTED [GL] → HELD/RELEASED [GL]`, progressive FBR tax slabs, EOBI/PF/Allowances/Bonuses/Arrears/Fines, Employee Loans & installment recovery, FPDF Monthly Payslips, Bank Transfer Advice CSV |
 | **Procurement** | 3-Way Match Procurement & Purchases | **Done** | `/procurement`, `/purchases`, `/purchases/new`, `/suppliers` | PO (non-posting memo) → GRN (`DR Inventory / CR GRNI`) → Vendor Invoice (`DR GRNI / CR AP + Purchase Price Variance`) → Vendor Payment (`DR AP / CR Bank/Cash`), direct purchases & supplier ledgers |
 | **Sales & Stock** | Sales, Inventory, Vouchers & Expenses | **Done** | `/sales`, `/sales/new`, `/customers`, `/products`, `/stock-movements`, `/payment-vouchers`, `/receipt-vouchers`, `/expenses`, `/reports` | Weighted-average costing, negative-stock row-locking, customer/supplier ledgers, receipt/payment/expense FPDF vouchers, 8 operational + consolidated reports |
@@ -143,7 +144,7 @@ flowchart LR
 
 ---
 
-## 6. Database Schema & Migrations Inventory (23 Migrations)
+## 6. Database Schema & Migrations Inventory (24 Migrations)
 
 | Migration | Tables / Scope |
 |---|---|
@@ -156,6 +157,7 @@ flowchart LR
 | `2026_12_15_000200` | `hr_rosters`, `hr_roster_enrollments`, `hr_grace_periods`, `hr_attendance_punches`, `hr_attendance_records`, `hr_time_adjustments`, `employees.is_attendance_exempt` |
 | `2026_12_16_000300` | `hr_payroll_adjustments`, 5-stage `payroll_runs` (`stage`, `hr_approved_*`, `finance_approved_*`, `distributed_*`, `payment_method`) & `payroll_items` (`is_held`, `hold_reason`, `released_*`, `allowance_minor`, `bonus_minor`, `eobi_minor`, `pf_minor`, `fine_minor`, `tax_minor`, `attendance_summary`) |
 | `2026_12_16_000400` | `hr_leave_balances`, `hr_leave_requests` |
+| `2026_12_16_000500` | `hr_salary_revisions`, `employees.last_salary_revised_at`, `employees.last_increment_minor` |
 
 ---
 
@@ -169,7 +171,7 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 - **HRMS Foundation & ESS:** `GET /hr/dashboard`, `GET /hr/org-chart`, `GET /hr/settings/overview`, CRUD under `/hr/settings/{departments|designations|locations|shifts|holidays|leave-types|warning-reasons|tax-slabs|biometric-devices}`, `GET|POST|PUT /hr/employees`, `POST /hr/employees/{id}/{status|photo|qualifications|experiences|documents}`, `GET /hr/employees/{id}/certificate/pdf`, `GET /hr/me`, `GET /hr/me/{attendance|leaves|payslips/{item}/pdf}`, `POST /hr/me/{time-adjustments|leaves}`
 - **Attendance & Rosters:** CRUD `/hr/rosters`, `/hr/rosters/enrollments{/bulk}`, `/hr/grace-periods{/bulk}`, `GET /hr/attendance`, `POST /hr/attendance/{mark|generate|import-csv|sync-biotime}`, `GET|POST /hr/time-adjustments`, `POST /hr/time-adjustments/{id}/decide`, `GET /hr/overtime`, `POST /hr/overtime/{id}/decide`
 - **Leave Management:** `GET|POST /hr/leaves`, `POST /hr/leaves/{id}/{cancel|decide}`, `GET /hr/leave-balances`, `GET /hr/employees/{id}/leave-balances`, `POST /hr/leave-balances/{allocate|assign}`
-- **Payroll & Loans:** `GET /payroll/dashboard`, `GET /payroll/pipeline`, `POST /payroll/runs/generate`, `GET|DELETE /payroll/runs/{id}`, `POST /payroll/runs/{id}/{hr-approve|finance-approve|distribute}`, `GET /payroll/runs/{id}/bank-advice`, `POST /payroll/items/{id}/{hold|release}`, `GET /payroll/items/{id}/payslip/pdf`, `GET|POST|DELETE /payroll/adjustments`, `GET|POST /employee-loans`, `POST /employee-loans/{id}/reverse`
+- **Payroll, Employee Salaries & Loans:** `GET /payroll/dashboard`, `GET /payroll/pipeline`, `POST /payroll/runs/generate`, `GET|DELETE /payroll/runs/{id}`, `POST /payroll/runs/{id}/{hr-approve|finance-approve|distribute}`, `GET /payroll/runs/{id}/bank-advice`, `POST /payroll/items/{id}/{hold|release}`, `GET /payroll/items/{id}/payslip/pdf`, `GET|POST|DELETE /payroll/adjustments`, `GET /payroll/salaries`, `GET /payroll/salaries/{employee}`, `POST /payroll/salaries/{employee}/revise`, `POST /payroll/salaries/bulk-increment`, `GET /payroll/salary-revisions`, `POST /payroll/salary-revisions/{id}/{approve|reject}`, `GET /payroll/salary-revisions/{id}/letter/pdf`, `GET|POST /employee-loans`, `POST /employee-loans/{id}/reverse`
 - **Procurement, Sales, Inventory, Vouchers & Reports:** `/purchase-orders`, `/receiving-orders`, `/vendor-invoices`, `/products`, `/product-categories`, `/units-of-measurement`, `/suppliers`, `/customers`, `/purchases`, `/sales`, `/stock-movements`, `/stock-adjustments`, `/payment-vouchers`, `/receipt-vouchers`, `/expenses`, `/reports/{type}`, `/reports-consolidated/{type}`
 
 ---
@@ -185,6 +187,7 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 | [SalesAndGlApiTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/SalesAndGlApiTest.php) | Sales Revenue + COGS + Tax GL, Trial Balance, Income Statement, Balance Sheet |
 | [PayrollLoansGlTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/PayrollLoansGlTest.php) | Employee loan disbursement, payroll installment deduction, GL reconciliation |
 | [EnterprisePayrollPipelineTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/EnterprisePayrollPipelineTest.php) | Full 5-stage payroll pipeline, FBR tax, pay components, hold/release GL, FPDF payslip, bank advice CSV |
+| [PayrollSalariesAndIncrementsTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/PayrollSalariesAndIncrementsTest.php) | Employee Salary Directory, `%`/`Fixed`/`New Base` revisions, Pending Approve/Reject, Bulk Increment dry-run & commit, FPDF Increment Letter |
 | [HrFoundationTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrFoundationTest.php) | Master HR CRUD, Employee 360° profile, Compliance Center, Org Chart, ESS, Certificate PDF |
 | [HrAttendanceAndRosterTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrAttendanceAndRosterTest.php) | Roster scheduling, grace bank, CSV import, BioTime mock sync, 2-stage Time Adjustments & Overtime |
 | [HrLeaveManagementTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrLeaveManagementTest.php) | Gender/overlap guards, holiday/weekly-off exclusion, HOD → HR approval, Attendance `LE` sync, carry-forward cap |

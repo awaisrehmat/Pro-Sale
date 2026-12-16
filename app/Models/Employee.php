@@ -25,8 +25,10 @@ class Employee extends Model
             'contract_end_date' => 'date',
             'exit_date' => 'date',
             'status_changed_at' => 'date',
+            'last_salary_revised_at' => 'date',
             'base_salary_minor' => 'integer',
             'stipend_minor' => 'integer',
+            'last_increment_minor' => 'integer',
             'is_active' => 'boolean',
             'is_attendance_exempt' => 'boolean',
             'tax_exempt' => 'boolean',
@@ -135,6 +137,11 @@ class Employee extends Model
     public function leaveRequests(): HasMany
     {
         return $this->hasMany(HrLeaveRequest::class)->latest('from_date');
+    }
+
+    public function salaryRevisions(): HasMany
+    {
+        return $this->hasMany(HrSalaryRevision::class)->latest('effective_date')->latest('id');
     }
 
     public function getPhotoUrlAttribute(): ?string
