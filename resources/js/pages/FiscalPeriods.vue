@@ -60,7 +60,7 @@ onMounted(load);
        <button v-if="p.status==='OPEN'" class="secondary" :disabled="acting===p.id" @click="transition(p,'soft-close',`Soft-close ${monthNames[p.month]} ${p.year}? Normal postings will be blocked.`)">Soft close</button>
        <button v-if="p.status==='SOFT_CLOSED'" class="secondary" :disabled="acting===p.id" @click="transition(p,'reopen',`Reopen ${monthNames[p.month]} ${p.year}?`)">Reopen</button>
        <button v-if="p.status!=='LOCKED'" class="secondary danger-button with-icon" :disabled="acting===p.id" @click="transition(p,'lock',`PERMANENTLY LOCK ${monthNames[p.month]} ${p.year}? Locked periods can NEVER be reopened or posted to.`)"><AppIcon name="lock" :size="13"/>Lock</button>
-       <span v-else style="font-size:10px;color:#98a2b3">Permanently locked</span>
+       <span v-else style="font-size:12px;color:#98a2b3">Permanently locked</span>
       </div>
      </td>
     </tr>

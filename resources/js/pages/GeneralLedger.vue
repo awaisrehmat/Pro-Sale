@@ -333,7 +333,7 @@ onMounted(async()=>{
       </tbody>
      </table>
     </div>
-    <div style="margin-top:14px;padding:12px;background:#f9fafb;border:1px solid #eaecf0;border-radius:7px;font-size:10px;color:#475467;word-break:break-all">
+    <div style="margin-top:14px;padding:12px;background:#f9fafb;border:1px solid #eaecf0;border-radius:7px;font-size:12px;color:#475467;word-break:break-all">
      <div><strong>SHA-256 Entry Hash:</strong> <code>{{selectedTx.entry_hash}}</code></div>
      <div style="margin-top:4px"><strong>Previous Hash:</strong> <code>{{selectedTx.prev_hash||'GENESIS'}}</code></div>
     </div>

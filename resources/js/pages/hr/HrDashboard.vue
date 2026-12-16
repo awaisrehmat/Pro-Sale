@@ -260,7 +260,7 @@ onMounted(load);
                             <h2 class="hrd-card__title"><AppIcon name="calendar" :size="16" /> Today's Attendance Pulse</h2>
                             <p class="hrd-card__sub">Live presence across the company · {{ data.today_attendance?.date || 'Today' }} ({{ data.today_attendance?.attendance_rate || 0 }}% presence rate)</p>
                         </div>
-                        <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 11px" @click="goAttendance()">
+                        <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 12.5px" @click="goAttendance()">
                             Open Register →
                         </button>
                     </div>
@@ -341,7 +341,7 @@ onMounted(load);
                         <h2 class="hrd-card__title"><AppIcon name="shield" :size="17" /> HR Compliance Center</h2>
                         <p class="hrd-card__sub">Statutory ID validity, probation reviews, contract renewals &amp; workforce data hygiene</p>
                     </div>
-                    <span class="status" :class="data.compliance.tone" style="padding: 5px 12px; font-size: 11px">
+                    <span class="status" :class="data.compliance.tone" style="padding: 5px 12px; font-size: 12.5px">
                         {{ data.compliance.score }}% · {{ data.compliance.grade }}
                     </span>
                 </div>
@@ -493,7 +493,7 @@ onMounted(load);
                                 <span>{{ m.label }}</span>
                             </div>
                         </div>
-                        <div style="display: flex; justify-content: flex-end; gap: 16px; margin-top: 10px; font-size: 11px; color: #6c7589">
+                        <div style="display: flex; justify-content: flex-end; gap: 16px; margin-top: 10px; font-size: 12.5px; color: #6c7589">
                             <span style="display: inline-flex; align-items: center; gap: 6px"><i style="width: 10px; height: 10px; border-radius: 3px; background: #4f46e5; display: inline-block"></i> Hires</span>
                             <span style="display: inline-flex; align-items: center; gap: 6px"><i style="width: 10px; height: 10px; border-radius: 3px; background: #dc2626; display: inline-block"></i> Exits</span>
                         </div>
@@ -565,7 +565,7 @@ onMounted(load);
                     </div>
                     <div class="hrd-card__body">
                         <div style="margin-bottom: 16px">
-                            <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #6c7589; margin-bottom: 8px">
+                            <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #6c7589; margin-bottom: 8px">
                                 Gender Representation
                             </div>
                             <div v-for="g in data.gender_breakdown" :key="g.gender" class="hr-dept-bar-row">
@@ -586,7 +586,7 @@ onMounted(load);
                         </div>
 
                         <div>
-                            <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #6c7589; margin-bottom: 8px">
+                            <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #6c7589; margin-bottom: 8px">
                                 Employment Types
                             </div>
                             <div class="hr-pill-group">

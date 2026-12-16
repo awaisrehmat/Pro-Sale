@@ -667,7 +667,7 @@ onMounted(async () => {
                                     </span>
                                 </td>
                                 <td class="number">
-                                    <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 10.5px" @click="openQuickEdit(row)">
+                                    <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 12px" @click="openQuickEdit(row)">
                                         <AppIcon name="edit" :size="12" /> Edit
                                     </button>
                                 </td>
@@ -730,9 +730,9 @@ onMounted(async () => {
                                 <td><span class="status" :class="adj.hr_status === 'APPROVED' ? 'success' : adj.hr_status === 'REJECTED' ? 'danger' : 'warning'">{{ adj.hr_status }}</span></td>
                                 <td class="number">
                                     <div class="row-actions" style="justify-content: flex-end">
-                                        <button v-if="adj.manager_status === 'PENDING'" type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" :disabled="busy" @click="decideAdjustment(adj, 'MANAGER', 'APPROVED')">Mgr Approve</button>
-                                        <button v-if="adj.hr_status === 'PENDING' && adj.manager_status !== 'REJECTED'" type="button" class="hrd-btn-primary" style="padding: 5px 9px; font-size: 10px" :disabled="busy" @click="decideAdjustment(adj, 'HR', 'APPROVED')">HR Approve</button>
-                                        <button v-if="adj.hr_status === 'PENDING'" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 10px" :disabled="busy" @click="decideAdjustment(adj, 'HR', 'REJECTED')">Reject</button>
+                                        <button v-if="adj.manager_status === 'PENDING'" type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" :disabled="busy" @click="decideAdjustment(adj, 'MANAGER', 'APPROVED')">Mgr Approve</button>
+                                        <button v-if="adj.hr_status === 'PENDING' && adj.manager_status !== 'REJECTED'" type="button" class="hrd-btn-primary" style="padding: 5px 9px; font-size: 12px" :disabled="busy" @click="decideAdjustment(adj, 'HR', 'APPROVED')">HR Approve</button>
+                                        <button v-if="adj.hr_status === 'PENDING'" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" :disabled="busy" @click="decideAdjustment(adj, 'HR', 'REJECTED')">Reject</button>
                                     </div>
                                 </td>
                             </tr>
@@ -792,8 +792,8 @@ onMounted(async () => {
                                 <td><span class="status" :class="r.overtime_status === 'APPROVED' ? 'success' : r.overtime_status === 'REJECTED' ? 'danger' : 'warning'">{{ r.overtime_status }}</span></td>
                                 <td class="number">
                                     <div class="row-actions" style="justify-content: flex-end">
-                                        <button v-if="r.overtime_status !== 'APPROVED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 10px" :disabled="busy" @click="decideOvertime(r, 'APPROVED')">Approve</button>
-                                        <button v-if="r.overtime_status !== 'REJECTED'" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 10px" :disabled="busy" @click="decideOvertime(r, 'REJECTED')">Reject</button>
+                                        <button v-if="r.overtime_status !== 'APPROVED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="decideOvertime(r, 'APPROVED')">Approve</button>
+                                        <button v-if="r.overtime_status !== 'REJECTED'" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" :disabled="busy" @click="decideOvertime(r, 'REJECTED')">Reject</button>
                                     </div>
                                 </td>
                             </tr>
@@ -859,10 +859,10 @@ onMounted(async () => {
                                 <td class="number"><strong :style="{ color: row.remaining_minutes === 0 ? '#dc2626' : '#16a34a' }">{{ row.remaining_minutes }}m</strong></td>
                                 <td class="number">
                                     <template v-if="editingGp === row.id">
-                                        <button type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 10px" @click="saveSingleGp(row)">Save</button>
-                                        <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px; margin-left: 4px" @click="editingGp = null">Cancel</button>
+                                        <button type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" @click="saveSingleGp(row)">Save</button>
+                                        <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px; margin-left: 4px" @click="editingGp = null">Cancel</button>
                                     </template>
-                                    <button v-else type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 10px" @click="editingGp = row.id; gpEditMins = row.total_minutes">Edit GP</button>
+                                    <button v-else type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 12px" @click="editingGp = row.id; gpEditMins = row.total_minutes">Edit GP</button>
                                 </td>
                             </tr>
                         </tbody>
@@ -924,7 +924,7 @@ onMounted(async () => {
             <div class="detail-modal" style="max-width: 460px">
                 <div class="modal-toolbar"><div><span class="eyebrow">Daily Roster Engine</span><strong>Generate Daily Attendance Sheet</strong></div><button class="secondary icon-only" @click="showGenerateModal = false"><AppIcon name="close" :size="14" /></button></div>
                 <form class="hr-modal-body" @submit.prevent="submitGenerate">
-                    <p style="font-size: 11.5px; color: #6c7589; margin: 0 0 12px">Pre-populates attendance rows for active staff (auto-marking holidays, weekly offs, and exempted staff without touching existing punches).</p>
+                    <p style="font-size: 13px; color: #6c7589; margin: 0 0 12px">Pre-populates attendance rows for active staff (auto-marking holidays, weekly offs, and exempted staff without touching existing punches).</p>
                     <div class="form-grid" style="grid-template-columns: 1fr 1fr">
                         <div class="field"><label>From Date *</label><input v-model="genForm.from_date" type="date" required /></div>
                         <div class="field"><label>To Date *</label><input v-model="genForm.to_date" type="date" required /></div>
@@ -950,8 +950,8 @@ onMounted(async () => {
                 <div class="modal-toolbar"><div><span class="eyebrow">Biometric Fallback</span><strong>Import Attendance Punches (CSV)</strong></div><button class="secondary icon-only" @click="showCsvModal = false"><AppIcon name="close" :size="14" /></button></div>
                 <form class="hr-modal-body" @submit.prevent="submitCsvImport">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px">
-                        <span style="font-size: 11px; color: #6c7589">Columns: <code>biometric_code, punch_time [, direction]</code></span>
-                        <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 10.5px" @click="downloadSampleCsv"><AppIcon name="download" :size="12" /> Sample CSV</button>
+                        <span style="font-size: 12.5px; color: #6c7589">Columns: <code>biometric_code, punch_time [, direction]</code></span>
+                        <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 12px" @click="downloadSampleCsv"><AppIcon name="download" :size="12" /> Sample CSV</button>
                     </div>
                     <div class="field" style="margin-bottom: 12px"><label>Upload CSV File</label><input type="file" accept=".csv,.txt" @change="(e) => (csvFile = e.target.files?.[0] || null)" /></div>
                     <div class="field" style="margin-bottom: 12px"><label>Or Paste CSV Rows Directly</label><textarea v-model="csvText" rows="5" placeholder="1001,2026-12-15 08:55:00,IN&#10;1001,2026-12-15 18:05:00,OUT"></textarea></div>

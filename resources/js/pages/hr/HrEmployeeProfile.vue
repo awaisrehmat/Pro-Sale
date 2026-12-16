@@ -263,7 +263,7 @@ onMounted(load);
                     <span class="ep-role-badge">{{ emp.designation_ref?.title || emp.designation || 'Staff Member' }}</span>
                     <div style="margin-top: 8px">
                         <span class="status" :class="statusBadge(emp.status)">{{ emp.status }}</span>
-                        <span style="margin-left: 6px; font-size: 11px; color: #6c7589; font-weight: 700">{{ emp.employee_code }}</span>
+                        <span style="margin-left: 6px; font-size: 12.5px; color: #6c7589; font-weight: 700">{{ emp.employee_code }}</span>
                     </div>
                 </div>
 
@@ -483,8 +483,8 @@ onMounted(load);
                                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #faf9ff; border: 1px solid #ecebff; border-radius: 10px; padding: 11px 14px">
                                         <div>
                                             <strong style="font-size: 13px; color: #1e2433">{{ ex.job_title }} — {{ ex.organization }}</strong>
-                                            <div style="font-size: 10.5px; color: #5b52e5; font-weight: 700; margin-top: 2px">{{ fmtDate(ex.from_date) }} → {{ fmtDate(ex.to_date) }}</div>
-                                            <p v-if="ex.reason_for_leaving" style="margin: 4px 0 0; font-size: 11px; color: #6c7589">{{ ex.reason_for_leaving }}</p>
+                                            <div style="font-size: 12px; color: #5b52e5; font-weight: 700; margin-top: 2px">{{ fmtDate(ex.from_date) }} → {{ fmtDate(ex.to_date) }}</div>
+                                            <p v-if="ex.reason_for_leaving" style="margin: 4px 0 0; font-size: 12.5px; color: #6c7589">{{ ex.reason_for_leaving }}</p>
                                         </div>
                                         <button v-if="can('hr.manage')" class="secondary icon-only danger-button" @click="deleteExperience(ex.id)"><AppIcon name="trash" :size="13" /></button>
                                     </div>
@@ -538,7 +538,7 @@ onMounted(load);
                                     <td>{{ doc.uploader?.name || 'System' }}</td>
                                     <td class="number">
                                         <div class="row-actions" style="justify-content: flex-end">
-                                            <a v-if="doc.file_url" :href="doc.file_url" target="_blank" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 10.5px">View</a>
+                                            <a v-if="doc.file_url" :href="doc.file_url" target="_blank" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 12px">View</a>
                                             <button v-if="can('hr.manage')" class="secondary icon-only danger-button" @click="deleteDocument(doc.id)"><AppIcon name="trash" :size="13" /></button>
                                         </div>
                                     </td>
@@ -612,7 +612,7 @@ onMounted(load);
                                     {{ emp.active_roster_enrollment?.roster ? `${emp.active_roster_enrollment.roster.name} (${emp.active_roster_enrollment.roster.code})` : 'Using default employee shift (not enrolled in a custom roster)' }}
                                 </p>
                             </div>
-                            <RouterLink to="/hr/rosters" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 11px">Manage Rosters →</RouterLink>
+                            <RouterLink to="/hr/rosters" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 12.5px">Manage Rosters →</RouterLink>
                         </div>
                         <div v-if="emp.active_roster_enrollment?.roster?.weekly_schedule" class="hrd-card__body">
                             <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; text-align: center">
@@ -663,7 +663,7 @@ onMounted(load);
                     <section class="hrd-card" style="margin-bottom: 0">
                         <div class="hrd-card__head">
                             <div><h2 class="hrd-card__title">Current Year Leave Balances</h2><p class="hrd-card__sub">Allocated, carry-forward, used, pending &amp; remaining days</p></div>
-                            <RouterLink to="/hr/leaves" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 11px">Open Leaves →</RouterLink>
+                            <RouterLink to="/hr/leaves" class="hrd-btn-ghost" style="padding: 5px 10px; font-size: 12.5px">Open Leaves →</RouterLink>
                         </div>
                         <div class="hrd-card__body">
                             <div v-if="!emp.leave_balances?.length" class="empty-state">No leave balances allocated yet.</div>
@@ -714,7 +714,7 @@ onMounted(load);
                                         <strong style="font-size: 12px">{{ fmtDate(log.effective_date) }}</strong>
                                         <small style="color: #6c7589">by {{ log.actor?.name || 'System' }}</small>
                                     </div>
-                                    <p style="margin: 6px 0 0; font-size: 11.5px; color: #475467">{{ log.reason || 'Status updated' }}</p>
+                                    <p style="margin: 6px 0 0; font-size: 13px; color: #475467">{{ log.reason || 'Status updated' }}</p>
                                 </div>
                             </div>
                         </div>

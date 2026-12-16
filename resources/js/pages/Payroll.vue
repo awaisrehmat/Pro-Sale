@@ -435,12 +435,12 @@ onMounted(async () => {
                                 <td class="number"><strong>{{ fmtMoney(item.net_salary_minor) }}</strong></td>
                                 <td class="number">
                                     <div class="row-actions" style="justify-content: flex-end">
-                                        <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 10.5px" @click="openPayslip(item)">Payslip PDF</button>
+                                        <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 12px" @click="openPayslip(item)">Payslip PDF</button>
                                         <button
                                             v-if="['POSTED', 'PAID'].includes(item.payroll_run?.status)"
                                             type="button"
                                             class="hrd-btn-primary"
-                                            style="padding: 5px 10px; font-size: 10.5px"
+                                            style="padding: 5px 10px; font-size: 12px"
                                             :disabled="busy"
                                             @click="openRelease(item)"
                                         >
@@ -506,12 +506,12 @@ onMounted(async () => {
                                         <td class="number"><strong>{{ fmtShort(run.total_net_payable_minor) }}</strong></td>
                                         <td class="number" @click.stop>
                                             <div class="row-actions" style="justify-content: flex-end">
-                                                <button v-if="run.stage === 'GENERATED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 10.5px" :disabled="busy" @click="approveHr(run)">HR Approve →</button>
-                                                <button v-if="run.stage === 'HR_APPROVED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 10.5px" :disabled="busy" @click="approveFinance(run)">Finance Approve (GL) →</button>
-                                                <button v-if="run.stage === 'FINANCE_APPROVED' && run.status === 'POSTED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 10.5px" :disabled="busy" @click="openDistribute(run)">Distribute (GL)</button>
-                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" title="Download Bank Transfer Advice CSV" @click="downloadBankAdvice(run)"><AppIcon name="download" :size="12" /> Bank CSV</button>
+                                                <button v-if="run.stage === 'GENERATED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="approveHr(run)">HR Approve →</button>
+                                                <button v-if="run.stage === 'HR_APPROVED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="approveFinance(run)">Finance Approve (GL) →</button>
+                                                <button v-if="run.stage === 'FINANCE_APPROVED' && run.status === 'POSTED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="openDistribute(run)">Distribute (GL)</button>
+                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" title="Download Bank Transfer Advice CSV" @click="downloadBankAdvice(run)"><AppIcon name="download" :size="12" /> Bank CSV</button>
                                                 <button v-if="['GENERATED', 'HR_APPROVED'].includes(run.stage)" type="button" class="secondary icon-only danger-button" title="Delete draft" @click="deleteDraft(run)"><AppIcon name="trash" :size="12" /></button>
-                                                <button v-if="run.status === 'POSTED'" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 10px" @click="reversePostedRun(run)">Reverse</button>
+                                                <button v-if="run.status === 'POSTED'" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" @click="reversePostedRun(run)">Reverse</button>
                                             </div>
                                         </td>
                                     </tr>
@@ -588,7 +588,7 @@ onMounted(async () => {
                                         </td>
                                         <td class="number">
                                             <div class="row-actions" style="justify-content: flex-end">
-                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" @click="openPayslip(item)">
+                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openPayslip(item)">
                                                     <AppIcon name="print" :size="12" /> Slip
                                                 </button>
                                                 <button
@@ -596,7 +596,7 @@ onMounted(async () => {
                                                     type="button"
                                                     class="hrd-btn-ghost"
                                                     :class="item.payout_status === 'HELD' ? '' : 'danger-button'"
-                                                    style="padding: 4px 8px; font-size: 10px"
+                                                    style="padding: 4px 8px; font-size: 12px"
                                                     @click="openHold(item)"
                                                 >
                                                     {{ item.payout_status === 'HELD' ? 'Unhold' : 'Hold' }}
@@ -707,7 +707,7 @@ onMounted(async () => {
                             </td>
                             <td><span class="status" :class="ln.status === 'SETTLED' ? 'success' : ln.status === 'REVERSED' ? 'danger' : 'info'">{{ ln.status }}</span></td>
                             <td class="number">
-                                <button v-if="ln.status === 'ACTIVE' && ln.remaining_minor === ln.principal_minor" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 10px" @click="reverseLoan(ln)">Reverse</button>
+                                <button v-if="ln.status === 'ACTIVE' && ln.remaining_minor === ln.principal_minor" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" @click="reverseLoan(ln)">Reverse</button>
                             </td>
                         </tr>
                     </tbody>
@@ -721,7 +721,7 @@ onMounted(async () => {
             <div class="detail-modal" style="max-width: 500px">
                 <div class="modal-toolbar"><div><span class="eyebrow">Step 1 · Salary Engine</span><strong>Generate Monthly Payroll Run</strong></div><button class="secondary icon-only" @click="showGenerateModal = false"><AppIcon name="close" :size="14" /></button></div>
                 <form class="hr-modal-body" @submit.prevent="submitGenerate">
-                    <p style="font-size: 11.5px; color: #6c7589; margin: 0 0 14px">
+                    <p style="font-size: 13px; color: #6c7589; margin: 0 0 14px">
                         Automatically computes Basic + Stipend + Approved Allowances/Fuel/Bonuses + Approved Overtime − Attendance Deductions − FBR Progressive Tax − EOBI − PF − Active Loan Installments. No GL impact until Step 3 (Finance Approval).
                     </p>
                     <div class="form-grid" style="grid-template-columns: 1fr 1fr">
@@ -750,7 +750,7 @@ onMounted(async () => {
             <div class="detail-modal" style="max-width: 440px">
                 <div class="modal-toolbar"><div><span class="eyebrow">Step 4 · Bank/Cash GL Payout</span><strong>Distribute {{ distributeTargetRun?.run_number }}</strong></div><button class="secondary icon-only" @click="showDistributeModal = false"><AppIcon name="close" :size="14" /></button></div>
                 <form class="hr-modal-body" @submit.prevent="submitDistribute">
-                    <p style="font-size: 11.5px; color: #6c7589; margin: 0 0 12px">Disburses all non-held salaries and posts DR Net Salary Payable / CR Bank or Cash. Held salaries stay safely queued in Step 5.</p>
+                    <p style="font-size: 13px; color: #6c7589; margin: 0 0 12px">Disburses all non-held salaries and posts DR Net Salary Payable / CR Bank or Cash. Held salaries stay safely queued in Step 5.</p>
                     <div class="field" style="margin-bottom: 10px">
                         <label>Payment Method *</label>
                         <select v-model="distForm.payment_method">
@@ -842,7 +842,7 @@ onMounted(async () => {
                         <div class="field"><label>Amount (PKR) *</label><input v-model.number="adjForm.amount" type="number" min="1" step="0.01" required /></div>
                         <div class="field" style="grid-column: span 2"><label>Component Title *</label><input v-model="adjForm.title" required placeholder="e.g. Monthly Fuel Allowance / Q4 Sales Bonus" /></div>
                     </div>
-                    <div style="display: flex; gap: 18px; margin: 12px 0; font-size: 11.5px">
+                    <div style="display: flex; gap: 18px; margin: 12px 0; font-size: 13px">
                         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="adjForm.is_recurring" type="checkbox" style="width: auto" /> Recurring every month</label>
                         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="adjForm.is_taxable" type="checkbox" style="width: auto" /> Include in taxable income</label>
                     </div>

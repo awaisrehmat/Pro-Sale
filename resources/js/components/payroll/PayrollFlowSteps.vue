@@ -170,7 +170,7 @@ const steps = computed(() =>
     border-radius: 999px;
     background: rgba(245, 158, 11, 0.16);
     color: #d97706;
-    font-size: 9px;
+    font-size: 11.5px;
     font-weight: 800;
 }
 .pf-badge-dot {
@@ -188,13 +188,13 @@ const steps = computed(() =>
     border-radius: 999px;
     background: rgba(115, 103, 240, 0.14);
     color: #7367f0;
-    font-size: 9.5px;
+    font-size: 12px;
     font-weight: 800;
 }
 .pf-text { text-align: center; }
-.pf-index { display: block; font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #7367f0; }
-.pf-title { display: block; font-size: 12px; font-weight: 800; color: var(--hr-text, #1e2433); margin-top: 2px; }
-.pf-status { display: block; font-size: 9.5px; color: var(--hr-muted, #6c7589); margin-top: 2px; }
+.pf-index { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #7367f0; }
+.pf-title { display: block; font-size: 13.5px; font-weight: 800; color: var(--hr-text, #1e2433); margin-top: 2px; }
+.pf-status { display: block; font-size: 12px; color: var(--hr-muted, #6c7589); margin-top: 2px; }
 @keyframes pfPulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(1.3); }

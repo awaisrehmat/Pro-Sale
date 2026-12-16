@@ -91,7 +91,7 @@ onMounted(async () => {
                                 <td class="number">{{ fmtMoney(p.gross_salary_minor) }}</td>
                                 <td class="number"><strong>{{ fmtMoney(p.net_salary_minor) }}</strong></td>
                                 <td class="number">
-                                    <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" @click="openMyPayslip(p)">
+                                    <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openMyPayslip(p)">
                                         <AppIcon name="print" :size="12" /> Slip
                                     </button>
                                 </td>
@@ -115,7 +115,7 @@ onMounted(async () => {
                                 <td><span class="status info">{{ doc.document_type }}</span></td>
                                 <td><strong>{{ doc.title }}</strong><small>{{ doc.original_filename }}</small></td>
                                 <td>
-                                    <a v-if="doc.file_url" :href="doc.file_url" target="_blank" class="btn secondary with-icon" style="padding: 4px 8px; font-size: 10px">
+                                    <a v-if="doc.file_url" :href="doc.file_url" target="_blank" class="btn secondary with-icon" style="padding: 4px 8px; font-size: 12px">
                                         <AppIcon name="download" :size="12" /> Open
                                     </a>
                                 </td>

@@ -464,10 +464,10 @@ onMounted(async () => {
                                 <td><span class="status" :class="statusBadge(lv.status)">{{ lv.status.replace('_', ' ') }}</span></td>
                                 <td class="number">
                                     <div class="row-actions" style="justify-content: flex-end">
-                                        <button v-if="can('hr.leaves.approve') && lv.status === 'PENDING'" type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" :disabled="busy" @click="decideLeave(lv, 'HOD', 'APPROVED')">HOD Approve</button>
-                                        <button v-if="can('hr.leaves.approve') && ['PENDING', 'HOD_APPROVED'].includes(lv.status)" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 10px" :disabled="busy" @click="decideLeave(lv, 'HR', 'APPROVED')">HR Approve</button>
-                                        <button v-if="can('hr.leaves.approve') && ['PENDING', 'HOD_APPROVED'].includes(lv.status)" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 10px" :disabled="busy" @click="decideLeave(lv, 'HR', 'REJECTED')">Reject</button>
-                                        <button v-if="['PENDING', 'HOD_APPROVED', 'APPROVED'].includes(lv.status)" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 10px" :disabled="busy" @click="cancelLeave(lv)">Cancel</button>
+                                        <button v-if="can('hr.leaves.approve') && lv.status === 'PENDING'" type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" :disabled="busy" @click="decideLeave(lv, 'HOD', 'APPROVED')">HOD Approve</button>
+                                        <button v-if="can('hr.leaves.approve') && ['PENDING', 'HOD_APPROVED'].includes(lv.status)" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="decideLeave(lv, 'HR', 'APPROVED')">HR Approve</button>
+                                        <button v-if="can('hr.leaves.approve') && ['PENDING', 'HOD_APPROVED'].includes(lv.status)" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" :disabled="busy" @click="decideLeave(lv, 'HR', 'REJECTED')">Reject</button>
+                                        <button v-if="['PENDING', 'HOD_APPROVED', 'APPROVED'].includes(lv.status)" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" :disabled="busy" @click="cancelLeave(lv)">Cancel</button>
                                     </div>
                                 </td>
                             </tr>

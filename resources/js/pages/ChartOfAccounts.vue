@@ -142,7 +142,7 @@ onMounted(()=>{defaults();load()});
       <td><span class="status neutral">{{acc.account_class}}</span></td>
       <td>{{acc.normal_balance}}</td>
       <td><span v-if="acc.is_control_account" class="status warning">Control{{acc.required_subledger_type?' · '+acc.required_subledger_type:''}}</span><span v-else-if="!acc.is_postable" class="status neutral">Header</span><span v-else>Standard</span></td>
-      <td><code v-if="acc.system_tag" style="font-size:10px;background:#f2f4f7;padding:2px 6px;border-radius:4px">{{acc.system_tag}}</code><span v-else>—</span></td>
+      <td><code v-if="acc.system_tag" style="font-size:12px;background:#f2f4f7;padding:2px 6px;border-radius:4px">{{acc.system_tag}}</code><span v-else>—</span></td>
       <td><span class="status" :class="acc.is_active?'success':'neutral'">{{acc.is_active?'Active':'Inactive'}}</span></td>
       <td v-if="can('gl.manage_coa')"><button class="icon-only secondary" title="Edit account" @click="edit(acc)"><AppIcon name="edit"/></button></td>
      </tr>
@@ -157,7 +157,7 @@ onMounted(()=>{defaults();load()});
  <div style="display:grid;gap:14px">
   <section v-for="rule in rules" :key="rule.id" class="panel list-panel">
    <div class="panel-head" style="padding:14px 16px 10px">
-    <div><h2>{{rule.name}} <code style="font-size:10px;color:#175cd3;margin-left:6px">{{rule.rule_code}}</code></h2><p>{{rule.description}} · Event: <strong>{{rule.event_type}}</strong> · v{{rule.version}}</p></div>
+    <div><h2>{{rule.name}} <code style="font-size:12px;color:#175cd3;margin-left:6px">{{rule.rule_code}}</code></h2><p>{{rule.description}} · Event: <strong>{{rule.event_type}}</strong> · v{{rule.version}}</p></div>
     <span class="status" :class="rule.is_active?'success':'neutral'">{{rule.is_active?'Active':'Inactive'}}</span>
    </div>
    <div class="table-wrap">
@@ -167,7 +167,7 @@ onMounted(()=>{defaults();load()});
       <tr v-for="line in rule.lines" :key="line.id">
        <td>{{line.line_order}}</td>
        <td><span class="status" :class="line.entry_type==='D'?'warning':'success'">{{line.entry_type==='D'?'DR':'CR'}}</span></td>
-       <td><code style="font-size:10px">{{line.account_system_tag||('Account #'+line.account_id)}}</code></td>
+       <td><code style="font-size:12px">{{line.account_system_tag||('Account #'+line.account_id)}}</code></td>
        <td>{{line.amount_key}}</td>
        <td>{{line.subledger_type?`${line.subledger_type} (${line.subledger_key})`:'—'}}</td>
        <td>{{line.is_optional?'Yes':'Required'}}</td>

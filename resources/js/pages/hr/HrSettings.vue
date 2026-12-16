@@ -482,7 +482,7 @@ onMounted(load);
                                 :key="num"
                                 type="button"
                                 :class="shiftForm.weekly_off_days.includes(num) ? 'btn' : 'btn secondary'"
-                                style="padding: 4px 8px; font-size: 10px"
+                                style="padding: 4px 8px; font-size: 12px"
                                 @click="toggleOffDay(num)"
                             >
                                 {{ lbl }}
@@ -534,7 +534,7 @@ onMounted(load);
                         </div>
                         <div class="field"><label>Max Carry Forward</label><input v-model.number="leaveForm.max_carry_forward" type="number" min="0" /></div>
                     </div>
-                    <div style="display: grid; gap: 6px; margin-top: 10px; font-size: 11px">
+                    <div style="display: grid; gap: 6px; margin-top: 10px; font-size: 12.5px">
                         <label style="display: flex; gap: 6px; align-items: center"><input v-model="leaveForm.is_paid" type="checkbox" style="width: auto" /> Paid Leave</label>
                         <label style="display: flex; gap: 6px; align-items: center"><input v-model="leaveForm.allow_carry_forward" type="checkbox" style="width: auto" /> Allow Carry Forward</label>
                         <label style="display: flex; gap: 6px; align-items: center"><input v-model="leaveForm.encashable" type="checkbox" style="width: auto" /> Encashable on Final Settlement</label>

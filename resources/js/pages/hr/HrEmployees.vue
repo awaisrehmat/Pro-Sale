@@ -624,7 +624,7 @@ onMounted(async () => {
                             <td><span class="status" :class="statusBadge(emp.status)">{{ emp.status }}</span></td>
                             <td class="number" @click.stop>
                                 <div class="row-actions" style="justify-content: flex-end">
-                                    <RouterLink :to="`/hr/employees/${emp.id}`" class="hrd-btn-ghost" style="padding: 5px 9px; font-size: 10.5px">
+                                    <RouterLink :to="`/hr/employees/${emp.id}`" class="hrd-btn-ghost" style="padding: 5px 9px; font-size: 12px">
                                         <AppIcon name="eye" :size="12" /> 360°
                                     </RouterLink>
                                     <button v-if="can('hr.manage')" type="button" class="hrd-btn-ghost" style="padding: 5px 8px" title="Quick Edit" @click="openEdit(emp)">
@@ -787,7 +787,7 @@ onMounted(async () => {
                                 </div>
                             </div>
                         </div>
-                        <div style="display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 11px; color: #344054">
+                        <div style="display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 12.5px; color: #344054">
                             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="form.eobi_enabled" type="checkbox" style="width: auto" /> EOBI Applicable</label>
                             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="form.pf_enabled" type="checkbox" style="width: auto" /> Provident Fund Enabled</label>
                             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="form.tax_exempt" type="checkbox" style="width: auto" /> Income Tax Exempt</label>

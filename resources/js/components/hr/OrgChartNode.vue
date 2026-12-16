@@ -36,7 +36,7 @@ const initials = (name) =>
                 <button
                     type="button"
                     class="hrd-btn-ghost"
-                    style="padding: 3px 9px; font-size: 10px; border-radius: 999px"
+                    style="padding: 3px 9px; font-size: 12px; border-radius: 999px"
                     @click="expanded = !expanded"
                 >
                     {{ expanded ? 'Hide' : 'Show' }} {{ node.children.length }} report{{ node.children.length > 1 ? 's' : '' }}

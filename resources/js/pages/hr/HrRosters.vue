@@ -318,13 +318,13 @@ onMounted(async () => {
                                     </span>
                                 </td>
                                 <td class="number">
-                                    <button type="button" class="hrd-btn-ghost" style="padding: 4px 10px; font-size: 11px" @click="openEnrollmentFor(r.id)">
+                                    <button type="button" class="hrd-btn-ghost" style="padding: 4px 10px; font-size: 12.5px" @click="openEnrollmentFor(r.id)">
                                         <strong>{{ r.active_enrollments_count || 0 }}</strong> staff
                                     </button>
                                 </td>
                                 <td class="number">
                                     <div class="row-actions" style="justify-content: flex-end">
-                                        <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10.5px" @click="openEnrollmentFor(r.id)">Enroll</button>
+                                        <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openEnrollmentFor(r.id)">Enroll</button>
                                         <button type="button" class="secondary icon-only" title="Edit Roster" @click="openEditRoster(r)"><AppIcon name="edit" :size="13" /></button>
                                         <button type="button" class="secondary icon-only danger-button" title="Delete Roster" @click="deleteRoster(r)"><AppIcon name="trash" :size="13" /></button>
                                     </div>
@@ -408,7 +408,7 @@ onMounted(async () => {
                                 <td>{{ row.location }}</td>
                                 <td>{{ row.effective_from || '—' }}</td>
                                 <td class="number">
-                                    <button type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 9px; font-size: 10.5px" @click="unenrollRow(row)">Remove</button>
+                                    <button type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 9px; font-size: 12px" @click="unenrollRow(row)">Remove</button>
                                 </td>
                             </tr>
                         </tbody>
@@ -487,15 +487,15 @@ onMounted(async () => {
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px">
                         <strong style="font-size: 12px; color: #1e2433">Mon–Sun Schedule Slots</strong>
                         <div style="display: flex; gap: 6px">
-                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" @click="applyPreset('office')">Preset: Mon–Fri 9–6</button>
-                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" @click="applyPreset('sixday')">Preset: Mon–Sat 8–5</button>
-                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 10px" @click="applyPreset('night')">Preset: Night 10–7</button>
+                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="applyPreset('office')">Preset: Mon–Fri 9–6</button>
+                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="applyPreset('sixday')">Preset: Mon–Sat 8–5</button>
+                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="applyPreset('night')">Preset: Night 10–7</button>
                         </div>
                     </div>
 
                     <div v-for="[key, label] in dayList" :key="key" class="roster-day-editor" :class="{ 'is-off': rosterForm.weekly_schedule[key].off }">
                         <strong style="font-size: 12px">{{ label }}</strong>
-                        <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer">
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer">
                             <input v-model="rosterForm.weekly_schedule[key].off" type="checkbox" style="width: auto" /> Day Off
                         </label>
                         <input v-model="rosterForm.weekly_schedule[key].start" type="time" :disabled="rosterForm.weekly_schedule[key].off" />
