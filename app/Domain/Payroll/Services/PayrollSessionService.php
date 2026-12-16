@@ -12,9 +12,11 @@ class PayrollSessionService
 {
     /**
      * Return the single active working payroll session for the current company.
-     * If the company has no sessions at all yet, creates and activates the current month's session.
+     * - If the company has 0 sessions (brand-new company), auto-creates and activates the current month.
+     * - If all existing sessions were intentionally closed ("Close Only"), returns null cleanly
+     *   so HR can open the next custom session without hitting a duplicate-month error.
      */
-    public function ensureActive(?int $userId = null): PayrollSession
+    public function ensureActive(?int $userId = null): ?PayrollSession
     {
         $active = PayrollSession::where('is_active', true)->first();
         if ($active) {
@@ -32,6 +34,10 @@ class PayrollSessionService
             return $open->fresh();
         }
 
+        if (PayrollSession::exists()) {
+            return null;
+        }
+
         $now = now();
 
         return $this->create([
@@ -39,6 +45,29 @@ class PayrollSessionService
             'period_month' => (int) $now->month,
             'activate' => true,
         ], $userId);
+    }
+
+    /**
+     * Suggest the next unused (year, month) period for opening a new payroll session.
+     *
+     * @return array{period_year:int, period_month:int}
+     */
+    public function suggestedNextPeriod(): array
+    {
+        $latest = PayrollSession::query()
+            ->orderByDesc('period_year')
+            ->orderByDesc('period_month')
+            ->first();
+
+        if (! $latest) {
+            $now = now();
+
+            return ['period_year' => (int) $now->year, 'period_month' => (int) $now->month];
+        }
+
+        $next = Carbon::create($latest->period_year, $latest->period_month, 1)->addMonth();
+
+        return ['period_year' => (int) $next->year, 'period_month' => (int) $next->month];
     }
 
     /**
@@ -57,15 +86,21 @@ class PayrollSessionService
             return $active;
         }
 
-        $existing = PayrollSession::where('period_year', $year)
+        $existingOpen = PayrollSession::where('period_year', $year)
             ->where('period_month', $month)
             ->where('status', 'OPEN')
             ->first();
 
-        if ($existing) {
-            $existing->update(['is_active' => true]);
+        if ($existingOpen) {
+            $existingOpen->update(['is_active' => true]);
 
-            return $existing->fresh();
+            return $existingOpen->fresh();
+        }
+
+        if (PayrollSession::where('period_year', $year)->where('period_month', $month)->exists()) {
+            throw ValidationException::withMessages([
+                'payroll_session_id' => sprintf('No active payroll session is open (session %04d-%02d is already closed). Open a new payroll session first.', $year, $month),
+            ]);
         }
 
         return $this->create([
@@ -78,7 +113,7 @@ class PayrollSessionService
     /**
      * Resolve an explicit session ID, or fall back to the company's single active session.
      */
-    public function resolveOrActive(?int $sessionId = null, ?int $userId = null): PayrollSession
+    public function resolveOrActive(?int $sessionId = null, ?int $userId = null): ?PayrollSession
     {
         if ($sessionId) {
             return PayrollSession::findOrFail($sessionId);
@@ -196,18 +231,82 @@ class PayrollSessionService
         return $session->fresh();
     }
 
+    public const DEDUCTION_METHODS = ['ALL', 'NO', 'ONLY', 'EXCEPT'];
+
     /**
-     * Permanently close the active payroll session after all runs are finalized,
-     * and optionally auto-open & activate the next month's session as the new single active session.
+     * Permanently close the active payroll session (or close attendance & launch Stage 1 payroll)
+     * with the selected Attendance Deduction Method (NO, ONLY, EXCEPT, ALL).
      */
-    public function close(PayrollSession $session, ?int $userId = null, bool $openNext = true): array
-    {
-        return DB::transaction(function () use ($session, $userId, $openNext): array {
+    public function close(
+        PayrollSession $session,
+        ?int $userId = null,
+        bool $openNext = true,
+        string $deductionMethod = 'ALL',
+        array $deductionEmployeeIds = [],
+        bool $generatePayroll = false,
+        ?string $postingDate = null,
+    ): array {
+        $deductionMethod = strtoupper(trim($deductionMethod ?: 'ALL'));
+        if (! in_array($deductionMethod, self::DEDUCTION_METHODS, true)) {
+            throw ValidationException::withMessages([
+                'deduction_method' => 'Invalid deduction method. Choose NO, ONLY, EXCEPT, or ALL.',
+            ]);
+        }
+
+        $empIds = array_values(array_unique(array_map('intval', $deductionEmployeeIds)));
+        if (in_array($deductionMethod, ['ONLY', 'EXCEPT'], true) && empty($empIds)) {
+            $label = $deductionMethod === 'ONLY' ? 'deduct' : 'exempt';
+            throw ValidationException::withMessages([
+                'deduction_employee_ids' => "Please select at least one employee to {$label} when using {$deductionMethod} deduction mode.",
+            ]);
+        }
+        if (in_array($deductionMethod, ['NO', 'ALL'], true)) {
+            $empIds = [];
+        }
+
+        return DB::transaction(function () use ($session, $userId, $openNext, $deductionMethod, $empIds, $generatePayroll, $postingDate): array {
             /** @var PayrollSession $locked */
             $locked = PayrollSession::query()->lockForUpdate()->findOrFail($session->id);
 
             if ($locked->status === 'CLOSED') {
                 throw ValidationException::withMessages(['status' => "Session {$locked->name} is already closed."]);
+            }
+
+            // Record the chosen Attendance Deduction Method on the session
+            $locked->update([
+                'deduction_method' => $deductionMethod,
+                'deduction_employee_ids' => $empIds ?: null,
+                'attendance_closed_at' => $locked->attendance_closed_at ?? now(),
+            ]);
+
+            // Optional SAG-ERP flow: "Close attendance & move employees' attendance to Payroll (Stage 1)"
+            $generatedRun = null;
+            if ($generatePayroll) {
+                $existingRun = PayrollRun::where('payroll_session_id', $locked->id)
+                    ->where('status', '!=', 'REVERSED')
+                    ->exists();
+
+                if (! $existingRun) {
+                    $runDate = $postingDate ?: ($locked->end_date?->toDateString() ?? now()->toDateString());
+                    $generatedRun = app(PayrollService::class)->generateMonthlyRun([
+                        'payroll_session_id' => $locked->id,
+                        'period_year' => $locked->period_year,
+                        'period_month' => $locked->period_month,
+                        'posting_date' => $runDate,
+                        'deduction_method' => $deductionMethod,
+                        'deduction_employee_ids' => $empIds,
+                        'notes' => "Auto-generated on attendance close ({$deductionMethod} deduction)",
+                    ], (int) ($userId ?? 0));
+
+                    // Lock session so no further attendance/component edits occur while HR & Finance approve
+                    $locked->update(['status' => 'LOCKED']);
+
+                    return [
+                        'closed_session' => $locked->fresh(),
+                        'generated_run' => $generatedRun,
+                        'next_session' => null,
+                    ];
+                }
             }
 
             $pendingDrafts = PayrollRun::where('payroll_session_id', $locked->id)
@@ -242,6 +341,7 @@ class PayrollSessionService
 
             return [
                 'closed_session' => $locked->fresh(),
+                'generated_run' => $generatedRun,
                 'next_session' => $nextSession,
             ];
         });
@@ -268,6 +368,9 @@ class PayrollSessionService
     public function consolidateToSingleActive(?int $userId = null): array
     {
         $active = $this->ensureActive($userId);
+        if (! $active) {
+            return ['archived_extra_sessions' => 0, 'runs' => 0, 'adjustments' => 0, 'loans' => 0, 'repayments' => 0, 'revisions' => 0];
+        }
 
         // Close any other non-active OPEN/LOCKED sessions so strictly one active session remains
         $archived = PayrollSession::where('id', '!=', $active->id)

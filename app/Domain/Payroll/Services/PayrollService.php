@@ -7,7 +7,7 @@ use App\Domain\Accounting\Enums\{PostingChannel, SubledgerType, SystemAccountTag
 use App\Domain\Accounting\Events\{PayrollPaid, PayrollPosted};
 use App\Domain\Accounting\Services\AccountingPostingService;
 use App\Domain\Accounting\ValueObjects\Money;
-use App\Models\{Employee, EmployeeLoan, EmployeeLoanRepayment, HrAttendanceRecord, HrPayrollAdjustment, PayrollItem, PayrollRun};
+use App\Models\{Employee, EmployeeLoan, EmployeeLoanRepayment, HrAttendanceRecord, HrConfiguration, HrPayrollAdjustment, PayrollItem, PayrollRun};
 use App\Services\FinancialYearService;
 use App\Support\Numbers;
 use Carbon\Carbon;
@@ -121,6 +121,10 @@ class PayrollService
                 'other_ded' => 0,
                 'net' => 0,
             ];
+            $hrConfig = HrConfiguration::forActiveCompany();
+            $deductionMethod = strtoupper((string) ($data['deduction_method'] ?? $session->deduction_method ?? $hrConfig->default_deduction_method ?? 'ALL'));
+            $deductionEmpIds = array_map('intval', (array) ($data['deduction_employee_ids'] ?? $session->deduction_employee_ids ?? []));
+
             $prepared = [];
             $appliedAdjustmentIds = [];
 
@@ -167,17 +171,24 @@ class PayrollService
                     }
                 }
 
-                // Attendance & Approved Overtime integration
+                // Attendance & Approved Overtime integration (honoring Session Attendance Deduction Method)
                 $empAtt = $attendanceByEmp->get($emp->id, collect());
                 $absentDays = $empAtt->where('status', 'A')->count();
                 $halfDays = $empAtt->where('status', 'HD')->count();
                 $lateDays = $empAtt->where('status', 'L')->count();
-                $latesPerDay = max(1, (int) ($emp->shift?->lates_per_deduction_day ?? 3));
+                $latesPerDay = max(1, (int) ($emp->shift?->lates_per_deduction_day ?? $hrConfig->late_days_per_deduction ?? 3));
                 $latePenaltyDays = intdiv($lateDays, $latesPerDay);
                 $deductibleDays = $absentDays + $latePenaltyDays + ($halfDays * 0.5);
 
+                $applyAttDeduction = match ($deductionMethod) {
+                    'NO' => false,
+                    'ONLY' => in_array((int) $emp->id, $deductionEmpIds, true),
+                    'EXCEPT' => ! in_array((int) $emp->id, $deductionEmpIds, true) && ! $emp->is_attendance_exempt,
+                    default => ! $emp->is_attendance_exempt,
+                };
+
                 $perDayMinor = $baseMinor / $daysInMonth;
-                $attendanceDeductionMinor = (int) round($perDayMinor * $deductibleDays);
+                $attendanceDeductionMinor = $applyAttDeduction ? (int) round($perDayMinor * $deductibleDays) : 0;
 
                 $approvedOtMins = (int) $empAtt->where('overtime_status', 'APPROVED')->sum('overtime_approved_minutes');
                 $otMultiplier = (float) ($emp->shift?->ot_weekday_multiplier ?? 1.5);
@@ -590,6 +601,10 @@ class PayrollService
             $totalGross = 0;
             $totalDeduction = 0;
             $totalNet = 0;
+            $hrConfig = HrConfiguration::forActiveCompany();
+            $deductionMethod = strtoupper((string) ($data['deduction_method'] ?? $session->deduction_method ?? $hrConfig->default_deduction_method ?? 'ALL'));
+            $deductionEmpIds = array_map('intval', (array) ($data['deduction_employee_ids'] ?? $session->deduction_employee_ids ?? []));
+
             $prepared = [];
 
             foreach ($itemsInput as $index => $row) {

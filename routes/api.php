@@ -293,6 +293,8 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         });
 
         Route::middleware('permission:hr.settings')->prefix('settings')->group(function () {
+            Route::put('configuration', [HrSettingsController::class, 'updateConfiguration']);
+
             Route::post('departments', [HrSettingsController::class, 'storeDepartment']);
             Route::put('departments/{department}', [HrSettingsController::class, 'updateDepartment']);
             Route::delete('departments/{department}', [HrSettingsController::class, 'destroyDepartment']);

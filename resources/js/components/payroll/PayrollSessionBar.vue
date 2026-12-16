@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import api from '../../services/api';
 import AppIcon from '../common/AppIcon.vue';
+import CloseSessionModal from './CloseSessionModal.vue';
 
 const props = defineProps({
     modelValue: { type: [Number, String, null], default: null },
@@ -15,6 +16,8 @@ const activeSession = ref(null);
 const loading = ref(false);
 const busy = ref(false);
 const showManager = ref(false);
+const closingSession = ref(null);
+const closingDefaultOpenNext = ref(true);
 const err = ref('');
 const msg = ref('');
 
@@ -48,6 +51,12 @@ async function loadSessions(autoSelect = false) {
         const res = await api.get('/payroll/sessions');
         sessions.value = res.data.data?.sessions || [];
         activeSession.value = res.data.data?.active_session || null;
+
+        const next = res.data.data?.suggested_next;
+        if (next) {
+            createForm.period_year = next.period_year;
+            createForm.period_month = next.period_month;
+        }
 
         if (autoSelect && !props.modelValue && activeSession.value) {
             emit('update:modelValue', activeSession.value.id);
@@ -112,6 +121,9 @@ async function runSessionAction(url, body = {}) {
         if (activeSession.value) {
             emit('update:modelValue', activeSession.value.id);
             emit('changed', activeSession.value);
+        } else {
+            emit('update:modelValue', null);
+            emit('changed', null);
         }
     } catch (e) {
         err.value = e.response?.data?.message || 'Action failed.';
@@ -121,11 +133,20 @@ async function runSessionAction(url, body = {}) {
 }
 
 function confirmClose(s, openNext = true) {
-    const label = openNext
-        ? `Close payroll session "${s.name}" permanently and auto-open the next month as the new active session?`
-        : `Close payroll session "${s.name}" permanently without opening the next month yet?`;
-    if (!confirm(label)) return;
-    runSessionAction(`/payroll/sessions/${s.id}/close`, { open_next: openNext });
+    closingDefaultOpenNext.value = openNext;
+    closingSession.value = s;
+}
+
+async function onCloseCompleted(resData) {
+    msg.value = resData?.message || 'Payroll session updated.';
+    await loadSessions(false);
+    if (activeSession.value) {
+        emit('update:modelValue', activeSession.value.id);
+        emit('changed', activeSession.value);
+    } else {
+        emit('update:modelValue', null);
+        emit('changed', null);
+    }
 }
 
 watch(
@@ -159,6 +180,9 @@ defineExpose({ reload: () => loadSessions(false), openManager: () => (showManage
                         </template>
                         <template v-else-if="activeSession">
                             Active working session is <strong>{{ activeSession.name }}</strong> ({{ fmtDate(activeSession.start_date) }} → {{ fmtDate(activeSession.end_date) }})
+                        </template>
+                        <template v-else>
+                            No active payroll session open — click <strong>Manage Sessions</strong> to open the next period.
                         </template>
                     </div>
                 </div>
@@ -243,6 +267,7 @@ defineExpose({ reload: () => loadSessions(false), openManager: () => (showManage
                                 <td class="number"><strong>{{ fmtShort(s.total_net_minor) }}</strong></td>
                                 <td>
                                     <span class="status" :class="statusClass(s.status)">{{ s.status }}</span>
+                                    <small v-if="s.deduction_method">Ded: {{ s.deduction_method }}</small>
                                 </td>
                                 <td class="number">
                                     <div class="row-actions" style="justify-content: flex-end">
@@ -262,6 +287,13 @@ defineExpose({ reload: () => loadSessions(false), openManager: () => (showManage
             </div>
         </div>
     </div>
+
+    <CloseSessionModal
+        :session="closingSession"
+        :default-open-next="closingDefaultOpenNext"
+        @close="closingSession = null"
+        @completed="onCloseCompleted"
+    />
 </template>
 
 <style scoped>

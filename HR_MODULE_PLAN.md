@@ -36,11 +36,11 @@ Complete commercial-grade Human Resources & Payroll Suite integrated with the im
 ---
 
 ### [x] Chunk 4 — Employee Salaries, Increments, 5-Stage Payroll Pipeline, Components, Loans & Automated GL (`DONE`)
-- **Migrations:** `2026_12_16_000300_upgrade_payroll_to_enterprise_pipeline.php`, `2026_12_16_000500_create_hr_salary_revisions_table.php`, `2026_12_16_000600_upgrade_employee_loans_for_advances_and_repayments.php`, `2026_12_16_000700_create_payroll_sessions_and_link_records.php`
-- **Payroll Processing Sessions (`PayrollSessionService`, `/payroll/sessions`, `PayrollSessionBar`):**
+- **Migrations:** `2026_12_16_000300_upgrade_payroll_to_enterprise_pipeline.php`, `2026_12_16_000500_create_hr_salary_revisions_table.php`, `2026_12_16_000600_upgrade_employee_loans_for_advances_and_repayments.php`, `2026_12_16_000700_create_payroll_sessions_and_link_records.php`, `2026_12_16_000800_add_session_deduction_method_and_hr_configurations.php`
+- **Payroll Processing Sessions & HR Policies (`PayrollSessionService`, `HrConfiguration`, `/payroll/sessions`, `/hr/settings?tab=policies`):**
   - **Strictly one active working session at a time** per company (`PS-YYYY-MM`) — backend & UI block opening or activating a second session until the active session is closed.
-  - Customizable attendance cut-off window (`start_date → end_date`), session lifecycle (`OPEN → LOCKED → CLOSED`), read-only guards on closed/locked sessions, and one-click Close & Auto-Open Next Month (or Close Only for a custom period).
-  - Every payroll run, pay component, loan/advance, repayment, and salary revision is linked to `payroll_session_id` and filterable from the top session switcher bar.
+  - **Attendance Deduction Method on Session Close (`CloseSessionModal`):** `ALL` (All Employees), `NO` (No Deduction), `ONLY` (Only Selected Employees), `EXCEPT` (Except Selected Exempt Employees) — persisted on the session and enforced automatically in `PayrollService::generateMonthlyRun()`, with optional one-click **"Move Attendance to Payroll (Generate Stage 1 Run & Lock)"**.
+  - **Organization HR Policies (`hr_configurations`):** Gratuity start days, Max loan salary multiplier, Max loan installments, Minutes/Late-days per deduction, Default Annual/Sick/Casual leaves, and Default Session Deduction Method.
 - **Employee Loans, Salary Advances & Flexible Repayments (`EmployeeLoanService`, `/payroll?tab=loans`):**
   - Supports both **Employee Loans** (`ELN...`) and **Salary Advances** (`ADV...` with target recovery salary month).
   - 3 Repayment Modes: **Salary Deduction** (`SALARY`), **Manual Cash/Bank Only** (`MANUAL` — skipped by payroll), and **Both** (`BOTH` — payroll deduction + voluntary manual payoff anytime).

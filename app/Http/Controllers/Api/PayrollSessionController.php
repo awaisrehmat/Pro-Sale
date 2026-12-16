@@ -42,7 +42,8 @@ class PayrollSessionController extends Controller
         })->values();
 
         return $this->ok([
-            'active_session' => $active->fresh(),
+            'active_session' => $active?->fresh(),
+            'suggested_next' => $this->sessions->suggestedNextPeriod(),
             'sessions' => $enriched,
         ]);
     }
@@ -88,12 +89,37 @@ class PayrollSessionController extends Controller
 
     public function close(Request $request, PayrollSession $session): JsonResponse
     {
-        $openNext = $request->boolean('open_next', true);
-        $result = $this->sessions->close($session, $request->user()?->id, $openNext);
+        $data = $request->validate([
+            'deduction_method' => ['nullable', 'in:ALL,NO,ONLY,EXCEPT'],
+            'deduction_employee_ids' => ['nullable', 'array'],
+            'deduction_employee_ids.*' => ['integer'],
+            'generate_payroll' => ['sometimes', 'boolean'],
+            'posting_date' => ['nullable', 'date'],
+            'open_next' => ['sometimes', 'boolean'],
+        ]);
 
-        $msg = "Payroll session {$result['closed_session']->name} closed.";
-        if ($result['next_session']) {
-            $msg .= " Activated next session: {$result['next_session']->name}.";
+        $openNext = array_key_exists('open_next', $data) ? (bool) $data['open_next'] : true;
+        $dedMethod = (string) ($data['deduction_method'] ?? 'ALL');
+        $dedEmployees = (array) ($data['deduction_employee_ids'] ?? []);
+        $generatePayroll = (bool) ($data['generate_payroll'] ?? false);
+
+        $result = $this->sessions->close(
+            $session,
+            $request->user()?->id,
+            $openNext,
+            $dedMethod,
+            $dedEmployees,
+            $generatePayroll,
+            $data['posting_date'] ?? null,
+        );
+
+        if (! empty($result['generated_run'])) {
+            $msg = "Attendance closed for {$result['closed_session']->name} ({$dedMethod} deduction) & payroll {$result['generated_run']->run_number} generated (Stage 1). Session locked for approval.";
+        } else {
+            $msg = "Payroll session {$result['closed_session']->name} closed ({$dedMethod} deduction).";
+            if (! empty($result['next_session'])) {
+                $msg .= " Activated next session: {$result['next_session']->name}.";
+            }
         }
 
         return $this->ok($result, $msg);

@@ -6,7 +6,7 @@ import AppIcon from '../../components/common/AppIcon.vue';
 
 const route = useRoute();
 const router = useRouter();
-const validTabs = ['departments', 'designations', 'locations', 'shifts', 'leaves', 'holidays', 'warnings', 'tax', 'biometric'];
+const validTabs = ['departments', 'designations', 'locations', 'shifts', 'leaves', 'holidays', 'warnings', 'tax', 'biometric', 'policies'];
 const loading = ref(true);
 const busy = ref(false);
 const error = ref('');
@@ -36,6 +36,19 @@ const data = reactive({
     tax_slabs: [],
     biometric_devices: [],
     employees_min: [],
+    hr_configuration: null,
+});
+
+const policyForm = reactive({
+    gratuity_start_days: 365,
+    max_loan_salary_multiplier: 3,
+    max_loan_installments: 12,
+    minutes_per_deduction: 180,
+    late_days_per_deduction: 3,
+    default_annual_leaves: 14,
+    default_sick_leaves: 8,
+    default_casual_leaves: 10,
+    default_deduction_method: 'ALL',
 });
 
 const deptForm = reactive({ id: null, code: '', name: '', hod_employee_id: '', cost_center: '' });
@@ -94,6 +107,9 @@ async function load() {
     try {
         const res = await api.get('/hr/settings/overview');
         Object.assign(data, res.data.data);
+        if (res.data.data?.hr_configuration) {
+            Object.assign(policyForm, res.data.data.hr_configuration);
+        }
     } catch (e) {
         error.value = e.response?.data?.message || 'Unable to load HR setup.';
     } finally {
@@ -285,6 +301,12 @@ const saveBio = () =>
         resetBio();
     }, bioForm.id ? 'Biometric device updated.' : 'Biometric device registered.');
 
+const savePolicies = () =>
+    runAction(
+        () => api.put('/hr/settings/configuration', policyForm),
+        'Organization HR policies & deduction rules saved.'
+    );
+
 const removeItem = (url, label) => {
     if (!confirm(`Delete this ${label}?`)) return;
     runAction(() => api.delete(url), `${label} removed.`);
@@ -323,6 +345,7 @@ onMounted(load);
             <button :class="{ active: activeTab === 'warnings' }" @click="setTab('warnings')">Warning Reasons ({{ data.warning_reasons.length }})</button>
             <button :class="{ active: activeTab === 'tax' }" @click="setTab('tax')">Tax Slabs ({{ data.tax_slabs.length }})</button>
             <button :class="{ active: activeTab === 'biometric' }" @click="setTab('biometric')">BioTime Devices ({{ data.biometric_devices.length }})</button>
+            <button :class="{ active: activeTab === 'policies' }" @click="setTab('policies')">HR Policies &amp; Rules</button>
         </div>
 
         <div v-if="loading" class="dashboard-loading panel">
@@ -331,6 +354,65 @@ onMounted(load);
         </div>
 
         <template v-else>
+            <!-- Organization HR Policies & Rules -->
+            <section v-if="activeTab === 'policies'" class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>Organization-Wide HR &amp; Payroll Policies</h2>
+                        <p>Configure gratuity eligibility, loan ceilings, attendance penalty thresholds, default annual leave entitlements, and default session deduction method.</p>
+                    </div>
+                    <RouterLink to="/payroll/sessions" class="hrd-btn-ghost">Manage Payroll Sessions →</RouterLink>
+                </div>
+                <form @submit.prevent="savePolicies">
+                    <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+                        <div class="field">
+                            <label>Gratuity Start From (Days) *</label>
+                            <input v-model.number="policyForm.gratuity_start_days" type="number" min="0" max="3650" required />
+                        </div>
+                        <div class="field">
+                            <label>Max Loan Allowed (× Monthly Salary) *</label>
+                            <input v-model.number="policyForm.max_loan_salary_multiplier" type="number" min="0" max="36" step="0.5" required />
+                        </div>
+                        <div class="field">
+                            <label>Maximum Loan Installments (Months) *</label>
+                            <input v-model.number="policyForm.max_loan_installments" type="number" min="0" max="120" required />
+                        </div>
+                        <div class="field">
+                            <label>Minutes Per Deduction *</label>
+                            <input v-model.number="policyForm.minutes_per_deduction" type="number" min="1" max="1440" required />
+                        </div>
+                        <div class="field">
+                            <label>Late Days Per 1-Day Deduction *</label>
+                            <input v-model.number="policyForm.late_days_per_deduction" type="number" min="1" max="31" required />
+                        </div>
+                        <div class="field">
+                            <label>Default Session Deduction Method *</label>
+                            <select v-model="policyForm.default_deduction_method">
+                                <option value="ALL">All Employees</option>
+                                <option value="NO">No Deduction</option>
+                                <option value="ONLY">Only Following Employees</option>
+                                <option value="EXCEPT">Except Following Employees</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Annual Leaves (After Probation) *</label>
+                            <input v-model.number="policyForm.default_annual_leaves" type="number" min="0" max="90" required />
+                        </div>
+                        <div class="field">
+                            <label>Sick Leaves (Per Fiscal Year) *</label>
+                            <input v-model.number="policyForm.default_sick_leaves" type="number" min="0" max="90" required />
+                        </div>
+                        <div class="field">
+                            <label>Casual Leaves (Per Fiscal Year) *</label>
+                            <input v-model.number="policyForm.default_casual_leaves" type="number" min="0" max="90" required />
+                        </div>
+                    </div>
+                    <div class="form-actions" style="justify-content: flex-end; margin-top: 18px">
+                        <button type="submit" class="hrd-btn-primary" :disabled="busy">{{ busy ? 'Saving…' : 'Update HR Policies' }}</button>
+                    </div>
+                </form>
+            </section>
+
             <!-- Departments -->
             <section v-if="activeTab === 'departments'" class="hr-settings-grid">
                 <form class="panel" @submit.prevent="saveDept">

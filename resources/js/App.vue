@@ -99,6 +99,7 @@ const menuSections = [
                 label: 'HR Configurations',
                 icon: 'settings',
                 children: [
+                    { key: 'hrc-policies', label: 'HR Policies & Rules', to: '/hr/settings?tab=policies', permission: 'hr.settings' },
                     { key: 'hrc-dept', label: 'Departments & HODs', to: '/hr/settings', permission: 'hr.settings' },
                     { key: 'hrc-desig', label: 'Designations', to: '/hr/settings?tab=designations', permission: 'hr.settings' },
                     { key: 'hrc-loc', label: 'Locations', to: '/hr/settings?tab=locations', permission: 'hr.settings' },

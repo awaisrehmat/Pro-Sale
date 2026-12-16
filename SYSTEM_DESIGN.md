@@ -1,7 +1,7 @@
 # Enterprise ERP — Master System Design & Architecture Catalogue
 
 > **Last Updated:** December 16, 2026  
-> **Status:** Production-Hardened Core · 66/66 Automated PHPUnit Tests Passing (660 Assertions) · Live MySQL 8.4 Verified
+> **Status:** Production-Hardened Core · 67/67 Automated PHPUnit Tests Passing (678 Assertions) · Live MySQL 8.4 Verified
 
 This document is the living architectural blueprint of the **Enterprise ERP** platform. It is maintained alongside every feature delivery so stakeholders and engineers can see everything designed, implemented, tested, and planned in one place.
 
@@ -18,7 +18,7 @@ This document is the living architectural blueprint of the **Enterprise ERP** pl
 | **HRMS** | HR Foundation, Org Chart & 360° Profiles | **Done** | `/hr/employees`, `/hr/employees/:id`, `/hr/org-chart`, `/hr/settings`, `/my-hr` | Departments w/ HODs, Designations, Locations, Shifts, Holidays, Leave Types, Tax Slabs, Biometric Devices; 360° Employee Dossier (photo, qualifications, experience, documents w/ expiry watchlists, PDF Employment Certificate); interactive Org Tree; Employee Self-Service portal |
 | **HRMS** | Attendance, Scheduling, Rosters & BioTime | **Done** | `/hr/attendance`, `/hr/rosters` | Weekly Mon–Sun shift rosters, 3-tab bulk enrollment, monthly grace-minute bank, 8-status daily register (`P/L/LE/A/H/WO/E/HD`), ZKTeco BioTime JWT sync, CSV punch import, Approved-Leave Guard, 2-stage Time Adjustments & Overtime Approvals |
 | **HRMS** | Leave Management | **Done** | `/hr/leaves`, `/hr/leaves?tab=balances` | Working-day calculation (excludes holidays & weekly offs, supports 0.5 half-day), Gender Guard (Maternity/Paternity), Date-Overlap Guard, HOD → HR approval chain, automatic Attendance `LE` synchronization, Annual Quota Allocation & Carry-Forward Cap |
-| **Payroll** | Payroll Processing Sessions | **Done** | `/payroll/sessions` + Global Payroll Session Bar | **Strictly One Active Working Session at a time** per company (`PS-YYYY-MM`), custom attendance cut-off window (`start_date → end_date`), session lifecycle (`OPEN` → `LOCKED` → `CLOSED`), blocks creating/activating a 2nd session while one is open, read-only guards on closed/locked sessions, automatic next-month rollover on close |
+| **Payroll** | Payroll Processing Sessions & HR Policies | **Done** | `/payroll/sessions`, `/hr/settings?tab=policies` + Global Payroll Session Bar | **Strictly One Active Working Session at a time** per company (`PS-YYYY-MM`), custom attendance cut-off window (`start_date → end_date`), Session Closing modal with **4 Attendance Deduction Methods** (`ALL`, `NO`, `ONLY`, `EXCEPT` + searchable employee selector) and optional auto-generation of Stage 1 Payroll, automatic next-month rollover, plus Organization-Wide **HR Policies & Rules** (`hr_configurations`: Gratuity start days, Max loan multiplier, Max installments, Minutes/Late-days per deduction, Default Annual/Sick/Casual leaves) |
 | **Payroll** | Employee Salaries & Increments | **Done** | `/payroll/salaries`, `/payroll/salaries?tab=revisions` | Employee Salary Directory (Base + Stipend + Per-Day/Hour rates), 3-mode Salary Revision & Increment Calculator (`%`, `Fixed PKR`, `New Base`), Pending Approval/Reject workflow, Bulk Increment Cost Simulator & Atomic Execution, FPDF Official Increment Letter, 360° Profile Salary History |
 | **Payroll** | Enterprise 5-Stage Payroll, Loans & Salary Advances | **Done** | `/payroll`, `/payroll/dashboard`, `/payroll?tab=loans` | `GENERATED → HR_APPROVED → FINANCE_APPROVED [GL] → DISTRIBUTED [GL] → HELD/RELEASED [GL]`, progressive FBR tax slabs, Pay Components, Employee Loans & Salary Advances (`SALARY` / `MANUAL` / `BOTH` repayment modes), Manual Cash/Bank Repayments (`DR Cash/Bank / CR Employee Receivable`) + Reversals, Unified Repayment Ledger, FPDF Monthly Payslips, Bank Advice CSV |
 | **Procurement** | 3-Way Match Procurement & Purchases | **Done** | `/procurement`, `/purchases`, `/purchases/new`, `/suppliers` | PO (non-posting memo) → GRN (`DR Inventory / CR GRNI`) → Vendor Invoice (`DR GRNI / CR AP + Purchase Price Variance`) → Vendor Payment (`DR AP / CR Bank/Cash`), direct purchases & supplier ledgers |
@@ -146,7 +146,7 @@ flowchart LR
 
 ---
 
-## 6. Database Schema & Migrations Inventory (26 Migrations)
+## 6. Database Schema & Migrations Inventory (27 Migrations)
 
 | Migration | Tables / Scope |
 |---|---|
@@ -162,6 +162,7 @@ flowchart LR
 | `2026_12_16_000500` | `hr_salary_revisions`, `employees.last_salary_revised_at`, `employees.last_increment_minor` |
 | `2026_12_16_000600` | `employee_loan_repayments`, `employee_loans.{loan_type, repayment_mode, target_period_year, target_period_month, total_repaid_minor}` |
 | `2026_12_16_000700` | `payroll_sessions` + `payroll_session_id` links on `payroll_runs`, `hr_payroll_adjustments`, `employee_loans`, `employee_loan_repayments`, `hr_salary_revisions` |
+| `2026_12_16_000800` | `hr_configurations` + `payroll_sessions.{deduction_method, deduction_employee_ids, attendance_closed_at}` |
 
 ---
 
@@ -172,7 +173,7 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 - **Public:** `POST /login` (throttled), `GET /company-profile`
 - **Session & Tenancy:** `POST /logout`, `GET /user`, `GET|POST|PUT /companies`, `GET|PUT /company-settings`, `POST|DELETE /company-settings/logo`, `GET|POST|PUT /users`, `GET /users/roles`
 - **Accounting & GL:** `GET|POST|PUT /chart-of-accounts`, `GET /posting-rules`, `GET /fiscal-periods`, `POST /fiscal-periods/{id}/{soft-close|reopen|lock}`, `GET /financial-years` (+ `preview`, `openings`, `close`), `GET /gl/{transactions|trial-balance|account-ledger/{id}|income-statement|balance-sheet|reconciliation}`, `POST /gl/journals`, `POST /gl/transactions/{id}/reverse`
-- **HRMS Foundation & ESS:** `GET /hr/dashboard`, `GET /hr/org-chart`, `GET /hr/settings/overview`, CRUD under `/hr/settings/{departments|designations|locations|shifts|holidays|leave-types|warning-reasons|tax-slabs|biometric-devices}`, `GET|POST|PUT /hr/employees`, `POST /hr/employees/{id}/{status|photo|qualifications|experiences|documents}`, `GET /hr/employees/{id}/certificate/pdf`, `GET /hr/me`, `GET /hr/me/{attendance|leaves|payslips/{item}/pdf}`, `POST /hr/me/{time-adjustments|leaves}`
+- **HRMS Foundation & ESS:** `GET /hr/dashboard`, `GET /hr/org-chart`, `GET /hr/settings/overview`, `PUT /hr/settings/configuration`, CRUD under `/hr/settings/{departments|designations|locations|shifts|holidays|leave-types|warning-reasons|tax-slabs|biometric-devices}`, `GET|POST|PUT /hr/employees`, `POST /hr/employees/{id}/{status|photo|qualifications|experiences|documents}`, `GET /hr/employees/{id}/certificate/pdf`, `GET /hr/me`, `GET /hr/me/{attendance|leaves|payslips/{item}/pdf}`, `POST /hr/me/{time-adjustments|leaves}`
 - **Attendance & Rosters:** CRUD `/hr/rosters`, `/hr/rosters/enrollments{/bulk}`, `/hr/grace-periods{/bulk}`, `GET /hr/attendance`, `POST /hr/attendance/{mark|generate|import-csv|sync-biotime}`, `GET|POST /hr/time-adjustments`, `POST /hr/time-adjustments/{id}/decide`, `GET /hr/overtime`, `POST /hr/overtime/{id}/decide`
 - **Leave Management:** `GET|POST /hr/leaves`, `POST /hr/leaves/{id}/{cancel|decide}`, `GET /hr/leave-balances`, `GET /hr/employees/{id}/leave-balances`, `POST /hr/leave-balances/{allocate|assign}`
 - **Payroll Sessions, Salaries, Runs, Loans & Advances:** `GET|POST /payroll/sessions`, `POST /payroll/sessions/{id}/{activate|lock|unlock|close}`, `GET /payroll/dashboard`, `GET /payroll/pipeline`, `POST /payroll/runs/generate`, `GET|DELETE /payroll/runs/{id}`, `POST /payroll/runs/{id}/{hr-approve|finance-approve|distribute}`, `GET /payroll/runs/{id}/bank-advice`, `POST /payroll/items/{id}/{hold|release}`, `GET /payroll/items/{id}/payslip/pdf`, `GET|POST|DELETE /payroll/adjustments`, `GET /payroll/salaries`, `GET /payroll/salaries/{employee}`, `POST /payroll/salaries/{employee}/revise`, `POST /payroll/salaries/bulk-increment`, `GET /payroll/salary-revisions`, `POST /payroll/salary-revisions/{id}/{approve|reject}`, `GET /payroll/salary-revisions/{id}/letter/pdf`, `GET|POST /employee-loans`, `GET /employee-loans/{id}/repayments`, `POST /employee-loans/{id}/repay`, `POST /employee-loan-repayments/{id}/reverse`, `POST /employee-loans/{id}/reverse`

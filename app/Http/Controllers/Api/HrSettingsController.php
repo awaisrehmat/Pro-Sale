@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\{
     Employee,
     HrBiometricDevice,
+    HrConfiguration,
     HrDepartment,
     HrDesignation,
     HrHoliday,
@@ -42,10 +43,34 @@ class HrSettingsController extends Controller
             'warning_reasons' => HrWarningReason::orderBy('name')->get(),
             'tax_slabs' => HrTaxSlab::orderBy('fiscal_year_label')->orderBy('annual_from_minor')->get(),
             'biometric_devices' => HrBiometricDevice::with('location:id,code,name')->orderBy('name')->get(),
+            'hr_configuration' => HrConfiguration::forActiveCompany(),
             'employees_min' => Employee::whereIn('status', ['ACTIVE', 'PROBATION'])
                 ->orderBy('name')
                 ->get(['id', 'employee_code', 'name', 'designation', 'department_id', 'designation_id', 'location_id']),
         ]);
+    }
+
+    public function updateConfiguration(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'gratuity_start_days' => ['required', 'integer', 'min:0', 'max:3650'],
+            'max_loan_salary_multiplier' => ['required', 'numeric', 'min:0', 'max:36'],
+            'max_loan_installments' => ['required', 'integer', 'min:0', 'max:120'],
+            'minutes_per_deduction' => ['required', 'integer', 'min:1', 'max:1440'],
+            'late_days_per_deduction' => ['required', 'integer', 'min:1', 'max:31'],
+            'default_annual_leaves' => ['required', 'integer', 'min:0', 'max:90'],
+            'default_sick_leaves' => ['required', 'integer', 'min:0', 'max:90'],
+            'default_casual_leaves' => ['required', 'integer', 'min:0', 'max:90'],
+            'default_deduction_method' => ['required', 'in:ALL,NO,ONLY,EXCEPT'],
+        ]);
+
+        $config = HrConfiguration::forActiveCompany();
+        $config->update([
+            ...$data,
+            'updated_by' => $request->user()?->id,
+        ]);
+
+        return $this->ok($config->fresh(), 'HR organization policies updated.');
     }
 
     // --- Departments ---

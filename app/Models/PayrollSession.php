@@ -20,6 +20,8 @@ class PayrollSession extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'is_active' => 'boolean',
+            'deduction_employee_ids' => 'array',
+            'attendance_closed_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
     }

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Company, Employee, FinancialYear, Group, PayrollSession, User};
+use App\Models\{Company, Employee, FinancialYear, Group, HrAttendanceRecord, PayrollSession, User};
 use App\Tenancy\{CompanyContext, FinancialYearContext};
 use Database\Seeders\{ChartOfAccountsSeeder, HrFoundationSeeder, PostingRulesSeeder};
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,7 +75,7 @@ class PayrollSessionsTest extends TestCase
         $this->assertTrue($octRes->json('data.is_active'));
         $this->assertSame('PS-2026-10', $octRes->json('data.code'));
 
-        // 1b. Attempting to open a 2nd session while Oct 2026 is still active is strictly blocked (422)
+        // 1b. Opening a 2nd session while Oct 2026 is still active is strictly blocked (422)
         $this->withHeaders($headers)
             ->postJson('/api/payroll/sessions', [
                 'period_year' => 2026,
@@ -115,7 +115,7 @@ class PayrollSessionsTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.payroll_session_id', $octId);
 
-        // 3. Locking session blocks adding pay components or generating runs
+        // 3. Locking session blocks adding pay components
         $this->withHeaders($headers)
             ->postJson("/api/payroll/sessions/{$octId}/lock")
             ->assertOk()
@@ -158,7 +158,7 @@ class PayrollSessionsTest extends TestCase
             ->assertOk();
         $this->assertCount(1, $pipeOct->json('data.runs'));
 
-        // 6. Finance-approve Oct run -> now closing Oct succeeds and auto-opens Nov 2026 as ACTIVE!
+        // 6. Finance-approve Oct run -> closing Oct succeeds & auto-opens Nov 2026 as single ACTIVE
         $this->withHeaders($headers)->postJson("/api/payroll/runs/{$runId}/hr-approve")->assertOk();
         $this->withHeaders($headers)->postJson("/api/payroll/runs/{$runId}/finance-approve")->assertOk();
 
@@ -171,14 +171,14 @@ class PayrollSessionsTest extends TestCase
         $this->assertSame('PS-2026-11', $closeRes->json('data.next_session.code'));
         $this->assertTrue($closeRes->json('data.next_session.is_active'));
 
-        // Pipeline scoped to newly opened Nov 2026 has 0 runs (clean isolation from Oct!)
+        // Pipeline scoped to newly opened Nov 2026 has 0 runs
         $novId = $closeRes->json('data.next_session.id');
         $pipeNov = $this->withHeaders($headers)
             ->getJson("/api/payroll/pipeline?payroll_session_id={$novId}")
             ->assertOk();
         $this->assertCount(0, $pipeNov->json('data.runs'));
 
-        // Strictly one active / open session remains after rollover, and closed Oct rejects new writes
+        // Strictly one active/open session remains, and closed Oct rejects new writes
         $this->assertSame(1, PayrollSession::where('is_active', true)->count());
         $this->assertSame(1, PayrollSession::whereIn('status', ['OPEN', 'LOCKED'])->count());
         $this->withHeaders($headers)
@@ -193,5 +193,98 @@ class PayrollSessionsTest extends TestCase
                 'amount' => 5000,
             ])
             ->assertStatus(422);
+
+        // 7. Close Only (open_next = false) leaves active_session = null cleanly,
+        //    GET /api/payroll/sessions returns 200 OK with suggested_next = 2026-12 (NOT 422!)
+        $this->withHeaders($headers)
+            ->postJson("/api/payroll/sessions/{$novId}/close", ['open_next' => false])
+            ->assertOk()
+            ->assertJsonPath('data.next_session', null);
+
+        $this->withHeaders($headers)
+            ->getJson('/api/payroll/sessions')
+            ->assertOk()
+            ->assertJsonPath('data.active_session', null)
+            ->assertJsonPath('data.suggested_next.period_year', 2026)
+            ->assertJsonPath('data.suggested_next.period_month', 12);
+
+        // Opening the suggested next period succeeds immediately
+        $this->withHeaders($headers)
+            ->postJson('/api/payroll/sessions', [
+                'period_year' => 2026,
+                'period_month' => 12,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.is_active', true);
+    }
+
+    public function test_session_close_deduction_methods_and_hr_configuration_policies(): void
+    {
+        $headers = ['X-Company-Id' => $this->company->id];
+        $emp1 = Employee::where('employee_code', 'EMP-001')->firstOrFail();
+        $emp2 = Employee::where('employee_code', 'EMP-002')->firstOrFail();
+
+        // 1. Update Organization-wide HR Policies
+        $this->withHeaders($headers)
+            ->putJson('/api/hr/settings/configuration', [
+                'gratuity_start_days' => 365,
+                'max_loan_salary_multiplier' => 2.5,
+                'max_loan_installments' => 10,
+                'minutes_per_deduction' => 120,
+                'late_days_per_deduction' => 3,
+                'default_annual_leaves' => 16,
+                'default_sick_leaves' => 10,
+                'default_casual_leaves' => 8,
+                'default_deduction_method' => 'EXCEPT',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.default_annual_leaves', 16)
+            ->assertJsonPath('data.default_deduction_method', 'EXCEPT');
+
+        // 2. Open Dec 2026 session & mark BOTH emp1 and emp2 absent on Dec 3 & Dec 4
+        $decId = $this->withHeaders($headers)
+            ->postJson('/api/payroll/sessions', [
+                'period_year' => 2026,
+                'period_month' => 12,
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        foreach ([$emp1, $emp2] as $e) {
+            foreach (['2026-12-03', '2026-12-04'] as $dt) {
+                HrAttendanceRecord::updateOrCreate(
+                    ['employee_id' => $e->id, 'attendance_date' => $dt],
+                    ['status' => 'A']
+                );
+            }
+        }
+
+        // 3. ONLY mode without selecting employees fails validation (422)
+        $this->withHeaders($headers)
+            ->postJson("/api/payroll/sessions/{$decId}/close", [
+                'deduction_method' => 'ONLY',
+                'deduction_employee_ids' => [],
+                'generate_payroll' => true,
+            ])
+            ->assertStatus(422);
+
+        // 4. Close attendance with ONLY emp1 + auto-generate Stage 1 payroll -> emp1 deducted, emp2 has 0 attendance deduction!
+        $res = $this->withHeaders($headers)
+            ->postJson("/api/payroll/sessions/{$decId}/close", [
+                'deduction_method' => 'ONLY',
+                'deduction_employee_ids' => [$emp1->id],
+                'generate_payroll' => true,
+                'posting_date' => '2026-12-31',
+            ])
+            ->assertOk();
+
+        $this->assertSame('LOCKED', $res->json('data.closed_session.status'));
+        $this->assertSame('ONLY', $res->json('data.closed_session.deduction_method'));
+        $items = collect($res->json('data.generated_run.items'));
+
+        $emp1Item = $items->firstWhere('employee_id', $emp1->id);
+        $emp2Item = $items->firstWhere('employee_id', $emp2->id);
+        $this->assertGreaterThan(0, $emp1Item['attendance_deduction_minor']);
+        $this->assertSame(0, $emp2Item['attendance_deduction_minor']);
     }
 }

@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import api from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
+import CloseSessionModal from '../../components/payroll/CloseSessionModal.vue';
 
 const loading = ref(true);
 const busy = ref(false);
@@ -10,6 +11,8 @@ const error = ref('');
 const notice = ref('');
 const sessions = ref([]);
 const activeSession = ref(null);
+const closingSession = ref(null);
+const closingDefaultOpenNext = ref(true);
 
 const now = new Date();
 const form = reactive({
@@ -34,6 +37,11 @@ async function load() {
         const res = await api.get('/payroll/sessions');
         sessions.value = res.data.data?.sessions || [];
         activeSession.value = res.data.data?.active_session || null;
+        const next = res.data.data?.suggested_next;
+        if (next) {
+            form.period_year = next.period_year;
+            form.period_month = next.period_month;
+        }
     } catch (e) {
         error.value = e.response?.data?.message || 'Unable to load payroll sessions.';
     } finally {
@@ -84,11 +92,13 @@ async function action(url, body = {}) {
 }
 
 function closeSession(s, openNext = true) {
-    const label = openNext
-        ? `Permanently close "${s.name}" and automatically open/activate the next month?`
-        : `Permanently close "${s.name}" without opening the next month yet?`;
-    if (!confirm(label)) return;
-    action(`/payroll/sessions/${s.id}/close`, { open_next: openNext });
+    closingDefaultOpenNext.value = openNext;
+    closingSession.value = s;
+}
+
+async function onCloseCompleted(resData) {
+    notice.value = resData?.message || 'Payroll session updated.';
+    await load();
 }
 
 onMounted(load);
@@ -191,7 +201,10 @@ onMounted(load);
                                         <strong>{{ fmtMoney(s.total_net_minor) }}</strong>
                                         <small>Gross {{ fmtMoney(s.total_gross_minor) }}</small>
                                     </td>
-                                    <td><span class="status" :class="statusClass(s.status)">{{ s.status }}</span></td>
+                                    <td>
+                                        <span class="status" :class="statusClass(s.status)">{{ s.status }}</span>
+                                        <small v-if="s.deduction_method">Ded: {{ s.deduction_method }}</small>
+                                    </td>
                                     <td class="number">
                                         <div class="row-actions" style="justify-content: flex-end">
                                             <button v-if="s.status === 'OPEN'" type="button" class="hrd-btn-ghost" style="padding: 5px 9px" :disabled="busy" @click="action(`/payroll/sessions/${s.id}/lock`)">Lock</button>
@@ -210,5 +223,12 @@ onMounted(load);
                 </div>
             </section>
         </div>
+
+        <CloseSessionModal
+            :session="closingSession"
+            :default-open-next="closingDefaultOpenNext"
+            @close="closingSession = null"
+            @completed="onCloseCompleted"
+        />
     </div>
 </template>
