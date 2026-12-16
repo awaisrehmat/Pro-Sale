@@ -1,0 +1,76 @@
+# Enterprise HR & Payroll Module — Architecture & Live Delivery Tracker
+
+> **Last Updated:** December 16, 2026  
+> **Completed Chunks:** 4 of 6 (Foundation + Attendance/Rosters + Enterprise Payroll + Leave Management)
+
+Complete commercial-grade Human Resources & Payroll Suite integrated with the immutable double-entry General Ledger, automated progressive FBR tax slabs, attendance-to-payroll engine, 5-stage payroll approval pipeline, FPDF official documents, Employee Self-Service, Light/Dark mode, and cascading dropdowns throughout.
+
+---
+
+## Delivery Status Overview
+
+### [x] Chunk 1 — HR Foundation, Org Structure, Compliance & 360° Employee Profiles (`DONE`)
+- **Migration:** `2026_12_10_000100_create_hr_foundation_and_employee_profile_tables.php`
+- **Master Configurations (`/hr/settings`):** Departments (with HOD), Designations (linked to Dept), Locations, Shifts & Grace Rules, Holidays, Leave Types, Warning Reasons, Progressive Tax Slabs, ZKTeco BioTime Devices.
+- **Employee 360° Profile (`/hr/employees`, `/hr/employees/:id`):** 6 clickable status KPIs, collapsible Advanced Filters (`Dept → Designation` & `Dept → Manager` cascading), Profile Health bars, CSV export, sticky 2-column 360° dossier (photo upload, tenure/health tiles, qualifications, work experience, document expiry vault, attendance & leave tabs, status timeline, FPDF Employment Certificate).
+- **Executive HR Dashboard (`/hr`) & Org Chart (`/hr/org-chart`):** Attendance Pulse, Compliance Center SVG Radial Gauge (0–100%) + CNIC/Contract/License expiry watchlists, 12-month Workforce Movement, Employment Status Donut, recursive Org Tree.
+- **Employee Self-Service (`/my-hr`):** Personal profile, attendance logs, leave applications, time adjustments, and PDF payslip downloads.
+- **Tests:** `tests/Feature/HrFoundationTest.php` (5/5 passing).
+
+---
+
+### [x] Chunk 2 — Attendance, Scheduling, Shift Rosters, BioTime & Overtime (`DONE`)
+- **Migration:** `2026_12_15_000200_create_hr_attendance_and_roster_tables.php`
+- **Engine (`AttendanceEngineService`):** Schedule resolution (`Roster → Default Shift → Exempt`), Approved-Leave Conflict Guard, monthly grace-minute bank (`hr_grace_periods`), CSV punch import with sample download, ZKTeco BioTime JWT sync with automatic 401 token refresh, 2-stage Manager → HR Time Adjustments (recalculates attendance record), and Overtime Approvals.
+- **UI (`/hr/attendance`, `/hr/rosters`):** 4 query-synced tabs, 8 clickable status tiles (`P/L/LE/A/H/WO/E/HD`) + stacked bar, 3-level `Dept → Designation → Employee` cascading filters, Mon–Sun Roster matrix + 3-tab Bulk Enrollment Studio.
+- **Tests:** `tests/Feature/HrAttendanceAndRosterTest.php` (4/4 passing).
+
+---
+
+### [x] Chunk 3A — Leave Management (`DONE`)
+- **Migration:** `2026_12_16_000400_create_hr_leave_management_tables.php`
+- **Engine (`LeaveEngineService`):** Working-day calculation excluding public holidays & roster weekly offs + `0.5` half-day support, Gender Guard (`ML` Female / `PL` Male), Date-Overlap Guard, Carry-Forward cap enforcement, `Pending → HOD → HR` approval workflow that automatically writes `LE` entries into `hr_attendance_records`.
+- **UI (`/hr/leaves`, `/hr/leaves?tab=balances`):** 5 KPI cards, cascading filters, Apply Leave modal with live remaining-balance preview, Leave Balances Matrix, Annual Bulk Quota Allocation & Single-Employee Override modals, plus ESS Leave submission (`/my-hr`) and Profile Leave tab.
+- **Tests:** `tests/Feature/HrLeaveManagementTest.php` (2/2 passing).
+
+---
+
+### [x] Chunk 4 — Employee Salaries, Increments, 5-Stage Payroll Pipeline, Components, Loans & Automated GL (`DONE`)
+- **Migrations:** `2026_12_16_000300_upgrade_payroll_to_enterprise_pipeline.php`, `2026_12_16_000500_create_hr_salary_revisions_table.php`, `2026_12_16_000600_upgrade_employee_loans_for_advances_and_repayments.php`, `2026_12_16_000700_create_payroll_sessions_and_link_records.php`, `2026_12_16_000800_add_session_deduction_method_and_hr_configurations.php`
+- **Payroll Processing Sessions & HR Policies (`PayrollSessionService`, `HrConfiguration`, `/payroll/sessions`, `/hr/settings?tab=policies`):**
+  - **Strictly one active working session at a time** per company (`PS-YYYY-MM`) — backend & UI block opening or activating a second session until the active session is closed.
+  - **Attendance Deduction Method on Session Close (`CloseSessionModal`):** `ALL` (All Employees), `NO` (No Deduction), `ONLY` (Only Selected Employees), `EXCEPT` (Except Selected Exempt Employees) — persisted on the session and enforced automatically in `PayrollService::generateMonthlyRun()`, with optional one-click **"Move Attendance to Payroll (Generate Stage 1 Run & Lock)"**.
+  - **Organization HR Policies (`hr_configurations`):** Gratuity start days, Max loan salary multiplier, Max loan installments, Minutes/Late-days per deduction, Default Annual/Sick/Casual leaves, and Default Session Deduction Method.
+- **Employee Loans, Salary Advances & Flexible Repayments (`EmployeeLoanService`, `/payroll?tab=loans`):**
+  - Supports both **Employee Loans** (`ELN...`) and **Salary Advances** (`ADV...` with target recovery salary month).
+  - 3 Repayment Modes: **Salary Deduction** (`SALARY`), **Manual Cash/Bank Only** (`MANUAL` — skipped by payroll), and **Both** (`BOTH` — payroll deduction + voluntary manual payoff anytime).
+  - Manual Cash/Bank Repayments post balanced GL entries (`DR Cash/Bank / CR Employee Loans Receivable`), support full/partial payoff and mirror reversals, and combine with payroll deductions in one unified `employee_loan_repayments` ledger.
+- **Employee Salaries & Increments (`SalaryRevisionService`, `SalaryIncrementPdfService`, `/payroll/salaries`):**
+  - Employee Compensation Directory with cascading `Dept → Desig → Emp` filters, live Per-Day (30-day) & Per-Hour (8-hr) rates, Base + Stipend totals, and Payout Mode (`BANK`/`CASH`).
+  - 3-Mode Single Revision Calculator (`Percentage +%`, `Fixed PKR`, `New Base Salary`) with live annual cost impact, optional Bank/Statutory updates, Immediate Apply or `PENDING → Approve/Reject` workflow.
+  - Bulk Increment Studio with `dry_run` monthly/annual cost simulation & atomic department/designation/location batch execution (`BULK-YYYY-NNN`).
+  - Official FPDF **Salary Revision & Increment Letter** + full Revision History synced into Employee 360° Profile Compensation tab.
+- **5-Stage Payroll Engines (`PayrollService`, `TaxCalculatorService`, `EmployeeLoanService`, `PayslipPdfService`):**
+  - 5-stage stepper: `1. Generate → 2. HR Approve → 3. Finance Approve [GL] → 4. Distribute Batch [GL] → 5. Held/Pending Release [GL]`.
+  - Pay Components (`hr_payroll_adjustments`): Allowances, Fuel, Welfare, Bonus, Arrears, Fines, EOBI, PF, Other Deductions.
+  - Progressive FBR tax slabs, statutory withholdings credited to `TAX_PAYABLE`, employee loan recovery credited to `EMPLOYEE_LOANS_RECEIVABLE`, held items safely skipped on batch payout and individually releasable with GL posting.
+  - Server-generated FPDF Monthly Payslip & Bank Transfer Advice CSV.
+- **UI (`/payroll/dashboard`, `/payroll/salaries`, `/payroll`):** Executive Payroll Dashboard, Employee Salaries & Increments Studio, interactive 5-stage `PayrollFlowSteps` pipeline, Pay Components tab, Employee Loans tab, cascading dropdowns.
+- **Tests:** `tests/Feature/EnterprisePayrollPipelineTest.php` (2/2), `tests/Feature/PayrollSalariesAndIncrementsTest.php` (2/2), `tests/Feature/PayrollLoansGlTest.php` (100% GL reconciled).
+
+---
+
+### [ ] Chunk 3B — Disciplinary Warnings & Performance Evaluations (`NEXT`)
+- **Disciplinary Warnings (`/hr/warnings`):** Auto-escalating warning sequence (`First Warning → Second Warning → Final / Termination Notice`), linked to `hr_warning_reasons`, employee acknowledgement tracking, and FPDF Official Warning Letter PDF.
+- **Performance Appraisals (`/hr/evaluations`):** Dynamic KPI Evaluation Form Builder (weighted competencies per Department/Designation), Appraisal Cycles, Self/Manager/HR scoring, grade calculation, and Employee Profile appraisal history tab.
+
+---
+
+### [ ] Chunk 5 — Resignation, Exit Clearance & Final Settlement (`PLANNED`)
+- **Exit Workflow (`/hr/final-settlements`):** Resignation / Termination initiation, notice-period tracking, Multi-Department Clearance Checklist (`IT`, `Finance`, `Admin`, `HOD`).
+- **Settlement Engine & GL Payout:** Tenure-based Gratuity + Unpaid Salary + Leave Encashment − Pending Loan Recovery − Notice Shortfall, Cash/Bank split GL payout (`AccountingPostingService`), FPDF **Final Settlement Statement** & **Experience Certificate** PDFs.
+
+---
+
+### [ ] Chunk 6 — HR & Payroll Reports Hub (`PLANNED`)
+- **Executive Reports Suite (`/hr/reports`):** 12+ filterable, printable, CSV-exportable reports — Employee Directory, New Hires, Attrition/Turnover, Department HODs, Daily/Monthly/Absent/Payroll Attendance Sheets, Leave Balances & History Ledger, Employee Loan Ledger, Company Salary Sheet, Bank Transfer Advice, and Cash Distribution Sheet.

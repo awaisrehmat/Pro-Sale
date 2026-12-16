@@ -1,5 +1,13 @@
 <?php
 
+use App\Domain\Accounting\Exceptions\{
+    ControlAccountViolationException,
+    DirectLedgerWriteForbiddenException,
+    IdempotencyConflictException,
+    ImmutableLedgerException,
+    LockedFiscalPeriodException,
+    UnbalancedJournalException,
+};
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -29,6 +37,23 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*'),
         );
         $exceptions->render(function (ValidationException $e, Request $request) {
-            if ($request->is('api/*')) return response()->json(['success'=>false,'message'=>'Validation failed.','errors'=>$e->errors()],422);
+            if ($request->is('api/*')) {
+                return response()->json(['success' => false, 'message' => 'Validation failed.', 'errors' => $e->errors()], 422);
+            }
+        });
+        $exceptions->render(function (UnbalancedJournalException|ControlAccountViolationException|LockedFiscalPeriodException|ImmutableLedgerException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+        });
+        $exceptions->render(function (IdempotencyConflictException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 409);
+            }
+        });
+        $exceptions->render(function (DirectLedgerWriteForbiddenException $e, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 403);
+            }
         });
     })->create();

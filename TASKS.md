@@ -1,89 +1,58 @@
 # Project Task List
 
-## Phase 1: Project Setup
+> **Last Updated:** December 16, 2026 — See [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) for the complete architecture catalogue and [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md) for the HRMS/Payroll tracker.
 
-- [x] Create Laravel project
-  - Laravel 13 installed and verified with PHP 8.3.
-- [x] Configure MySQL
-  - MySQL defaults and an isolated SQLite test connection are documented.
-- [x] Install Vue.js
-  - Vue 3, Router, Pinia, Axios, Vite, and Tailwind installed; production build passed.
-- [x] Configure Laravel Sanctum
-- [x] Configure Spatie roles and permissions
-- [x] Create application layout
+## Phase 1: Project Setup & Platform Foundation
 
-## Phase 2: Database
+- [x] Create Laravel 13 backend with PHP 8.3 & MySQL 8.4 + isolated SQLite `:memory:` test harness
+- [x] Install Vue 3, Vue Router, Pinia, Axios, Vite 6, and Tailwind CSS 4
+- [x] Configure Laravel Sanctum token authentication & Spatie Roles/Permissions RBAC
+- [x] Add main-group and multi-company tenancy (`company_groups`, `companies`, tenant scoping, company switcher, consolidated reporting)
+- [x] Add hard test-isolation guardrail in `tests/TestCase.php` & `phpunit.xml` preventing accidental live DB wipes
 
-- [x] Add main-group and multi-company tenancy
-  - Company memberships, tenant-owned records, company-specific unique constraints, isolated numbering/settings, company switching, and consolidated reports are implemented and tested.
+## Phase 2: Core Operations (Inventory, Sales, Purchases, Vouchers, Expenses & Fiscal Years)
 
-- [x] Create users table
-- [x] Create products table 
-- [x] Create suppliers table
-- [x] Create customers table
-- [x] Create purchases tables
-- [x] Create sales tables
-- [x] Create stock movements table
-- [x] Create stock adjustments table
-- [x] Create payments table
-- [x] Add tenant-scoped expense management, categories, automatic payment vouchers, cancellation, PDFs, dashboard totals, and reports
-- [x] Add company-scoped fiscal years, transaction session IDs, closing snapshots, immutable closure, and opening-balance carry-forward
-- [x] Create settings table
-  - All domain migrations pass from an empty in-memory database.
+- [x] Products, Product Categories, Subcategories & Units of Measurement
+- [x] Suppliers & Customers with party ledgers and opening balances
+- [x] Purchases & Sales with row-locked inventory updates, weighted-average costing, negative-stock prevention, and safe cancellations
+- [x] Stock Movements & Stock Adjustments audit trail
+- [x] Receipt Vouchers, Payment Vouchers & Expense Management with FPDF printable documents
+- [x] Company-scoped Fiscal Years (`July–June` / custom), closing preview, opening snapshots, immutable closure, and balance carry-forward
+- [x] Operational & Consolidated Reports (8 report types with CSV export and print styling)
 
-## Phase 3: Backend
+## Phase 3: Immutable Double-Entry General Ledger & 3-Way Procurement
 
-- [x] Create models
-- [x] Create migrations
-- [x] Create form requests
-- [x] Create services
-  - Transaction services use database transactions, row locks, stock ledger entries, and reversal rules.
-- [x] Create controllers
-- [x] Create API resources
-- [x] Create API routes
-- [x] Create seeders
-  - Includes an idempotent realistic demo dataset with products, parties, purchases, sales, payments, balances, stock movements, and adjustments.
-- [x] Create feature and unit tests
-  - 8 tests and 27 assertions pass.
+- [x] Hierarchical Chart of Accounts (`1000` Assets → `6000` Expenses) with control accounts & system tags
+- [x] Centralized `AccountingPostingService` with atomic `DB::transaction`, `lockForUpdate()`, integer minor-unit zero-sum invariant, idempotency keys, and mirror reversals
+- [x] 6 Database Immutability Triggers + Eloquent Observers blocking `UPDATE`/`DELETE` on posted ledger rows
+- [x] Fiscal Period Locking (`OPEN` / `SOFT_CLOSED` / `LOCKED`)
+- [x] Event-driven `PostingRuleEngine` & `OperationalAccountingSubscriber` wiring Purchases, Sales, Payments, Expenses, 3-Way Procurement, Loans, and Payroll to GL
+- [x] 3-Way Procurement (`PurchaseOrder` → `ReceivingOrder` [GRNI] → `VendorInvoice` [AP + Price Variance] → `Vendor Payment`)
+- [x] Financial Statements & Reconciliation (`Trial Balance`, `Income Statement`, `Balance Sheet`, `LedgerReconciliationService`, `erp:migrate-v2-ledger`, `erp:reconcile-ledger`)
 
-## Phase 4: Frontend
+## Phase 4: Enterprise HRMS & Payroll Suite
 
-- [x] Create authentication screens
-- [x] Create User Administration
-  - Administrators can create, edit, assign roles, and activate/deactivate users with API-level permission enforcement.
-- [x] Create Company Settings
-  - Administrators can edit company identity and contact details used across all FPDF printables.
-- [x] Create Product Category Configuration
-  - Unified Product Settings lets administrators manage UOMs, categories, and dependent subcategories; products use configured units and safe in-use deletion rules.
-- [x] Create dashboard
-  - Includes KPI cards, seven-day activity, receivables/payables, low-stock alerts, and recent activity.
-- [x] Create product screens
-- [x] Create purchase screens
-  - Includes complete purchase detail modal and FPDF Purchase Voucher.
-- [x] Create sales screens
-  - Includes complete sales detail modal and FPDF Sales Invoice.
-- [x] Create stock screens
-  - Ledger displays product name/SKU and user-facing serial numbers without exposing database IDs.
-- [x] Create supplier screens
-- [x] Create customer screens
-- [x] Create payment screens
-  - Includes linked party/transaction detail and printable payment receipt.
-  - Supports Receipt Vouchers, Payment Vouchers, outstanding-document allocation, partial installments, and transaction payment history.
-  - Receipt and Payment Vouchers are generated as printable FPDF documents.
-- [x] Create reports
-  - Includes fiscal-year selection, historical/consolidated sessions, report-specific summaries and filters, status indicators, CSV export, print styling, payment-channel opening/closing cash flow, receivables/payables, and auditable product-wise stock movement history.
-- [x] Create Fiscal Year administration
-  - Administrators can preview reconciled party, stock, and account closings, close only after year end, and automatically open the next session.
-- [x] Verify responsive layout
-  - Compact desktop layout collapses to a single-column mobile layout.
-  - UX pass includes responsive login, paginated lists, formatted values, guided transaction entry, loading states, empty states, success feedback, and keyboard-friendly detail dismissal.
+- [x] **HR Foundation & 360° Profiles:** Master HR Settings (9 tabs), Employee Directory w/ Advanced Filters, 360° Employee Dossier, Document Expiry Compliance Center + SVG Gauge, Org Chart Tree, Employee Self-Service (`/my-hr`), FPDF Employment Certificate
+- [x] **Attendance, Scheduling & Rosters:** Weekly Mon–Sun Shift Rosters, 3-Tab Bulk Enrollment, Monthly Grace Bank, 8-Status Register, ZKTeco BioTime JWT Sync, CSV Punch Import, Approved-Leave Guard, 2-Stage Time Adjustments & Overtime Approvals
+- [x] **Leave Management:** Gender & Overlap Guards, Holiday/Weekly-Off Working-Day Engine, Half-Day Support, HOD → HR Approval Chain, Automatic Attendance `LE` Sync, Annual Quota Allocation & Carry-Forward Cap
+- [x] **Payroll Processing Sessions & HR Policies:** Strictly one active session at a time (`OPEN`/`LOCKED`/`CLOSED`), custom attendance cut-off windows, **Session Close Attendance Deduction Method modal** (`ALL`/`NO`/`ONLY`/`EXCEPT` + employee selector & optional Stage 1 auto-generation), auto next-month rollover, Organization HR Policies (`hr_configurations`), and `payroll_session_id` linking across all payroll & HR payment records
+- [x] **Employee Salaries & Salary Increments:** Compensation Directory (Base + Stipend + Per-Day/Hour rates), 3-mode live Increment Calculator (`%`, `Fixed PKR`, `New Base`), Pending Approval/Rejection workflow, Bulk Increment Studio with cost-impact dry-run simulator, FPDF Official Salary Increment Letter, and Employee 360° Profile history sync
+- [x] **Enterprise 5-Stage Payroll, Loans & Salary Advances:** `Generate → HR Approve → Finance Approve [GL] → Distribute [GL] → Held/Pending Release [GL]`, Progressive FBR Tax Slabs, Pay Components (`hr_payroll_adjustments`), Employee Loans & Salary Advances (`SALARY`/`MANUAL`/`BOTH` repayment modes + Manual Cash/Bank Repayments & Reversals with GL), FPDF Monthly Payslips, Bank Advice CSV, Payroll Executive Dashboard
+- [ ] **Disciplinary Warnings & Performance Evaluations:** Auto-escalating warnings + Warning Letter PDF; Dynamic KPI Appraisal Form Builder & Cycles
+- [ ] **Resignation, Exit Clearance & Final Settlement:** Multi-department clearance checklist, Gratuity + Leave Encashment + Loan Recovery + Split GL Payout + Experience Certificate PDF
+- [ ] **HR & Payroll Reports Hub:** 12+ executive filterable/CSV/print HR & Payroll reports
 
-## Phase 5: Documentation
+## Phase 5: Commercial UI/UX, Branding & Polish
 
-- [x] Create README.md
-- [x] Create APPLICATION_FLOWS.md
-  - Documents the intended authentication, inventory, purchase, sale, cancellation, payment, reporting, and rollback flows.
-- [x] Create USER_MANUAL.md
-- [x] Create DEVELOPMENT_GUIDE.md
-- [x] Verify the complete system
-  - Automated tests cover migration, tenancy, inventory, expenses, vouchers, reporting, and fiscal-year closing/carry-forward.
+- [x] Sectioned collapsible white/dark multi-level sidebar (Dashboards on top, HRMS → Procurement → Sales → Accounts → Administration)
+- [x] Full Light Mode & Dark Mode parity (`theme.js`, `theme-dark.css`, pre-paint boot script)
+- [x] Cascading dropdowns (`Department → Designation → Employee`, `Department → Reporting Manager`) across HR & Payroll
+- [x] Flagship Enterprise ERP Sign-In & Overview page (`/login`) with zero tech-stack or framework leakage
+- [x] Custom vector `public/favicon.svg` + multi-size binary `public/favicon.ico` & dynamic browser tab titles
+- [x] Standardized enterprise typography scale (`14px` base, `13.5px` controls/tables, `12px` minimum floor — zero sub-`11px` text) with anti-scatter responsive safeguards
+
+## Phase 6: Documentation & Verification
+
+- [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
+- [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
+- [x] Full PHPUnit Verification: **67/67 tests passing (683 assertions)** across 15 Feature test suites + Live MySQL 8.4 verification

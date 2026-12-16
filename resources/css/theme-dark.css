@@ -1,0 +1,354 @@
+/* =========================================================================
+   Enterprise Dark Mode Palette (Vuexy / SAG-ERP Deep Navy Theme)
+   Activated via <html class="dark-layout">
+   ========================================================================= */
+
+.theme-toggle-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid #e4e7ec;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #475467;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    transition: all 0.16s ease;
+}
+.theme-toggle-btn:hover {
+    background: #f5f5ff;
+    border-color: #c7cbff;
+    color: #5b52e5;
+}
+
+html.dark-layout {
+    color-scheme: dark;
+    color: #d0d2d6;
+    background: #161d31;
+}
+html.dark-layout body {
+    background: #161d31;
+    color: #d0d2d6;
+}
+html.dark-layout .hrms-page {
+    --hr-surface: #283046;
+    --hr-surface-alt: #21283c;
+    --hr-border: #3b4253;
+    --hr-text: #e2e5ec;
+    --hr-muted: #a6abb7;
+    --hr-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+    --hr-shadow-hover: 0 12px 26px rgba(0, 0, 0, 0.4);
+}
+
+/* Sidebar */
+html.dark-layout .app-shell > aside {
+    background: #283046;
+    color: #d0d2d6;
+    border-right-color: #3b4253;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.32);
+}
+html.dark-layout .app-shell > aside .brand { border-bottom-color: #353d52; }
+html.dark-layout .app-shell > aside .brand strong { color: #f3f4f6; }
+html.dark-layout .app-shell > aside .brand span { color: #9ca3af; }
+html.dark-layout .app-shell > aside .sidebar-footer { border-top-color: #353d52; }
+html.dark-layout .app-shell > aside .user-chip strong { color: #f3f4f6; }
+html.dark-layout .app-shell > aside .user-chip small { color: #9ca3af; }
+html.dark-layout .app-shell > aside .icon-button { color: #a6abb7; }
+html.dark-layout .app-shell > aside .icon-button:hover { background: rgba(220, 38, 38, 0.14); color: #f87171; }
+html.dark-layout .sb-collapse-btn { background: #1e2538; border-color: #464e63; color: #a5b4fc; }
+html.dark-layout .sb-collapse-btn:hover { background: #2f3852; border-color: #7367f0; color: #fff; }
+html.dark-layout .sb-section-header { color: #7e8599; }
+html.dark-layout .app-shell > aside nav { scrollbar-color: #3f475e transparent; }
+html.dark-layout .app-shell > aside nav::-webkit-scrollbar { width: 4px; }
+html.dark-layout .app-shell > aside nav::-webkit-scrollbar-track { background: transparent; }
+html.dark-layout .app-shell > aside nav::-webkit-scrollbar-thumb { background: #3f475e; border-radius: 999px; }
+html.dark-layout .app-shell > aside nav::-webkit-scrollbar-thumb:hover { background: #56607d; }
+html.dark-layout .sb-trigger,
+html.dark-layout .sb-link { color: #c7ccd6; }
+html.dark-layout .sb-trigger:hover,
+html.dark-layout .sb-link:hover,
+html.dark-layout .sb-trigger.is-open { background: #1f263a; color: #ffffff; }
+html.dark-layout .sb-trigger.has-active { color: #a5b4fc; }
+html.dark-layout .sb-icon { color: #a6abb7; }
+html.dark-layout .sb-trigger:hover .sb-icon,
+html.dark-layout .sb-link:hover .sb-icon,
+html.dark-layout .sb-trigger.has-active .sb-icon { color: #a5b4fc; }
+html.dark-layout .sb-bullet { border-color: #6b7280; }
+html.dark-layout .sb-chevron { color: #7e8599; }
+html.dark-layout .sb-tree a.router-link-active:not(.sb-active) { color: #c7ccd6 !important; }
+html.dark-layout .sb-tree a.router-link-active:not(.sb-active):hover { background: #1f263a !important; color: #ffffff !important; }
+
+/* Topbar & Theme Toggle */
+html.dark-layout .topbar {
+    background: rgba(40, 48, 70, 0.94);
+    border-bottom-color: #3b4253;
+    color: #e2e5ec;
+}
+html.dark-layout .topbar strong { color: #f3f4f6; }
+html.dark-layout .topbar .eyebrow { color: #8c93a5; }
+html.dark-layout .topbar-actions { color: #a6abb7; }
+html.dark-layout .theme-toggle-btn {
+    background: #1e2538;
+    border-color: #3b4253;
+    color: #fbbf24;
+}
+html.dark-layout .theme-toggle-btn:hover {
+    background: #303952;
+    border-color: #7367f0;
+    color: #fde68a;
+}
+html.dark-layout .financial-year-chip {
+    background: rgba(115, 103, 240, 0.16);
+    border-color: rgba(115, 103, 240, 0.35);
+    color: #c7d2fe;
+}
+html.dark-layout .mobile-menu { color: #e2e5ec; }
+
+/* Core Panels, Cards & Surfaces */
+html.dark-layout .panel,
+html.dark-layout .metric-card,
+html.dark-layout .summary-card,
+html.dark-layout .dashboard-metric,
+html.dark-layout .dashboard-pulse,
+html.dark-layout .hr-kpi-card,
+html.dark-layout .hrd-card,
+html.dark-layout .hrd-toolbar,
+html.dark-layout .hrd-kpi,
+html.dark-layout .hr-filter-card,
+html.dark-layout .ep-sidebar,
+html.dark-layout .ep-pills,
+html.dark-layout .att-tile,
+html.dark-layout .org-node-card,
+html.dark-layout .detail-modal,
+html.dark-layout .modal-toolbar,
+html.dark-layout .payment-context,
+html.dark-layout .login-card,
+html.dark-layout .hrd-watchlist {
+    background: #283046;
+    border-color: #3b4253;
+    color: #d0d2d6;
+}
+html.dark-layout .hrd-card__head,
+html.dark-layout .modal-toolbar,
+html.dark-layout .hr-filter-foot,
+html.dark-layout .ep-kv-title,
+html.dark-layout .pagination,
+html.dark-layout .user-list-head,
+html.dark-layout .payment-context-head {
+    border-color: #3b4253;
+}
+html.dark-layout .pagination,
+html.dark-layout .payment-context-head {
+    background: #22293e;
+    color: #a6abb7;
+}
+html.dark-layout .dashboard-attention,
+html.dark-layout .financial-year-hero,
+html.dark-layout .financial-executive {
+    background: #283046;
+}
+
+/* Headings & Text */
+html.dark-layout .page-head h1,
+html.dark-layout .panel-head h2,
+html.dark-layout .metric-value,
+html.dark-layout .summary-card strong,
+html.dark-layout .dashboard-metric-copy strong,
+html.dark-layout .dashboard-pulse strong,
+html.dark-layout .hr-kpi-copy strong,
+html.dark-layout .hr-info-item strong,
+html.dark-layout .hr-pill-stat strong,
+html.dark-layout .hr-dept-bar-head strong,
+html.dark-layout .hr-alert-meta strong,
+html.dark-layout .modal-toolbar strong,
+html.dark-layout .login-card h2,
+html.dark-layout .financial-year-hero h2,
+html.dark-layout .section-title h2,
+html.dark-layout .summary-heading h2 {
+    color: #f3f4f6;
+}
+html.dark-layout .page-subtitle,
+html.dark-layout .panel-head p,
+html.dark-layout .metric-top,
+html.dark-layout .metric-note,
+html.dark-layout .summary-card span,
+html.dark-layout .dashboard-metric-copy span,
+html.dark-layout .dashboard-metric-copy small,
+html.dark-layout .field label {
+    color: #a6abb7;
+}
+
+/* Recessed Cards, Timeline, Gauge, Watchlists, Forms */
+html.dark-layout .hr-info-item,
+html.dark-layout .hr-form-section,
+html.dark-layout .ep-stat-strip,
+html.dark-layout .ep-sal-tile,
+html.dark-layout .hrd-gauge-box,
+html.dark-layout .hrd-issue-btn,
+html.dark-layout .hrd-watchlist__head,
+html.dark-layout .hr-pill-stat,
+html.dark-layout .roster-day-editor,
+html.dark-layout .company-logo-setting,
+html.dark-layout .permission-preview,
+html.dark-layout .company-checks,
+html.dark-layout .dashboard-pulse > div:first-child {
+    background: #20273b;
+    border-color: #3b4253;
+    color: #d0d2d6;
+}
+html.dark-layout .hrd-issue-btn:hover {
+    background: #2f3852;
+    border-color: #7367f0;
+}
+html.dark-layout .hr-timeline-item > div {
+    background: #20273b !important;
+    border-color: #3b4253 !important;
+    color: #d0d2d6 !important;
+}
+html.dark-layout .hr-timeline-item strong { color: #f3f4f6 !important; }
+html.dark-layout .hr-timeline:before { background: #3b4253; }
+html.dark-layout .ep-kv-list li { border-bottom-color: #353d52; }
+html.dark-layout .hr-alert-item { background: #21283c; border-color: #3b4253; }
+html.dark-layout .hr-bar-track,
+html.dark-layout .hr-comp-track,
+html.dark-layout .att-stack-bar { background: #1a2134; }
+html.dark-layout .hrd-movement-chart {
+    border-bottom-color: #3b4253;
+    background: repeating-linear-gradient(to top, transparent, transparent 42px, #31394f 42px, #31394f 43px);
+}
+html.dark-layout .org-tree-canvas {
+    background-color: #1c2336;
+    background-image: radial-gradient(circle at 1px 1px, #333c54 1px, transparent 0);
+}
+html.dark-layout .org-children:before,
+html.dark-layout .org-child-wrap:before,
+html.dark-layout .org-child-wrap:after { background: #4a5568; }
+html.dark-layout .ep-avatar-inner { background: #1e2538; border-color: #283046; color: #a5b4fc; }
+
+/* Tables */
+html.dark-layout table { background: #283046; color: #d0d2d6; }
+html.dark-layout th {
+    background: #20273b;
+    color: #9aa2b4;
+    border-bottom-color: #3b4253;
+}
+html.dark-layout td {
+    color: #c7ccd6;
+    border-bottom-color: #343d55;
+}
+html.dark-layout td strong { color: #f3f4f6; }
+html.dark-layout td small { color: #8c93a5; }
+html.dark-layout .hrd-row-click:hover td,
+html.dark-layout tbody tr:hover td { background: #2e3750; }
+html.dark-layout .table-loading,
+html.dark-layout .loading-overlay { background: rgba(22, 29, 49, 0.78); color: #d0d2d6; }
+
+/* Inputs, Selects, Textareas */
+html.dark-layout input,
+html.dark-layout select,
+html.dark-layout textarea,
+html.dark-layout .company-switcher {
+    background: #1e2538;
+    border-color: #3b4253;
+    color: #e2e5ec;
+}
+html.dark-layout input::placeholder,
+html.dark-layout textarea::placeholder { color: #71798e; }
+html.dark-layout input:focus,
+html.dark-layout select:focus,
+html.dark-layout textarea:focus {
+    border-color: #7367f0;
+    box-shadow: 0 0 0 3px rgba(115, 103, 240, 0.22);
+}
+html.dark-layout .search-select-menu {
+    background: #283046;
+    border-color: #3b4253;
+}
+html.dark-layout .search-select-menu button { color: #d0d2d6; }
+html.dark-layout .search-select-menu button:hover,
+html.dark-layout .search-select-menu button.active { background: #1e2538; color: #a5b4fc; }
+
+/* Secondary & Ghost Buttons, Tabs */
+html.dark-layout .btn.secondary,
+html.dark-layout button.secondary,
+html.dark-layout .hrd-btn-ghost {
+    background: #21283c;
+    border-color: #3b4253;
+    color: #d0d2d6;
+}
+html.dark-layout .btn.secondary:hover,
+html.dark-layout button.secondary:hover,
+html.dark-layout .hrd-btn-ghost:hover {
+    background: #2f3852;
+    border-color: #7367f0;
+    color: #ffffff;
+}
+html.dark-layout .hr-filter-adv-btn {
+    background: rgba(115, 103, 240, 0.16);
+    border-color: rgba(115, 103, 240, 0.35);
+    color: #c7d2fe;
+}
+html.dark-layout .hr-filter-adv-btn:hover { background: rgba(115, 103, 240, 0.28); color: #fff; }
+html.dark-layout .report-tabs { background: #20273b; }
+html.dark-layout .report-tabs button { color: #a6abb7; }
+html.dark-layout .report-tabs button.active { background: #283046; color: #a5b4fc; border-color: #464e63; }
+html.dark-layout .ep-pills button:hover { background: #20273b; color: #c7d2fe; }
+html.dark-layout .date-pill { background: #283046; border-color: #3b4253; color: #d0d2d6; }
+
+/* Badges & Semantic Tints */
+html.dark-layout .status.success { background: rgba(22, 163, 74, 0.18); color: #4ade80; }
+html.dark-layout .status.warning { background: rgba(217, 119, 6, 0.2); color: #fbbf24; }
+html.dark-layout .status.danger { background: rgba(220, 38, 38, 0.2); color: #f87171; }
+html.dark-layout .status.info { background: rgba(2, 132, 199, 0.2); color: #38bdf8; }
+html.dark-layout .status.neutral { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+html.dark-layout .att-time-pill.in { background: rgba(22, 163, 74, 0.18); color: #4ade80; }
+html.dark-layout .att-time-pill.out { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+html.dark-layout .att-time-pill.empty { background: #1e2538; color: #71798e; }
+html.dark-layout .roster-day-on { background: rgba(115, 103, 240, 0.22); color: #c7d2fe; border-color: rgba(115, 103, 240, 0.35); }
+html.dark-layout .roster-day-off { background: #1e2538; color: #8c93a5; border-color: #3b4253; }
+html.dark-layout .error { background: rgba(220, 38, 38, 0.16); border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; }
+html.dark-layout .success-message { background: rgba(22, 163, 74, 0.16); border-color: rgba(74, 222, 128, 0.35); color: #86efac; }
+html.dark-layout .inline-warning { background: rgba(217, 119, 6, 0.16); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
+html.dark-layout .balance-card.receivable { background: rgba(56, 189, 248, 0.12); }
+html.dark-layout .balance-card.payable { background: rgba(245, 158, 11, 0.12); }
+html.dark-layout .balance-card strong { color: #f3f4f6; }
+html.dark-layout .attention-link { border-color: #3b4253; color: #cbd5e1; }
+html.dark-layout .login,
+html.dark-layout .login-form-wrap,
+html.dark-layout .erp-auth-shell,
+html.dark-layout .erp-auth-panel { background: #161d31; }
+html.dark-layout .login-page { background: #161d31; }
+html.dark-layout .erp-auth-card {
+    background: #283046;
+    border-color: #3b4253;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
+}
+html.dark-layout .erp-auth-card__head h2 { color: #f8fafc; }
+html.dark-layout .erp-auth-card__head p { color: #a6abb7; }
+html.dark-layout .erp-auth-card__head p strong { color: #e2e8f0; }
+html.dark-layout .erp-auth-card__eyebrow { color: #a5b4fc; }
+html.dark-layout .erp-auth-field label { color: #cbd5e1; }
+html.dark-layout .erp-auth-input input {
+    background: #1e2538;
+    border-color: #3b4253;
+    color: #f1f5f9;
+}
+html.dark-layout .erp-auth-input input:focus {
+    background: #1b2234;
+    border-color: #7367f0;
+    box-shadow: 0 0 0 4px rgba(115, 103, 240, 0.24);
+}
+html.dark-layout .erp-auth-eye { color: #94a3b8 !important; }
+html.dark-layout .erp-auth-eye:hover { background: rgba(115, 103, 240, 0.18) !important; color: #c7d2fe !important; }
+html.dark-layout .erp-auth-card__foot { border-top-color: #353d52; color: #8c93a5; }
+html.dark-layout .erp-auth-secure-tag { color: #a6abb7; }
+html.dark-layout .erp-auth-error {
+    background: rgba(220, 38, 38, 0.16);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+html.dark-layout .text-link { color: #a5b4fc; }
+html.dark-layout .hrd-gauge-wrap svg circle:first-child,
+html.dark-layout .hrd-donut-wrap svg circle:first-child { stroke: #343d55; }

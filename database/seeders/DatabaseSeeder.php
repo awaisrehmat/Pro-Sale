@@ -30,9 +30,13 @@ class DatabaseSeeder extends Seeder {
         Product::whereNull('unit_of_measurement_id')->get()->each(function(Product $product)use($unitAliases){$symbol=$unitAliases[strtolower($product->unit)]??$product->unit;$uom=UnitOfMeasurement::whereRaw('LOWER(symbol) = ?', [strtolower($symbol)])->first();if($uom)$product->update(['unit_of_measurement_id'=>$uom->id]);});
         $this->seedProductCategories();
         $this->seedExpenseCategories();
+        ChartOfAccountsSeeder::seedForActiveCompany();
+        PostingRulesSeeder::seedForActiveCompany();
+        HrFoundationSeeder::seedForActiveCompany();
         if($demo){
             $this->seedDemoData($user);
             $this->seedProductCategories();
+            HrFoundationSeeder::seedDemoEmployees($user);
         }
     }
 
@@ -50,6 +54,10 @@ class DatabaseSeeder extends Seeder {
             'payments.view', 'payments.create',
             'expenses.view', 'expenses.create', 'expenses.cancel', 'expenses.manage',
             'financial_years.manage',
+            'fiscal_periods.manage', 'fiscal_periods.post_soft_closed',
+            'gl.view', 'gl.manage_coa', 'gl.manual_journal', 'gl.reverse',
+            'procurement.manage', 'payroll.manage',
+            'hr.view', 'hr.manage', 'hr.settings', 'hr.attendance', 'hr.leaves', 'hr.leaves.approve', 'hr.discipline', 'hr.reports', 'hr.ess',
             'reports.view',
             'users.manage',
             'settings.manage',
@@ -59,6 +67,7 @@ class DatabaseSeeder extends Seeder {
         $administratorRole = Role::firstOrCreate(['name' => 'Administrator', 'guard_name' => 'sanctum']);
         $managerRole = Role::firstOrCreate(['name' => 'Manager', 'guard_name' => 'sanctum']);
         $operatorRole = Role::firstOrCreate(['name' => 'Operator', 'guard_name' => 'sanctum']);
+        $employeeRole = Role::firstOrCreate(['name' => 'Employee', 'guard_name' => 'sanctum']);
         // Administrator is the unrestricted system role. Sync from the
         // permission table so newly introduced permissions are included too.
         $administratorRole->syncPermissions(
@@ -70,6 +79,7 @@ class DatabaseSeeder extends Seeder {
             'purchases.view', 'purchases.create', 'sales.view', 'sales.create',
             'stock.view', 'payments.view', 'payments.create', 'expenses.view', 'expenses.create', 'reports.view',
         ]);
+        $employeeRole->syncPermissions(['hr.ess']);
         $administrator->syncRoles([$administratorRole]);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

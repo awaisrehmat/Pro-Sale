@@ -1,2 +1,3 @@
-import {createApp} from 'vue'; import {createPinia} from 'pinia'; import App from './App.vue'; import router from './router'; import '../css/app.css';
+import {createApp} from 'vue'; import {createPinia} from 'pinia'; import App from './App.vue'; import router from './router'; import {initTheme} from './services/theme'; import '../css/app.css';
+initTheme();
 createApp(App).use(createPinia()).use(router).mount('#app');

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Domain\Accounting\Services\{AccountingPostingService, ChartOfAccountsService, PostingRuleEngine};
+use App\Domain\Accounting\ValueObjects\Money;
 use App\Models\{Payment, Product, Purchase};
 use App\Support\Numbers;
 use App\Tenancy\FinancialYearContext;
@@ -11,12 +13,19 @@ use Illuminate\Validation\ValidationException;
 
 class PurchaseService
 {
-    public function __construct(private StockService $stock) {}
+    public function __construct(
+        private StockService $stock,
+        private ?AccountingPostingService $accounting = null,
+        private ?PostingRuleEngine $rules = null,
+        private ?ChartOfAccountsService $coa = null,
+    ) {}
 
     public function create(array $data, int $userId): Purchase
     {
         return DB::transaction(function () use ($data, $userId) {
             app(FinancialYearService::class)->lockActive();
+            $this->coa()->ensureSeededForActiveCompany();
+
             $subtotal = 0.0;
             foreach ($data['items'] as $index => $item) {
                 $gross = round((float) $item['quantity'] * (float) $item['unit_price'], 2);
@@ -75,8 +84,34 @@ class PurchaseService
                 $this->stock->move($p, $qty, 0, 'purchase', $purchase, $purchase->purchase_number, $price, $userId, null, $data['purchase_date']);
             }
 
+            // Double-entry GL posting: DR Inventory Asset / CR AP Control (VENDOR)
+            $totalMinor = Money::fromDecimal($total)->minor;
+            if ($totalMinor > 0) {
+                $tx = $this->accounting()->post(
+                    $this->rules()->buildFromRule(
+                        ruleCode: 'PROC_DIRECT_PURCHASE',
+                        amounts: ['grand_total' => $totalMinor],
+                        context: [
+                            'supplier_id' => $purchase->supplier_id,
+                            'source_document_type' => 'purchase',
+                            'source_document_id' => $purchase->id,
+                            'description' => "Purchase {$purchase->purchase_number}",
+                            'audit_snapshot' => [
+                                'purchase_number' => $purchase->purchase_number,
+                                'supplier_id' => $purchase->supplier_id,
+                                'grand_total_minor' => $totalMinor,
+                            ],
+                        ],
+                        postingDate: $data['purchase_date'],
+                        idempotencyKey: "purchase:{$purchase->id}:v1",
+                        createdBy: $userId,
+                    )
+                );
+                $purchase->update(['gl_transaction_id' => $tx->id]);
+            }
+
             if ($paid > 0) {
-                Payment::create([
+                $payment = Payment::create([
                     'payment_number' => Numbers::next('PV', $data['purchase_date']),
                     'payment_date' => $data['purchase_date'],
                     'payment_type' => 'supplier_payment',
@@ -86,6 +121,30 @@ class PurchaseService
                     'payment_method' => $data['payment_method'],
                     'created_by' => $userId,
                 ]);
+
+                $paidMinor = Money::fromDecimal($paid)->minor;
+                $payTx = $this->accounting()->post(
+                    $this->rules()->buildFromRule(
+                        ruleCode: 'PROC_VENDOR_PAYMENT',
+                        amounts: ['amount' => $paidMinor],
+                        context: [
+                            'supplier_id' => $purchase->supplier_id,
+                            'payment_method' => $data['payment_method'],
+                            'source_document_type' => 'payment',
+                            'source_document_id' => $payment->id,
+                            'description' => "Supplier payment {$payment->payment_number} for {$purchase->purchase_number}",
+                            'audit_snapshot' => [
+                                'payment_number' => $payment->payment_number,
+                                'purchase_id' => $purchase->id,
+                                'amount_minor' => $paidMinor,
+                            ],
+                        ],
+                        postingDate: $data['purchase_date'],
+                        idempotencyKey: "payment:{$payment->id}:v1",
+                        createdBy: $userId,
+                    )
+                );
+                $payment->update(['gl_transaction_id' => $payTx->id]);
             }
 
             return $purchase->load('supplier', 'items.product', 'payments');
@@ -96,7 +155,7 @@ class PurchaseService
     {
         return DB::transaction(function () use ($purchase, $userId) {
             $year = app(FinancialYearService::class)->lockActive();
-            $purchase = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            $purchase = Purchase::query()->with('items', 'payments')->lockForUpdate()->findOrFail($purchase->id);
             if ($purchase->financial_year_id !== app(FinancialYearContext::class)->requireId()) {
                 throw ValidationException::withMessages(['status' => 'A purchase from a closed fiscal year cannot be cancelled.']);
             }
@@ -125,10 +184,35 @@ class PurchaseService
                 $p->update(['average_cost' => $newAvg]);
             }
 
+            foreach ($purchase->payments as $payment) {
+                if (! $payment->is_reversed && $payment->gl_transaction_id) {
+                    $this->accounting()->reverseTransaction($payment->gl_transaction_id, "Purchase {$purchase->purchase_number} cancelled", $userId, $movementDate);
+                }
+            }
+
+            if ($purchase->gl_transaction_id) {
+                $this->accounting()->reverseTransaction($purchase->gl_transaction_id, "Purchase {$purchase->purchase_number} cancelled", $userId, $movementDate);
+            }
+
             $purchase->payments()->update(['is_reversed' => true]);
             $purchase->update(['status' => 'cancelled']);
 
             return $purchase->fresh(['supplier', 'items.product', 'payments']);
         });
+    }
+
+    private function accounting(): AccountingPostingService
+    {
+        return $this->accounting ??= app(AccountingPostingService::class);
+    }
+
+    private function rules(): PostingRuleEngine
+    {
+        return $this->rules ??= app(PostingRuleEngine::class);
+    }
+
+    private function coa(): ChartOfAccountsService
+    {
+        return $this->coa ??= app(ChartOfAccountsService::class);
     }
 }
