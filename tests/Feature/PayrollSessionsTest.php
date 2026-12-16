@@ -224,7 +224,7 @@ class PayrollSessionsTest extends TestCase
         $emp1 = Employee::where('employee_code', 'EMP-001')->firstOrFail();
         $emp2 = Employee::where('employee_code', 'EMP-002')->firstOrFail();
 
-        // 1. Update Organization-wide HR Policies
+        // 1. Update Organization-wide HR Policies (and verify leave type quota sync)
         $this->withHeaders($headers)
             ->putJson('/api/hr/settings/configuration', [
                 'gratuity_start_days' => 365,
@@ -240,6 +240,36 @@ class PayrollSessionsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.default_annual_leaves', 16)
             ->assertJsonPath('data.default_deduction_method', 'EXCEPT');
+
+        $this->assertSame(16, (int) \App\Models\HrLeaveType::where('code', 'AL')->value('annual_quota'));
+        $this->assertSame(10, (int) \App\Models\HrLeaveType::where('code', 'SL')->value('annual_quota'));
+        $this->assertSame(8, (int) \App\Models\HrLeaveType::where('code', 'CL')->value('annual_quota'));
+
+        // 1b. Loan exceeding max_loan_salary_multiplier (2.5x) or max_loan_installments (10) is blocked (422)
+        $tooBigPrincipal = (int) ceil(($emp1->base_salary_minor / 100) * 3);
+        $this->withHeaders($headers)
+            ->postJson('/api/employee-loans', [
+                'employee_id' => $emp1->id,
+                'loan_type' => 'LOAN',
+                'repayment_mode' => 'SALARY',
+                'disbursed_date' => '2026-12-05',
+                'principal' => $tooBigPrincipal,
+                'installment' => (int) ceil($tooBigPrincipal / 5),
+                'payment_method' => 'bank_transfer',
+            ])
+            ->assertStatus(422);
+
+        $this->withHeaders($headers)
+            ->postJson('/api/employee-loans', [
+                'employee_id' => $emp1->id,
+                'loan_type' => 'LOAN',
+                'repayment_mode' => 'SALARY',
+                'disbursed_date' => '2026-12-05',
+                'principal' => 120000,
+                'installment' => 5000, // 24 months > 10 max installments
+                'payment_method' => 'bank_transfer',
+            ])
+            ->assertStatus(422);
 
         // 2. Open Dec 2026 session & mark BOTH emp1 and emp2 absent on Dec 3 & Dec 4
         $decId = $this->withHeaders($headers)

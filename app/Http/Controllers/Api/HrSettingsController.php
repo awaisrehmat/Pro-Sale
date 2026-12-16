@@ -70,7 +70,16 @@ class HrSettingsController extends Controller
             'updated_by' => $request->user()?->id,
         ]);
 
-        return $this->ok($config->fresh(), 'HR organization policies updated.');
+        // Sync default annual / sick / casual quotas to standard leave types
+        foreach ([
+            'AL' => (int) $data['default_annual_leaves'],
+            'SL' => (int) $data['default_sick_leaves'],
+            'CL' => (int) $data['default_casual_leaves'],
+        ] as $code => $quota) {
+            HrLeaveType::where('code', $code)->update(['annual_quota' => $quota]);
+        }
+
+        return $this->ok($config->fresh(), 'HR organization policies updated and synced to default leave quotas.');
     }
 
     // --- Departments ---

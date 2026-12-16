@@ -55,4 +55,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **67/67 tests passing (678 assertions)** across 15 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **67/67 tests passing (683 assertions)** across 15 Feature test suites + Live MySQL 8.4 verification

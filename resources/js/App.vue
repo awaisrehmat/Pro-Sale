@@ -268,8 +268,12 @@ const title = computed(() => {
     const exact = allLeaves.find((n) => {
         const [path, qs] = (n.to || '').split('?');
         if (path !== route.path) return false;
-        if (!qs) return !route.query.tab;
-        return new URLSearchParams(qs).get('tab') === String(route.query.tab || '');
+        if (!qs) return !route.query.tab && !route.query.stage;
+        const params = new URLSearchParams(qs);
+        for (const [k, v] of params.entries()) {
+            if (String(route.query[k] || '') !== v) return false;
+        }
+        return true;
     });
     if (exact) return exact.label;
     if (route.path.startsWith('/hr/employees/')) return 'Employee 360° Profile';

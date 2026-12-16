@@ -15,10 +15,15 @@ const activeTab = ref('pipeline'); // pipeline | adjustments | loans
 const activeStage = ref('gen'); // gen | hr | fin | dis | pending
 const selectedSessionId = ref(null);
 const selectedSession = ref(null);
+const activeWorkingSession = ref(null);
+const sessionsLoaded = ref(false);
 const sessionBarRef = ref(null);
-const isReadOnlySession = computed(
-    () => Boolean(selectedSession.value && (!selectedSession.value.is_active || selectedSession.value.status !== 'OPEN'))
-);
+const isReadOnlySession = computed(() => {
+    if (selectedSession.value) {
+        return !selectedSession.value.is_active || selectedSession.value.status !== 'OPEN';
+    }
+    return sessionsLoaded.value && !activeWorkingSession.value;
+});
 
 const loading = ref(true);
 const busy = ref(false);
@@ -578,11 +583,17 @@ onMounted(async () => {
             v-model="selectedSessionId"
             @session-loaded="onSessionLoaded"
             @changed="onSessionChanged"
+            @active-changed="(s) => { activeWorkingSession = s; sessionsLoaded = true; }"
         />
 
         <div v-if="isReadOnlySession" class="inline-warning">
-            Viewing read-only session <strong>{{ selectedSession?.name }} ({{ selectedSession?.status }})</strong>.
-            Only the single active OPEN session accepts new payroll runs, pay components, loans, or advances.
+            <template v-if="selectedSession">
+                Viewing read-only session <strong>{{ selectedSession?.name }} ({{ selectedSession?.status }})</strong>.
+                Only the single active OPEN session accepts new payroll runs, pay components, loans, or advances.
+            </template>
+            <template v-else>
+                No active payroll session is currently open. Click <strong>Manage Sessions</strong> above to open the next payroll session before creating new runs, components, or loans.
+            </template>
         </div>
 
         <!-- Top Pill Switcher -->

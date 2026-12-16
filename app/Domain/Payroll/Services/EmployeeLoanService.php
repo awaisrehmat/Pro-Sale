@@ -7,7 +7,7 @@ use App\Domain\Accounting\Enums\{PostingChannel, SubledgerType, SystemAccountTag
 use App\Domain\Accounting\Events\EmployeeLoanDisbursed;
 use App\Domain\Accounting\Services\AccountingPostingService;
 use App\Domain\Accounting\ValueObjects\Money;
-use App\Models\{Employee, EmployeeLoan, EmployeeLoanRepayment};
+use App\Models\{Employee, EmployeeLoan, EmployeeLoanRepayment, HrConfiguration};
 use App\Services\FinancialYearService;
 use App\Support\Numbers;
 use Carbon\Carbon;
@@ -64,6 +64,28 @@ class EmployeeLoanService
 
             if ($installmentMinor <= 0 || $installmentMinor > $principalMinor) {
                 throw ValidationException::withMessages(['installment' => 'Installment must be positive and cannot exceed principal.']);
+            }
+
+            // Enforce organization-wide HR Loan Policies (hr_configurations)
+            $hrConfig = HrConfiguration::forActiveCompany();
+            if ($loanType === 'LOAN' && $hrConfig->max_loan_salary_multiplier > 0 && $employee->base_salary_minor > 0) {
+                $maxAllowedMinor = (int) round($employee->base_salary_minor * $hrConfig->max_loan_salary_multiplier);
+                if ($principalMinor > $maxAllowedMinor) {
+                    throw ValidationException::withMessages([
+                        'principal' => 'Loan amount exceeds organization policy ceiling (max '
+                            .$hrConfig->max_loan_salary_multiplier
+                            .'x monthly base salary = PKR '
+                            .number_format($maxAllowedMinor / 100, 2).').',
+                    ]);
+                }
+            }
+            if ($loanType === 'LOAN' && $repaymentMode !== 'MANUAL' && $hrConfig->max_loan_installments > 0) {
+                $monthsNeeded = (int) ceil($principalMinor / $installmentMinor);
+                if ($monthsNeeded > $hrConfig->max_loan_installments) {
+                    throw ValidationException::withMessages([
+                        'installment' => "Repayment schedule ({$monthsNeeded} months) exceeds maximum allowed installments ({$hrConfig->max_loan_installments} months).",
+                    ]);
+                }
             }
 
             $disbursedCarbon = Carbon::parse($data['disbursed_date']);

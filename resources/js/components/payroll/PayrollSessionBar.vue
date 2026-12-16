@@ -9,7 +9,7 @@ const props = defineProps({
     allowAll: { type: Boolean, default: true },
 });
 
-const emit = defineEmits(['update:modelValue', 'session-loaded', 'changed']);
+const emit = defineEmits(['update:modelValue', 'session-loaded', 'changed', 'active-changed']);
 
 const sessions = ref([]);
 const activeSession = ref(null);
@@ -51,6 +51,7 @@ async function loadSessions(autoSelect = false) {
         const res = await api.get('/payroll/sessions');
         sessions.value = res.data.data?.sessions || [];
         activeSession.value = res.data.data?.active_session || null;
+        emit('active-changed', activeSession.value);
 
         const next = res.data.data?.suggested_next;
         if (next) {

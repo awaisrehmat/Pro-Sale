@@ -601,10 +601,6 @@ class PayrollService
             $totalGross = 0;
             $totalDeduction = 0;
             $totalNet = 0;
-            $hrConfig = HrConfiguration::forActiveCompany();
-            $deductionMethod = strtoupper((string) ($data['deduction_method'] ?? $session->deduction_method ?? $hrConfig->default_deduction_method ?? 'ALL'));
-            $deductionEmpIds = array_map('intval', (array) ($data['deduction_employee_ids'] ?? $session->deduction_employee_ids ?? []));
-
             $prepared = [];
 
             foreach ($itemsInput as $index => $row) {

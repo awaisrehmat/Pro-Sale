@@ -274,15 +274,12 @@ watch(
 
 async function loadMeta() {
     try {
-        const [ovRes, empRes] = await Promise.all([
-            api.get('/hr/settings/overview'),
-            api.get('/employees'),
-        ]);
+        const ovRes = await api.get('/hr/settings/overview');
         const ov = ovRes.data.data || {};
         departments.value = ov.departments || [];
         designations.value = ov.designations || [];
         locations.value = ov.locations || [];
-        allEmployees.value = empRes.data.data || [];
+        allEmployees.value = ov.employees_min || [];
     } catch {}
 }
 
