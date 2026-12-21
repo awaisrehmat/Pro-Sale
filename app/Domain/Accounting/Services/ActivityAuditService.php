@@ -156,7 +156,7 @@ class ActivityAuditService
 
         // 4. Sales Activity (Orders, Invoices, Credit Notes)
         if (! $moduleFilter || $moduleFilter === 'SALES') {
-            foreach (Sale::with('customer:id,name')
+            foreach (Sale::with('customer:id,name', 'creator:id,name')
                 ->when($userId, fn ($q) => $q->where('created_by', $userId))
                 ->when($dateFrom, fn ($q) => $q->whereDate('sale_date', '>=', $dateFrom))
                 ->when($dateTo, fn ($q) => $q->whereDate('sale_date', '<=', $dateTo))
@@ -167,7 +167,7 @@ class ActivityAuditService
                     'action' => 'SALES_INVOICE_'.strtoupper((string) $s->status),
                     'reference' => $s->sale_number,
                     'description' => "Sales Invoice {$s->sale_number} for ".($s->customer?->name ?? 'Customer'),
-                    'actor' => 'User #'.$s->created_by,
+                    'actor' => $s->creator?->name ?? ('User #'.$s->created_by),
                     'actor_id' => $s->created_by,
                     'source' => 'SALES',
                 ]);

@@ -46,4 +46,9 @@ class PurchaseOrder extends Model
     {
         return $this->hasMany(ReceivingOrder::class);
     }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
 }

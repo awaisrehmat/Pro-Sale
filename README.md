@@ -11,7 +11,10 @@ Keep track of everything designed, built, and planned across these side-by-side 
 | Document | Purpose |
 |---|---|
 | [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) | **Master Architecture & Design Catalogue** — live module matrix, Mermaid architecture & payroll flowcharts, GL posting rules, database schema inventory, REST API summary, UI standards, and test coverage |
-| [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md) | **HRMS & Payroll Delivery Tracker** — detailed chunk-by-chunk completion status (`[x]` done vs. `[ ]` upcoming) |
+| [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md) | **HRMS, Payroll & Fuel Delivery Tracker** — 6/6 chunks + Fuel Management complete |
+| [`PROCUREMENT_MODULE_PLAN.md`](./PROCUREMENT_MODULE_PLAN.md) | **Procurement & Store Management Plan** — 4/4 chunks complete (Requisitions, L1 Quotations, 3-Way Match, Returns, Store Issuances, 12 Reports) |
+| [`SALES_MODULE_PLAN.md`](./SALES_MODULE_PLAN.md) | **Sales, Receivables & CRM Plan** — 3/3 chunks complete (Dashboard, Quotations, Orders & Challans, Returns / Credit Notes, 10 Reports) |
+| [`ACCOUNTING_MODULE_PLAN.md`](./ACCOUNTING_MODULE_PLAN.md) | **Accounts, Financial Statements & Governance Plan** — 2/2 chunks complete (Finance Dashboard, Statutory PDFs/CSVs, Cash Flow, 5 Sub-Ledgers, Bank Reconciliation, Activity Audit Logs) |
 | [`ERP_V2_ARCHITECTURE_PLAN.md`](./ERP_V2_ARCHITECTURE_PLAN.md) | **Double-Entry Accounting Blueprint** — COA hierarchy, posting engine invariants, triggers, reversals, and 3-way procurement design |
 | [`TASKS.md`](./TASKS.md) | **Master Engineering Checklist** — phase-by-phase build log across all modules |
 | [`MULTI_TENANCY.md`](./MULTI_TENANCY.md) | **Multi-Company Tenancy Guide** — company scoping, switching, and consolidated reporting |
@@ -24,13 +27,11 @@ Keep track of everything designed, built, and planned across these side-by-side 
 
 ## Core Capabilities
 
-- **HRMS & Workforce Lifecycle:** Departments (with HODs), Designations, Locations, Shifts, Holidays, Leave Types, Tax Slabs, Biometric Devices, 360° Employee Profiles (Qualifications, Experience, Document Expiry Vault, PDF Employment Certificates), Interactive Org Chart, Compliance Center Gauge, and Employee Self-Service (`/my-hr`).
-- **Attendance, Scheduling & Rosters:** Mon–Sun Shift Rosters, 3-Tab Bulk Enrollment Studio, Monthly Grace-Minute Bank, 8-Status Daily Register (`P/L/LE/A/H/WO/E/HD`), ZKTeco BioTime JWT Sync, CSV Punch Import, Approved-Leave Guard, 2-Stage Time Adjustments, and Overtime Approvals.
-- **Leave Management:** Working-day calculation (excluding holidays & weekly offs, supporting 0.5 half-day), Gender & Date-Overlap Guards, `HOD → HR` approval workflow, automatic Attendance `LE` synchronization, and Annual Quota / Carry-Forward Matrix.
-- **Enterprise 5-Stage Payroll & Employee Loans:** `Generate → HR Approve → Finance Approve (GL) → Distribute Batch (GL) → Held/Pending Release (GL)`, progressive FBR tax slabs, recurring/one-off Pay Components (Allowances, Fuel, Welfare, Bonus, Arrears, Fines, EOBI, PF), Loan Disbursement & Installment Recovery, FPDF Monthly Payslips, and Bank Transfer Advice CSV.
-- **Immutable Double-Entry Accounting Core:** Hierarchical Chart of Accounts (`1000`–`6000`), integer minor-unit zero-sum enforcement, 6 DB immutability triggers, idempotency keys, mirror reversals, Fiscal Period locking (`OPEN` / `SOFT_CLOSED` / `LOCKED`), Fiscal Year close & carry-forward, Trial Balance, Income Statement, Balance Sheet, and Ledger Reconciliation.
-- **3-Way Procurement, Sales & Inventory:** PO → GRN → Vendor Invoice (with automatic Purchase Price Variance) → Vendor Payment, weighted-average costing, row-locked negative-stock prevention, customer/supplier ledgers, FPDF vouchers & invoices, expenses, and 8 operational + consolidated reports.
-- **Modern Enterprise UX:** Flagship ERP entry portal, custom SVG/ICO favicon, collapsible multi-level white/dark sidebar, full Light & Dark Mode parity, standardized readable typography (`≥12px`), and cascading dropdowns across HR & Payroll.
+- **HRMS, Payroll & Fuel Management:** 360° Employee Profiles, Attendance/Rosters/BioTime, Leave Management, Progressive Disciplinary Warnings & Weighted KPI Appraisals, Strictly-One-Active Payroll Sessions, Employee Salaries & Bulk Increments, 5-Stage Payroll Pipeline, Loans & Salary Advances, 4-Gate Exit Clearance & Final Settlement, Fuel Management, Employee Self-Service (`/my-hr`), and 14 HR Reports + Consolidated Group Rollup.
+- **Procurement & Store Management:** Executive Procurement Dashboard, Demand/Purchase Requisitions (HOD → Procurement + Multi-PR Merge), Competing Vendor Quotations with L1 Lowest-Bid Matrix & One-Click Award → PO, 3-Way Match (`PO → GRN → Vendor Invoice [PPV] → Payment`) + Official FPDFs, Purchase Returns (Vendor Debit Notes), Store Material Issuances & Returns + Gate Passes, and 12 Procurement Reports.
+- **Sales, Receivables & CRM:** Executive Sales Dashboard, Customer Quotations, Sales Orders & Non-Priced Delivery Challans, Partial/Full Invoice Conversion, Sales Returns & Customer Credit Notes (AR Credit / Cash / Bank Refund with Restock vs Damaged control), Customer Ledgers, and 10 Sales Reports.
+- **Immutable Double-Entry Accounting & Governance:** Hierarchical COA (`1000`–`6000`), integer minor-unit zero-sum invariant, 6 DB immutability triggers, SHA-256 tamper-evident hash chain, Fiscal Years & Period Locking, Finance Executive Dashboard, Statutory Financial Statements (`Trial Balance`, `Income Statement`, `Balance Sheet`, `Direct Cash Flow` + official FPDFs & CSVs + Journal Voucher PDFs), 5 Controlled Sub-Ledgers (`AR`, `AP`, `GRNI`, `Employee Loans`, `Net Salary`), Bank & Cash Reconciliation, and Unified Admin Activity & Audit Logs.
+- **Modern Enterprise UX:** Flagship ERP entry portal, custom SVG/ICO favicon, collapsible multi-level white/dark sidebar (6 Executive Dashboards on top), full Light & Dark Mode parity, standardized readable typography (`≥12px`), and cascading dropdowns across modules.
 
 ---
 
@@ -53,6 +54,10 @@ DEFAULT_USER_EMAIL="admin@yourcompany.com" \
 DEFAULT_USER_PASSWORD="YourStrongPassword" \
 SEED_DEMO_DATA=true \
 php artisan db:seed --force
+
+# Optional: populate end-to-end demo records across Procurement, Sales & Bank Reconciliation
+php artisan db:seed --class=EnterpriseDemoSeeder --force
+php artisan erp:reconcile-ledger
 ```
 
 Build frontend assets & run the isolated test suite (SQLite `:memory:`):

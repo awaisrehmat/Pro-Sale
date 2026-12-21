@@ -10,4 +10,5 @@ class Sale extends Model {
     public function salesQuotation(){ return $this->belongsTo(SalesQuotation::class); }
     public function items(){ return $this->hasMany(SaleItem::class); }
     public function payments(){ return $this->hasMany(Payment::class); }
+    public function creator(){ return $this->belongsTo(User::class, 'created_by'); }
 }
