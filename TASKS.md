@@ -50,6 +50,12 @@
 - [x] **Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns:** GRN & Vendor Invoice Returns with atomic stock/AP/GRNI/PPV GL adjustments & mirror reversals (`/procurement/returns`), Departmental/Employee Store Material Issuances & Unused Material Returns (`/procurement/issuances`), and official FPDF Debit Note, Gate Pass, and Material Return Slip PDFs
 - [x] **Chunk P4 — Procurement & Inventory Executive Reports Hub (12 Reports):** 12 filterable executive reports across Sourcing, Purchasing, Payables, and Inventory (`/procurement/reports`) with summary KPIs, print layout, and server-side formula-safe CSV export
 
+## Phase 4C: Enterprise Sales, Receivables & CRM Suite (See [`SALES_MODULE_PLAN.md`](./SALES_MODULE_PLAN.md))
+
+- [x] **Chunk S1 — Sales Executive Dashboard, Customer Sales Quotations & Sales Orders:** Sales Executive Dashboard (`/sales/dashboard`, 6 KPIs, 5-stage O2C pipeline, Top Customers & Products), Customer Sales Quotations (`/sales/quotations`), Sales Orders with partial/full Sales Invoice conversion (`/sales/orders`), and official FPDF Quotation, Sales Order Confirmation, and Delivery Challan PDFs
+- [ ] **Chunk S2 — Sales Returns & Customer Credit Notes (Atomic Stock + Revenue/COGS/AR GL Reversal)**
+- [ ] **Chunk S3 — Sales & Receivables Executive Reports Hub (10 Reports)**
+
 ## Phase 5: Commercial UI/UX, Branding & Polish
 
 - [x] Sectioned collapsible white/dark multi-level sidebar (Dashboards on top, HRMS → Procurement → Sales → Accounts → Administration)
@@ -63,4 +69,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **76/76 tests passing (1,094 assertions)** across 22 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **77/77 tests passing (1,128 assertions)** across 23 Feature test suites + Live MySQL 8.4 verification

@@ -44,6 +44,7 @@ const menuSections = [
                     { key: 'dash-hr', label: 'HR Dashboard', to: '/hr', permission: 'hr.view' },
                     { key: 'dash-payroll', label: 'Payroll Dashboard', to: '/payroll/dashboard', permission: 'payroll.manage' },
                     { key: 'dash-proc', label: 'Procurement Dashboard', to: '/procurement/dashboard', permission: 'procurement.manage' },
+                    { key: 'dash-sales', label: 'Sales Dashboard', to: '/sales/dashboard', permission: 'sales.view' },
                     { key: 'dash-biz', label: 'Business Dashboard', to: '/', permission: 'dashboard.view' },
                 ],
             },
@@ -171,6 +172,8 @@ const menuSections = [
                 label: 'Sales & Customers',
                 icon: 'sale',
                 children: [
+                    { key: 'sales-quotes', label: 'Sales Quotations', to: '/sales/quotations', permission: 'sales.view' },
+                    { key: 'sales-orders', label: 'Sales Orders', to: '/sales/orders', permission: 'sales.view' },
                     { key: 'sales-list', label: 'Sales Invoices', to: '/sales', permission: 'sales.view' },
                     { key: 'sales-customers', label: 'Customers', to: '/customers', permission: 'customers.view' },
                     { key: 'sales-receipts', label: 'Receipt Vouchers', to: '/receipt-vouchers', permission: 'payments.view' },
