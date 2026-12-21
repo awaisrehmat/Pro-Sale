@@ -43,6 +43,7 @@ const menuSections = [
                 children: [
                     { key: 'dash-hr', label: 'HR Dashboard', to: '/hr', permission: 'hr.view' },
                     { key: 'dash-payroll', label: 'Payroll Dashboard', to: '/payroll/dashboard', permission: 'payroll.manage' },
+                    { key: 'dash-proc', label: 'Procurement Dashboard', to: '/procurement/dashboard', permission: 'procurement.manage' },
                     { key: 'dash-biz', label: 'Business Dashboard', to: '/', permission: 'dashboard.view' },
                 ],
             },
@@ -133,6 +134,8 @@ const menuSections = [
                 label: 'Purchase',
                 icon: 'purchase',
                 children: [
+                    { key: 'proc-req', label: 'Purchase Requisitions', to: '/procurement/requisitions', permission: 'procurement.manage' },
+                    { key: 'proc-quotes', label: 'Vendor Quotations & L1', to: '/procurement/quotations', permission: 'procurement.manage' },
                     { key: 'proc-po', label: 'Purchase Orders & GRN', to: '/procurement', permission: 'procurement.manage' },
                     { key: 'proc-purchases', label: 'Purchases', to: '/purchases', permission: 'purchases.view' },
                     { key: 'proc-suppliers', label: 'Suppliers', to: '/suppliers', permission: 'suppliers.view' },

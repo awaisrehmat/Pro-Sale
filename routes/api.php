@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\{
     PayrollSessionController,
     PdfController,
     ProcurementController,
+    ProcurementWorkflowController,
     ProductCategoryController,
     ProductController,
     TransactionController,
@@ -206,8 +207,24 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::post('transactions/{transaction}/reverse', [GeneralLedgerController::class, 'reverse'])->middleware('permission:gl.reverse');
     });
 
-    // ERP v2.0: 3-Way Procurement
+    // Procurement: Dashboard, Requisitions, Comparative Quotations & 3-Way Match
     Route::middleware('permission:procurement.manage')->group(function () {
+        Route::prefix('procurement')->group(function () {
+            Route::get('dashboard', [ProcurementWorkflowController::class, 'dashboard']);
+            Route::get('lookups', [ProcurementWorkflowController::class, 'lookups']);
+            Route::get('requisitions', [ProcurementWorkflowController::class, 'requisitions']);
+            Route::post('requisitions', [ProcurementWorkflowController::class, 'storeRequisition']);
+            Route::put('requisitions/{requisition}', [ProcurementWorkflowController::class, 'updateRequisition']);
+            Route::post('requisitions/{requisition}/transition', [ProcurementWorkflowController::class, 'transitionRequisition']);
+            Route::post('requisitions/merge', [ProcurementWorkflowController::class, 'mergeRequisitions']);
+            Route::get('requisitions/{requisition}/pdf', [ProcurementWorkflowController::class, 'requisitionPdf']);
+            Route::get('requisitions/{requisition}/comparative', [ProcurementWorkflowController::class, 'comparative']);
+            Route::get('requisitions/{requisition}/comparative/pdf', [ProcurementWorkflowController::class, 'comparativePdf']);
+            Route::get('quotations', [ProcurementWorkflowController::class, 'quotations']);
+            Route::post('quotations', [ProcurementWorkflowController::class, 'storeQuotation']);
+            Route::post('quotations/{quotation}/award', [ProcurementWorkflowController::class, 'awardQuotation']);
+        });
+
         Route::get('purchase-orders', [ProcurementController::class, 'purchaseOrders']);
         Route::post('purchase-orders', [ProcurementController::class, 'createPurchaseOrder']);
         Route::post('purchase-orders/{purchaseOrder}/approve', [ProcurementController::class, 'approvePurchaseOrder']);

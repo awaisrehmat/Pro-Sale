@@ -43,6 +43,13 @@
 - [x] **HR & Payroll Reports Hub:** 14 filterable executive reports (Workforce, Attendance, Leaves, Payroll, Bank Advice, Cash Distribution & Loans) with print view, server-side formula-safe CSV export, and multi-company Consolidated Group Rollup
 - [x] **Fuel Management & Vehicle Allowances:** Live Petrol/Diesel/HOBC market rates, single & bulk employee monthly liter quotas, active Payroll Session sync, multi-slip pump bills with over-quota check, Payroll/Bank/Cash GL settlement, FPDF Fuel Voucher, and ESS self-service claims
 
+## Phase 4B: Enterprise Procurement & Store Management Suite (See [`PROCUREMENT_MODULE_PLAN.md`](./PROCUREMENT_MODULE_PLAN.md))
+
+- [x] **Chunk P1 — Procurement Dashboard, Demand/Purchase Requisitions & L1 Comparative Quotations:** Executive Procurement Dashboard (6 KPIs, 5-stage pipeline, low-stock reorder watchlist), `GOODS`/`ASSETS`/`SERVICES` Requisitions with HOD → Procurement approvals & multi-PR merge, Competing Vendor Quotations with L1 Comparative Matrix, One-Click Award → PO conversion, FPDF Requisition & Comparative Statement PDFs
+- [ ] **Chunk P2 — Upgraded 3-Way Match Workspace (`PO → GRN → Vendor Invoice → Payment`) & Official FPDFs**
+- [ ] **Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns**
+- [ ] **Chunk P4 — Procurement & Inventory Executive Reports Hub (12+ Reports)**
+
 ## Phase 5: Commercial UI/UX, Branding & Polish
 
 - [x] Sectioned collapsible white/dark multi-level sidebar (Dashboards on top, HRMS → Procurement → Sales → Accounts → Administration)
@@ -56,4 +63,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **72/72 tests passing (923+ assertions)** across 19 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **73/73 tests passing (964 assertions)** across 20 Feature test suites + Live MySQL 8.4 verification

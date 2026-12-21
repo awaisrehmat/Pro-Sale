@@ -7,6 +7,9 @@ import ChartOfAccounts from '../pages/ChartOfAccounts.vue';
 import GeneralLedger from '../pages/GeneralLedger.vue';
 import FiscalPeriods from '../pages/FiscalPeriods.vue';
 import Procurement from '../pages/Procurement.vue';
+import ProcurementDashboard from '../pages/procurement/ProcurementDashboard.vue';
+import ProcurementRequisitions from '../pages/procurement/ProcurementRequisitions.vue';
+import ProcurementQuotations from '../pages/procurement/ProcurementQuotations.vue';
 import Payroll from '../pages/Payroll.vue';
 import PayrollDashboard from '../pages/payroll/PayrollDashboard.vue';
 import PayrollSalaries from '../pages/payroll/PayrollSalaries.vue';
@@ -38,6 +41,9 @@ const routes=[
  {path:'/chart-of-accounts',component:ChartOfAccounts,meta:{auth:true,permission:'gl.view'}},
  {path:'/general-ledger',component:GeneralLedger,meta:{auth:true,permission:'gl.view'}},
  {path:'/fiscal-periods',component:FiscalPeriods,meta:{auth:true,permission:'fiscal_periods.manage'}},
+ {path:'/procurement/dashboard',component:ProcurementDashboard,meta:{auth:true,permission:'procurement.manage'}},
+ {path:'/procurement/requisitions',component:ProcurementRequisitions,meta:{auth:true,permission:'procurement.manage'}},
+ {path:'/procurement/quotations',component:ProcurementQuotations,meta:{auth:true,permission:'procurement.manage'}},
  {path:'/procurement',component:Procurement,meta:{auth:true,permission:'procurement.manage'}},
  {path:'/payroll/dashboard',component:PayrollDashboard,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/payroll/sessions',component:PayrollSessions,meta:{auth:true,permission:'payroll.manage'}},
