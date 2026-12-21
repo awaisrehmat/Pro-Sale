@@ -466,6 +466,9 @@ class HrEmployeeController extends Controller
             'attendanceRecords' => fn ($q) => $q->limit(30),
             'leaveBalances' => fn ($q) => $q->with('leaveType:id,code,name,is_paid')->where('year', (int) now()->format('Y')),
             'leaveRequests' => fn ($q) => $q->with('leaveType:id,code,name')->limit(20),
+            'warnings' => fn ($q) => $q->with(['warningReason:id,name,severity', 'issuer:id,name'])->limit(25),
+            'performanceEvaluations' => fn ($q) => $q->with(['template:id,code,name', 'reviewer:id,employee_code,name'])->limit(25),
+            'finalSettlements' => fn ($q) => $q->with('clearances')->limit(10),
             'user:id,name,email,is_active',
         ]);
 

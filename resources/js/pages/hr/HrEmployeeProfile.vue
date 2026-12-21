@@ -208,6 +208,40 @@ async function openCertificate(includeSalary = false) {
     }
 }
 
+async function openWarningPdf(warningId) {
+    try {
+        const res = await api.get(`/hr/warnings/${warningId}/letter/pdf`, { responseType: 'blob' });
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank');
+    } catch {
+        error.value = 'Unable to generate warning letter PDF.';
+    }
+}
+
+async function openEvaluationPdf(evalId) {
+    try {
+        const res = await api.get(`/hr/evaluations/${evalId}/report/pdf`, { responseType: 'blob' });
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank');
+    } catch {
+        error.value = 'Unable to generate performance scorecard PDF.';
+    }
+}
+
+async function openSettlementPdf(settlementId, kind = 'statement') {
+    const endpoint =
+        kind === 'experience'
+            ? `/hr/final-settlements/${settlementId}/experience-letter/pdf`
+            : `/hr/final-settlements/${settlementId}/statement/pdf`;
+    try {
+        const res = await api.get(endpoint, { responseType: 'blob' });
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank');
+    } catch {
+        error.value = 'Unable to generate final settlement PDF.';
+    }
+}
+
 onMounted(load);
 </script>
 
@@ -347,6 +381,9 @@ onMounted(load);
                     </button>
                     <button :class="{ active: activeTab === 'leaves' }" @click="activeTab = 'leaves'">
                         <AppIcon name="file" :size="14" /> Leaves ({{ emp.leave_requests?.length || 0 }})
+                    </button>
+                    <button :class="{ active: activeTab === 'discipline' }" @click="activeTab = 'discipline'">
+                        <AppIcon name="award" :size="14" /> Warnings &amp; Appraisals ({{ (emp.warnings?.length || 0) + (emp.performance_evaluations?.length || 0) }})
                     </button>
                     <button :class="{ active: activeTab === 'audit' }" @click="activeTab = 'audit'">
                         <AppIcon name="calendar" :size="14" /> Timeline ({{ emp.status_logs?.length || 0 }})
@@ -738,30 +775,194 @@ onMounted(load);
                     </section>
                 </div>
 
-                <!-- Tab 6: Lifecycle Timeline -->
-                <section v-if="activeTab === 'audit'" class="hrd-card">
-                    <div class="hrd-card__head">
-                        <div>
-                            <h2 class="hrd-card__title">Employment Lifecycle Audit Timeline</h2>
-                            <p class="hrd-card__sub">Chronological record of onboarding, probation confirmations, suspensions, and exits</p>
+                <!-- Tab: Warnings & Performance Appraisals -->
+                <div v-if="activeTab === 'discipline'" style="display: grid; gap: 16px">
+                    <section class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head">
+                            <div>
+                                <h2 class="hrd-card__title">Performance Appraisal Scorecards</h2>
+                                <p class="hrd-card__sub">Weighted KPI evaluations, overall grades, and HR recommendations</p>
+                            </div>
+                            <RouterLink to="/hr/evaluations" class="hrd-btn-ghost" style="padding: 6px 12px">Manage Appraisals →</RouterLink>
                         </div>
-                    </div>
-                    <div class="hrd-card__body">
-                        <div v-if="!emp.status_logs?.length" class="empty-state">No status history recorded.</div>
-                        <div v-else class="hr-timeline">
-                            <div v-for="log in emp.status_logs" :key="log.id" class="hr-timeline-item">
-                                <div style="background: #faf9ff; border: 1px solid #ecebff; border-radius: 10px; padding: 11px 14px">
-                                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-                                        <span class="status" :class="statusBadge(log.to_status)">{{ log.from_status ? `${log.from_status} → ${log.to_status}` : log.to_status }}</span>
-                                        <strong style="font-size: 12px">{{ fmtDate(log.effective_date) }}</strong>
-                                        <small style="color: #6c7589">by {{ log.actor?.name || 'System' }}</small>
+                        <div class="hrd-card__body hrd-card__body--flush">
+                            <div v-if="!emp.performance_evaluations?.length" class="empty-state">No performance evaluations recorded for this employee.</div>
+                            <div v-else class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Ref #</th>
+                                            <th>Cycle &amp; Type</th>
+                                            <th>Reviewer</th>
+                                            <th>Score</th>
+                                            <th>Grade</th>
+                                            <th>Status</th>
+                                            <th class="number">PDF</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="ev in emp.performance_evaluations" :key="ev.id">
+                                            <td><strong>{{ ev.evaluation_number }}</strong><small>{{ fmtDate(ev.evaluation_date) }}</small></td>
+                                            <td><strong>{{ ev.cycle_label }}</strong><small>{{ ev.review_type }}</small></td>
+                                            <td>{{ ev.reviewer?.name || 'HR Committee' }}</td>
+                                            <td><strong>{{ Number(ev.overall_score_percent || 0).toFixed(1) }}%</strong></td>
+                                            <td>
+                                                <span
+                                                    class="status"
+                                                    :class="ev.grade === 'OUTSTANDING' || ev.grade === 'EXCEEDS_EXPECTATIONS' ? 'success' : ev.grade === 'MEETS_EXPECTATIONS' ? 'info' : 'warning'"
+                                                >
+                                                    {{ String(ev.grade || '').replaceAll('_', ' ') }}
+                                                </span>
+                                            </td>
+                                            <td><span class="status" :class="ev.status === 'ACKNOWLEDGED' ? 'success' : 'info'">{{ ev.status }}</span></td>
+                                            <td class="number">
+                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 10px" @click="openEvaluationPdf(ev.id)">
+                                                    <AppIcon name="print" :size="13" /> Scorecard
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head">
+                            <div>
+                                <h2 class="hrd-card__title">Disciplinary Warnings</h2>
+                                <p class="hrd-card__sub">Issued warning letters, progressive stage, fines, and acknowledgement status</p>
+                            </div>
+                            <RouterLink to="/hr/warnings" class="hrd-btn-ghost" style="padding: 6px 12px">Manage Warnings →</RouterLink>
+                        </div>
+                        <div class="hrd-card__body hrd-card__body--flush">
+                            <div v-if="!emp.warnings?.length" class="empty-state">Clean disciplinary record — no warnings issued.</div>
+                            <div v-else class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Warning #</th>
+                                            <th>Stage</th>
+                                            <th>Subject &amp; Reason</th>
+                                            <th>Issue Date</th>
+                                            <th class="number">Fine</th>
+                                            <th>Status</th>
+                                            <th class="number">PDF</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="w in emp.warnings" :key="w.id">
+                                            <td><strong>{{ w.warning_number }}</strong></td>
+                                            <td>
+                                                <span class="status" :class="w.warning_level === 'FINAL_TERMINATION' ? 'danger' : w.warning_level === 'SECOND' ? 'info' : 'warning'">
+                                                    {{ String(w.warning_level || '').replaceAll('_', ' ') }}
+                                                </span>
+                                            </td>
+                                            <td><strong>{{ w.subject }}</strong><small>{{ w.warning_reason?.name || 'General' }}</small></td>
+                                            <td>{{ fmtDate(w.issue_date) }}</td>
+                                            <td class="number">{{ w.fine_minor > 0 ? fmtMoney(w.fine_minor) : 'None' }}</td>
+                                            <td><span class="status" :class="w.status === 'ACKNOWLEDGED' ? 'success' : w.status === 'REVOKED' ? 'neutral' : 'warning'">{{ w.status }}</span></td>
+                                            <td class="number">
+                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 10px" @click="openWarningPdf(w.id)">
+                                                    <AppIcon name="print" :size="13" /> Letter
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Tab 6: Lifecycle Timeline -->
+                <div v-if="activeTab === 'audit'" style="display: grid; gap: 16px">
+                    <section v-if="emp.final_settlements?.length" class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head">
+                            <div>
+                                <h2 class="hrd-card__title">Exit Clearance &amp; Final Settlement</h2>
+                                <p class="hrd-card__sub">Separation settlement, multi-department clearance gates, and relieving certificates</p>
+                            </div>
+                            <RouterLink to="/hr/final-settlements" class="hrd-btn-ghost" style="padding: 6px 12px">Open Settlements →</RouterLink>
+                        </div>
+                        <div class="hrd-card__body hrd-card__body--flush">
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Ref #</th>
+                                            <th>Exit &amp; LWD</th>
+                                            <th>Clearances</th>
+                                            <th class="number">Net Payable</th>
+                                            <th>Status</th>
+                                            <th class="number">PDFs</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="fs in emp.final_settlements" :key="fs.id">
+                                            <td><strong>{{ fs.settlement_number }}</strong></td>
+                                            <td><strong>{{ fs.exit_type }}</strong><small>LWD: {{ fmtDate(fs.last_working_date) }}</small></td>
+                                            <td>
+                                                <div style="display: flex; flex-wrap: wrap; gap: 4px">
+                                                    <span
+                                                        v-for="clr in fs.clearances || []"
+                                                        :key="clr.id"
+                                                        class="status"
+                                                        :class="clr.status === 'CLEARED' ? 'success' : clr.status === 'WAIVED' ? 'info' : 'warning'"
+                                                    >
+                                                        {{ clr.department_code }}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td class="number"><strong>{{ fmtMoney(fs.net_payable_minor) }}</strong></td>
+                                            <td><span class="status" :class="fs.status === 'PAID' ? 'success' : fs.status === 'APPROVED' ? 'info' : 'warning'">{{ fs.status }}</span></td>
+                                            <td class="number">
+                                                <div class="row-actions" style="justify-content: flex-end">
+                                                    <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px" @click="openSettlementPdf(fs.id, 'statement')">
+                                                        Statement
+                                                    </button>
+                                                    <button
+                                                        v-if="fs.status === 'APPROVED' || fs.status === 'PAID'"
+                                                        type="button"
+                                                        class="hrd-btn-ghost"
+                                                        style="padding: 4px 9px"
+                                                        @click="openSettlementPdf(fs.id, 'experience')"
+                                                    >
+                                                        Exp. Cert
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="hrd-card" style="margin-bottom: 0">
+                        <div class="hrd-card__head">
+                            <div>
+                                <h2 class="hrd-card__title">Employment Lifecycle Audit Timeline</h2>
+                                <p class="hrd-card__sub">Chronological record of onboarding, probation confirmations, suspensions, and exits</p>
+                            </div>
+                        </div>
+                        <div class="hrd-card__body">
+                            <div v-if="!emp.status_logs?.length" class="empty-state">No status history recorded.</div>
+                            <div v-else class="hr-timeline">
+                                <div v-for="log in emp.status_logs" :key="log.id" class="hr-timeline-item">
+                                    <div style="background: var(--hr-surface-alt); border: 1px solid var(--hr-border); border-radius: 10px; padding: 11px 14px">
+                                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                                            <span class="status" :class="statusBadge(log.to_status)">{{ log.from_status ? `${log.from_status} → ${log.to_status}` : log.to_status }}</span>
+                                            <strong style="font-size: 12px">{{ fmtDate(log.effective_date) }}</strong>
+                                            <small style="color: var(--hr-muted)">by {{ log.actor?.name || 'System' }}</small>
+                                        </div>
+                                        <p style="margin: 6px 0 0; font-size: 13px; color: var(--hr-text)">{{ log.reason || 'Status updated' }}</p>
                                     </div>
-                                    <p style="margin: 6px 0 0; font-size: 13px; color: #475467">{{ log.reason || 'Status updated' }}</p>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </section>
+                    </section>
+                </div>
             </div>
         </div>
 

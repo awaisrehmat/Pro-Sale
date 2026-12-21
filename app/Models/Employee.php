@@ -144,6 +144,21 @@ class Employee extends Model
         return $this->hasMany(HrSalaryRevision::class)->latest('effective_date')->latest('id');
     }
 
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(HrEmployeeWarning::class)->latest('issue_date')->latest('id');
+    }
+
+    public function performanceEvaluations(): HasMany
+    {
+        return $this->hasMany(HrPerformanceEvaluation::class)->latest('evaluation_date')->latest('id');
+    }
+
+    public function finalSettlements(): HasMany
+    {
+        return $this->hasMany(HrFinalSettlement::class)->latest('last_working_date')->latest('id');
+    }
+
     public function getPhotoUrlAttribute(): ?string
     {
         return $this->photo_path ? asset('storage/'.$this->photo_path) : null;

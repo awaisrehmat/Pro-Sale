@@ -85,6 +85,8 @@ flowchart TB
 | **Manual Loan / Advance Repayment (Cash/Bank)** | `BANK_MAIN` / `CASH_MAIN` (`1xxx`) | `EMPLOYEE_LOANS_RECEIVABLE` (`1xxx`) | `EMPLOYEE` |
 | **Payroll Finance-Approved (Stage 3)** | `SALARIES_EXPENSE` (`6xxx`) | `NET_SALARY_PAYABLE` (`2xxx`) + `EMPLOYEE_LOANS_RECEIVABLE` (`1xxx`) + `TAX_PAYABLE` (`2xxx` for Tax/EOBI/PF) | `EMPLOYEE` |
 | **Payroll Distributed / Held Salary Released (Stage 4/5)** | `NET_SALARY_PAYABLE` (`2xxx`) | `BANK_MAIN` / `CASH_MAIN` (`1xxx`) | `EMPLOYEE` |
+| **Final Settlement Finance-Approved** | `SALARIES_EXPENSE` (`6xxx`) | `NET_SALARY_PAYABLE` (`2xxx`) + `EMPLOYEE_LOANS_RECEIVABLE` (`1xxx`) + `TAX_PAYABLE` (`2xxx`) | `EMPLOYEE` |
+| **Final Settlement Split Payout Disbursed** | `NET_SALARY_PAYABLE` (`2xxx`) | `BANK_MAIN` (`1xxx`) + `CASH_MAIN` (`1xxx`) | `EMPLOYEE` |
 
 ---
 
@@ -132,6 +134,26 @@ flowchart LR
 - **Progressive Tax Calculator (`TaxCalculatorService`):** Computes annualized taxable income against active `hr_tax_slabs` and deducts monthly withholding tax automatically.
 - **Outputs:** Server-generated **Monthly Payslip PDF** (`PayslipPdfService`, FPDF) and **Bank Transfer Advice CSV** download per payroll run.
 
+### 4.5 Disciplinary Warnings & Weighted KPI Performance Evaluations (`DisciplineAndEvaluationService`)
+- **Progressive Disciplinary Engine (`/hr/warnings`):**
+  - Auto-escalation calculation (`0 active → FIRST`, `1 active → SECOND`, `2+ active → FINAL_TERMINATION`) with optional manual stage override.
+  - Optional **Disciplinary Fine** automatically creates an approved `FINE` deduction in `hr_payroll_adjustments` bound to the active `PayrollSession`; revoking a warning automatically cancels any unapplied payroll fine and excludes the revoked record from future escalation counts.
+  - Optional **Immediate Employment Termination** on `FINAL_TERMINATION` transitions the employee to `TERMINATED` and appends an audit entry to `hr_employee_status_logs`.
+  - Official FPDF **Disciplinary Warning Letter** (`HrDisciplinePdfService::warningLetterPdf`).
+- **Weighted KPI Performance Appraisals (`/hr/evaluations`, `/hr/evaluations?tab=templates`):**
+  - Reusable KPI Evaluation Templates (`hr_evaluation_templates`) enforcing `SUM(criteria.weight) === 100%`.
+  - Interactive rating matrix computing weighted `overall_score_percent` and automatic performance grades (`OUTSTANDING ≥90%`, `EXCEEDS_EXPECTATIONS ≥80%`, `MEETS_EXPECTATIONS ≥70%`, `NEEDS_IMPROVEMENT ≥55%`, `UNSATISFACTORY <55%`) + HR action recommendations (`CONFIRM_PROBATION`, `SALARY_INCREMENT`, `PROMOTION`, `PIP_TRAINING`).
+  - Official FPDF **Performance Appraisal Scorecard** (`HrDisciplinePdfService::appraisalReportPdf`), integrated into the 360° Employee Profile and Employee Self-Service (`/my-hr`) with employee acknowledgement workflows.
+
+### 4.6 Resignation, Exit Clearance & Final Settlement (`FinalSettlementService`)
+- **4-Department Exit Clearance Gates (`hr_exit_clearances`):** Every initiated separation (`RESIGNATION`, `TERMINATION`, `CONTRACT_END`, `RETIREMENT`) auto-seeds 4 mandatory clearance gates (`HOD`, `IT`, `ADMIN`, `FINANCE`) with optional unreturned-asset deduction sync. Finance Approval is hard-blocked (`422`) until all 4 gates are `CLEARED` or `WAIVED`.
+- **Automated Entitlements & FIFO Loan Recovery:**
+  - Computes service tenure (`joining_date → last_working_date`) and enforces `hr_configurations.gratuity_start_days` (default `365` days) for pro-rata basic-salary gratuity, unpaid salary days, encashable leave balance (`encashable = true`), and notice period shortfall (with optional waiver).
+  - Under row-level locks (`lockForUpdate()`), Finance Approval recovers active `employee_loans` / `SALARY_ADVANCE` balances in FIFO order, writes `SETTLEMENT` rows to `employee_loan_repayments`, posts the balanced Accrual GL Journal (`DR SALARIES_EXPENSE / CR TAX_PAYABLE + CR EMPLOYEE_LOANS_RECEIVABLE + CR NET_SALARY_PAYABLE`), consumes encashed leave balances, and transitions the employee to `RESIGNED` / `TERMINATED` (`hr_employee_status_logs`).
+- **Split Bank + Cash GL Payout & Official PDFs:**
+  - Supports 100% Bank, 100% Cash, or custom Split Bank + Cash disbursement (`DR NET_SALARY_PAYABLE / CR BANK_MAIN + CR CASH_MAIN`), closing the exited employee's `NET_SALARY_PAYABLE` sub-ledger to exact zero while preserving 100% `LedgerReconciliationService` health.
+  - Server-generated FPDF **Final Settlement & Clearance Statement** and **Experience & Relieving Certificate** (`HrFinalSettlementPdfService`).
+
 ---
 
 ## 5. Frontend UX & Design System Standards
@@ -146,7 +168,7 @@ flowchart LR
 
 ---
 
-## 6. Database Schema & Migrations Inventory (27 Migrations)
+## 6. Database Schema & Migrations Inventory (29 Migrations)
 
 | Migration | Tables / Scope |
 |---|---|
@@ -163,6 +185,8 @@ flowchart LR
 | `2026_12_16_000600` | `employee_loan_repayments`, `employee_loans.{loan_type, repayment_mode, target_period_year, target_period_month, total_repaid_minor}` |
 | `2026_12_16_000700` | `payroll_sessions` + `payroll_session_id` links on `payroll_runs`, `hr_payroll_adjustments`, `employee_loans`, `employee_loan_repayments`, `hr_salary_revisions` |
 | `2026_12_16_000800` | `hr_configurations` + `payroll_sessions.{deduction_method, deduction_employee_ids, attendance_closed_at}` |
+| `2026_12_21_000900` | `hr_employee_warnings`, `hr_evaluation_templates`, `hr_performance_evaluations`, `hr_warning_reasons.description` |
+| `2026_12_21_001000` | `hr_final_settlements`, `hr_exit_clearances` |
 
 ---
 
@@ -176,6 +200,8 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 - **HRMS Foundation & ESS:** `GET /hr/dashboard`, `GET /hr/org-chart`, `GET /hr/settings/overview`, `PUT /hr/settings/configuration`, CRUD under `/hr/settings/{departments|designations|locations|shifts|holidays|leave-types|warning-reasons|tax-slabs|biometric-devices}`, `GET|POST|PUT /hr/employees`, `POST /hr/employees/{id}/{status|photo|qualifications|experiences|documents}`, `GET /hr/employees/{id}/certificate/pdf`, `GET /hr/me`, `GET /hr/me/{attendance|leaves|payslips/{item}/pdf}`, `POST /hr/me/{time-adjustments|leaves}`
 - **Attendance & Rosters:** CRUD `/hr/rosters`, `/hr/rosters/enrollments{/bulk}`, `/hr/grace-periods{/bulk}`, `GET /hr/attendance`, `POST /hr/attendance/{mark|generate|import-csv|sync-biotime}`, `GET|POST /hr/time-adjustments`, `POST /hr/time-adjustments/{id}/decide`, `GET /hr/overtime`, `POST /hr/overtime/{id}/decide`
 - **Leave Management:** `GET|POST /hr/leaves`, `POST /hr/leaves/{id}/{cancel|decide}`, `GET /hr/leave-balances`, `GET /hr/employees/{id}/leave-balances`, `POST /hr/leave-balances/{allocate|assign}`
+- **Disciplinary Warnings & Performance Evaluations:** `GET|POST /hr/warnings`, `GET /hr/warnings/escalation-preview/{employee}`, `POST /hr/warnings/{id}/{acknowledge|revoke}`, `GET /hr/warnings/{id}/letter/pdf`, `GET|POST /hr/evaluation-templates`, `PUT|DELETE /hr/evaluation-templates/{id}`, `GET|POST /hr/evaluations`, `PUT /hr/evaluations/{id}`, `GET /hr/evaluations/{id}/report/pdf`, plus ESS `GET /hr/me/discipline`, `POST /hr/me/warnings/{id}/acknowledge`, `GET /hr/me/warnings/{id}/letter/pdf`, `POST /hr/me/evaluations/{id}/acknowledge`, `GET /hr/me/evaluations/{id}/report/pdf`
+- **Resignation, Exit Clearance & Final Settlement:** `GET|POST /hr/final-settlements`, `POST /hr/final-settlements/preview`, `PUT /hr/final-settlements/{id}`, `POST /hr/final-settlements/clearances/{clearance}`, `POST /hr/final-settlements/{id}/{clear-all|approve|disburse|cancel}`, `GET /hr/final-settlements/{id}/{statement/pdf|experience-letter/pdf}`, plus ESS `GET /hr/me/final-settlements`, `GET /hr/me/final-settlements/{id}/{statement/pdf|experience-letter/pdf}`
 - **Payroll Sessions, Salaries, Runs, Loans & Advances:** `GET|POST /payroll/sessions`, `POST /payroll/sessions/{id}/{activate|lock|unlock|close}`, `GET /payroll/dashboard`, `GET /payroll/pipeline`, `POST /payroll/runs/generate`, `GET|DELETE /payroll/runs/{id}`, `POST /payroll/runs/{id}/{hr-approve|finance-approve|distribute}`, `GET /payroll/runs/{id}/bank-advice`, `POST /payroll/items/{id}/{hold|release}`, `GET /payroll/items/{id}/payslip/pdf`, `GET|POST|DELETE /payroll/adjustments`, `GET /payroll/salaries`, `GET /payroll/salaries/{employee}`, `POST /payroll/salaries/{employee}/revise`, `POST /payroll/salaries/bulk-increment`, `GET /payroll/salary-revisions`, `POST /payroll/salary-revisions/{id}/{approve|reject}`, `GET /payroll/salary-revisions/{id}/letter/pdf`, `GET|POST /employee-loans`, `GET /employee-loans/{id}/repayments`, `POST /employee-loans/{id}/repay`, `POST /employee-loan-repayments/{id}/reverse`, `POST /employee-loans/{id}/reverse`
 - **Procurement, Sales, Inventory, Vouchers & Reports:** `/purchase-orders`, `/receiving-orders`, `/vendor-invoices`, `/products`, `/product-categories`, `/units-of-measurement`, `/suppliers`, `/customers`, `/purchases`, `/sales`, `/stock-movements`, `/stock-adjustments`, `/payment-vouchers`, `/receipt-vouchers`, `/expenses`, `/reports/{type}`, `/reports-consolidated/{type}`
 
@@ -197,6 +223,8 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 | [HrFoundationTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrFoundationTest.php) | Master HR CRUD, Employee 360° profile, Compliance Center, Org Chart, ESS, Certificate PDF |
 | [HrAttendanceAndRosterTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrAttendanceAndRosterTest.php) | Roster scheduling, grace bank, CSV import, BioTime mock sync, 2-stage Time Adjustments & Overtime |
 | [HrLeaveManagementTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrLeaveManagementTest.php) | Gender/overlap guards, holiday/weekly-off exclusion, HOD → HR approval, Attendance `LE` sync, carry-forward cap |
+| [HrDisciplineAndEvaluationTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrDisciplineAndEvaluationTest.php) | Progressive warning escalation (`FIRST → SECOND → FINAL_TERMINATION`), payroll fine sync & revocation cancel, termination status log, 100%-weight KPI templates, weighted appraisal scoring & grades, FPDF warning/appraisal PDFs, ESS acknowledgement & isolation |
+| [HrFinalSettlementTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrFinalSettlementTest.php) | Policy tenure gratuity (`gratuity_start_days`), 4-gate exit clearance guard & asset penalty sync, FIFO loan recovery + `SETTLEMENT` repayment ledger, leave encashment consumption, split Bank+Cash GL payout, 100% `LedgerReconciliationService` health, FPDF Statement & Experience Certificate, ESS isolation |
 | [InventoryFlowTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/InventoryFlowTest.php) | Purchases, sales, weighted-average cost, negative-stock prevention, cancellations |
 | [ProductionReadinessTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/ProductionReadinessTest.php) | Multi-company isolation, fiscal year close/carry-forward, RBAC, public profile safety |
 

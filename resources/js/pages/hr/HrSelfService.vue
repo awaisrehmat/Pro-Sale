@@ -12,6 +12,14 @@ const activeTab = ref('overview'); // overview | attendance | leaves | docs
 
 const attendance = ref({ records: [], adjustments: [] });
 const leaves = ref({ year: new Date().getFullYear(), balances: [], requests: [] });
+const discipline = ref({ warnings: [], evaluations: [] });
+const finalSettlements = ref([]);
+const ackModal = reactive({
+    open: false,
+    kind: 'warning', // warning | evaluation
+    target: null,
+    remarks: '',
+});
 
 const showAdjModal = ref(false);
 const adjForm = reactive({
@@ -65,12 +73,16 @@ async function loadAll() {
         const res = await api.get('/hr/me');
         emp.value = res.data.data;
 
-        const [attRes, lvRes] = await Promise.all([
+        const [attRes, lvRes, discRes, fsRes] = await Promise.all([
             api.get('/hr/me/attendance').catch(() => ({ data: { data: { records: [], adjustments: [] } } })),
             api.get('/hr/me/leaves').catch(() => ({ data: { data: { year: new Date().getFullYear(), balances: [], requests: [] } } })),
+            api.get('/hr/me/discipline').catch(() => ({ data: { data: { warnings: [], evaluations: [] } } })),
+            api.get('/hr/me/final-settlements').catch(() => ({ data: { data: [] } })),
         ]);
         attendance.value = attRes.data.data || { records: [], adjustments: [] };
         leaves.value = lvRes.data.data || { year: new Date().getFullYear(), balances: [], requests: [] };
+        discipline.value = discRes.data.data || { warnings: [], evaluations: [] };
+        finalSettlements.value = fsRes.data.data || [];
     } catch (e) {
         error.value = e.response?.data?.message || 'Your user account is not linked to an employee profile yet.';
     } finally {
@@ -85,6 +97,74 @@ async function openMyPayslip(item) {
         window.open(url, '_blank');
     } catch {
         error.value = 'Unable to open payslip PDF.';
+    }
+}
+
+async function openEssWarningPdf(w) {
+    try {
+        const res = await api.get(`/hr/me/warnings/${w.id}/letter/pdf`, { responseType: 'blob' });
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank');
+    } catch {
+        error.value = 'Unable to open warning letter PDF.';
+    }
+}
+
+async function openEssEvalPdf(ev) {
+    try {
+        const res = await api.get(`/hr/me/evaluations/${ev.id}/report/pdf`, { responseType: 'blob' });
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank');
+    } catch {
+        error.value = 'Unable to open appraisal scorecard PDF.';
+    }
+}
+
+async function openEssSettlementPdf(fs, kind = 'statement') {
+    const endpoint =
+        kind === 'experience'
+            ? `/hr/me/final-settlements/${fs.id}/experience-letter/pdf`
+            : `/hr/me/final-settlements/${fs.id}/statement/pdf`;
+    try {
+        const res = await api.get(endpoint, { responseType: 'blob' });
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank');
+    } catch {
+        error.value = 'Unable to open final settlement document PDF.';
+    }
+}
+
+function promptEssAcknowledge(kind, item) {
+    ackModal.kind = kind;
+    ackModal.target = item;
+    ackModal.remarks = '';
+    ackModal.open = true;
+}
+
+async function submitEssAcknowledge() {
+    if (!ackModal.target) return;
+    busy.value = true;
+    error.value = '';
+    notice.value = '';
+    try {
+        if (ackModal.kind === 'warning') {
+            const res = await api.post(`/hr/me/warnings/${ackModal.target.id}/acknowledge`, {
+                employee_response: ackModal.remarks || null,
+            });
+            notice.value = res.data.message || 'Warning letter acknowledged.';
+        } else {
+            const res = await api.post(`/hr/me/evaluations/${ackModal.target.id}/acknowledge`, {
+                employee_comments: ackModal.remarks || null,
+            });
+            notice.value = res.data.message || 'Performance appraisal acknowledged.';
+        }
+        ackModal.open = false;
+        const discRes = await api.get('/hr/me/discipline');
+        discipline.value = discRes.data.data || { warnings: [], evaluations: [] };
+    } catch (e) {
+        error.value = e.response?.data?.message || 'Unable to record acknowledgement.';
+    } finally {
+        busy.value = false;
     }
 }
 
@@ -198,6 +278,9 @@ onMounted(loadAll);
                 <button type="button" :class="{ active: activeTab === 'overview' }" @click="activeTab = 'overview'">Payslips &amp; Overview</button>
                 <button type="button" :class="{ active: activeTab === 'attendance' }" @click="activeTab = 'attendance'">My Attendance ({{ attendance.records.length }})</button>
                 <button type="button" :class="{ active: activeTab === 'leaves' }" @click="activeTab = 'leaves'">My Leaves ({{ leaves.requests.length }})</button>
+                <button type="button" :class="{ active: activeTab === 'discipline' }" @click="activeTab = 'discipline'">
+                    Appraisals &amp; Notices ({{ discipline.evaluations.length + discipline.warnings.length }})
+                </button>
                 <button type="button" :class="{ active: activeTab === 'docs' }" @click="activeTab = 'docs'">Documents &amp; Loans</button>
             </div>
 
@@ -347,6 +430,118 @@ onMounted(loadAll);
                 </section>
             </div>
 
+            <!-- TAB: My Performance Appraisals & Disciplinary Notices -->
+            <div v-if="activeTab === 'discipline'" style="display: grid; gap: 16px">
+                <section class="hrd-card" style="margin-bottom: 0">
+                    <div class="hrd-card__head">
+                        <div>
+                            <h2 class="hrd-card__title">My Performance Appraisals</h2>
+                            <p class="hrd-card__sub">Finalized KPI scorecards, overall ratings, and employee acknowledgement</p>
+                        </div>
+                    </div>
+                    <div class="hrd-card__body hrd-card__body--flush">
+                        <div v-if="!discipline.evaluations.length" class="empty-state">No finalized performance appraisals shared yet.</div>
+                        <div v-else class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Ref #</th>
+                                        <th>Review Cycle</th>
+                                        <th>Reviewer</th>
+                                        <th>Score &amp; Grade</th>
+                                        <th>Status</th>
+                                        <th class="number">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="ev in discipline.evaluations" :key="ev.id">
+                                        <td><strong>{{ ev.evaluation_number }}</strong><small>{{ fmtDate(ev.evaluation_date) }}</small></td>
+                                        <td><strong>{{ ev.cycle_label }}</strong><small>{{ ev.review_type }}</small></td>
+                                        <td>{{ ev.reviewer?.name || 'HR Committee' }}</td>
+                                        <td>
+                                            <strong>{{ Number(ev.overall_score_percent || 0).toFixed(1) }}%</strong>
+                                            <small>{{ String(ev.grade || '').replaceAll('_', ' ') }}</small>
+                                        </td>
+                                        <td><span class="status" :class="ev.status === 'ACKNOWLEDGED' ? 'success' : 'info'">{{ ev.status }}</span></td>
+                                        <td class="number">
+                                            <div class="row-actions" style="justify-content: flex-end">
+                                                <button
+                                                    v-if="ev.status === 'FINALIZED'"
+                                                    type="button"
+                                                    class="hrd-btn-primary"
+                                                    style="padding: 5px 11px"
+                                                    @click="promptEssAcknowledge('evaluation', ev)"
+                                                >
+                                                    Acknowledge
+                                                </button>
+                                                <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px" @click="openEssEvalPdf(ev)">
+                                                    <AppIcon name="print" :size="13" /> Scorecard PDF
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="hrd-card" style="margin-bottom: 0">
+                    <div class="hrd-card__head">
+                        <div>
+                            <h2 class="hrd-card__title">My Disciplinary Notices</h2>
+                            <p class="hrd-card__sub">Official warning letters and your written response / acknowledgement</p>
+                        </div>
+                    </div>
+                    <div class="hrd-card__body hrd-card__body--flush">
+                        <div v-if="!discipline.warnings.length" class="empty-state">You have a clean disciplinary record — no warnings on file.</div>
+                        <div v-else class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Warning #</th>
+                                        <th>Stage</th>
+                                        <th>Subject</th>
+                                        <th>Issue Date</th>
+                                        <th>Status</th>
+                                        <th class="number">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="w in discipline.warnings" :key="w.id">
+                                        <td><strong>{{ w.warning_number }}</strong></td>
+                                        <td>
+                                            <span class="status" :class="w.warning_level === 'FINAL_TERMINATION' ? 'danger' : w.warning_level === 'SECOND' ? 'info' : 'warning'">
+                                                {{ String(w.warning_level || '').replaceAll('_', ' ') }}
+                                            </span>
+                                        </td>
+                                        <td><strong>{{ w.subject }}</strong><small>{{ w.warning_reason?.name || 'General' }}</small></td>
+                                        <td>{{ fmtDate(w.issue_date) }}</td>
+                                        <td><span class="status" :class="w.status === 'ACKNOWLEDGED' ? 'success' : w.status === 'REVOKED' ? 'neutral' : 'warning'">{{ w.status }}</span></td>
+                                        <td class="number">
+                                            <div class="row-actions" style="justify-content: flex-end">
+                                                <button
+                                                    v-if="w.status === 'ISSUED'"
+                                                    type="button"
+                                                    class="hrd-btn-primary"
+                                                    style="padding: 5px 11px"
+                                                    @click="promptEssAcknowledge('warning', w)"
+                                                >
+                                                    Acknowledge
+                                                </button>
+                                                <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px" @click="openEssWarningPdf(w)">
+                                                    <AppIcon name="print" :size="13" /> Letter PDF
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
             <!-- TAB 4: My Documents & Loans -->
             <section v-if="activeTab === 'docs'" class="hrd-card">
                 <div class="hrd-card__head">
@@ -356,11 +551,35 @@ onMounted(loadAll);
                     </div>
                 </div>
                 <div class="hrd-card__body hrd-card__body--flush">
-                    <div v-if="!emp.documents?.length && !emp.loans?.length" class="empty-state">No documents, loans, or advances on file.</div>
+                    <div v-if="!emp.documents?.length && !emp.loans?.length && !finalSettlements.length" class="empty-state">No documents, loans, or advances on file.</div>
                     <div v-else class="table-wrap">
                         <table>
                             <thead><tr><th>Category</th><th>Detail</th><th>Remaining / Action</th><th>Status</th></tr></thead>
                             <tbody>
+                                <tr v-for="fs in finalSettlements" :key="'fs' + fs.id">
+                                    <td><span class="status warning">FINAL SETTLEMENT</span></td>
+                                    <td>
+                                        <strong>{{ fs.settlement_number }} ({{ fs.exit_type }})</strong>
+                                        <small>LWD {{ fmtDate(fs.last_working_date) }} · Net {{ fmtMoney(fs.net_payable_minor) }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="row-actions">
+                                            <button type="button" class="hrd-btn-ghost" style="padding: 5px 10px" @click="openEssSettlementPdf(fs, 'statement')">
+                                                <AppIcon name="print" :size="13" /> Statement PDF
+                                            </button>
+                                            <button
+                                                v-if="fs.status === 'APPROVED' || fs.status === 'PAID'"
+                                                type="button"
+                                                class="hrd-btn-ghost"
+                                                style="padding: 5px 10px"
+                                                @click="openEssSettlementPdf(fs, 'experience')"
+                                            >
+                                                <AppIcon name="award" :size="13" /> Experience Certificate
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td><span class="status" :class="fs.status === 'PAID' ? 'success' : fs.status === 'APPROVED' ? 'info' : 'warning'">{{ fs.status }}</span></td>
+                                </tr>
                                 <tr v-for="doc in emp.documents" :key="'d' + doc.id">
                                     <td><span class="status info">{{ doc.document_type }}</span></td>
                                     <td><strong>{{ doc.title }}</strong><small>{{ doc.original_filename }}</small></td>
@@ -452,6 +671,32 @@ onMounted(loadAll);
                     <div class="form-actions" style="justify-content: flex-end">
                         <button type="button" class="hrd-btn-ghost" @click="showLeaveModal = false">Cancel</button>
                         <button type="submit" class="hrd-btn-primary" :disabled="busy">{{ busy ? 'Submitting…' : 'Submit Leave Application' }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- Modal: ESS Acknowledge Warning / Evaluation -->
+        <div v-if="ackModal.open" class="modal-backdrop" @click.self="ackModal.open = false">
+            <div class="detail-modal" style="max-width: 500px">
+                <div class="modal-toolbar">
+                    <div>
+                        <span class="eyebrow">Employee Acknowledgement</span>
+                        <strong>{{ ackModal.kind === 'warning' ? 'Acknowledge Warning Letter' : 'Acknowledge Performance Appraisal' }}</strong>
+                    </div>
+                    <button type="button" class="icon-only secondary" @click="ackModal.open = false"><AppIcon name="close" :size="14" /></button>
+                </div>
+                <form class="hr-modal-body" @submit.prevent="submitEssAcknowledge">
+                    <div class="field">
+                        <label>{{ ackModal.kind === 'warning' ? 'Your Written Response / Remarks (Optional)' : 'Your Appraisal Comments (Optional)' }}</label>
+                        <textarea
+                            v-model="ackModal.remarks"
+                            rows="3"
+                            placeholder="Add any feedback or remarks to attach to your official record..."
+                        ></textarea>
+                    </div>
+                    <div class="form-actions" style="justify-content: flex-end; margin-top: 12px">
+                        <button type="button" class="hrd-btn-ghost" @click="ackModal.open = false">Cancel</button>
+                        <button type="submit" class="hrd-btn-primary" :disabled="busy">{{ busy ? 'Submitting...' : 'Confirm Acknowledgement' }}</button>
                     </div>
                 </form>
             </div>

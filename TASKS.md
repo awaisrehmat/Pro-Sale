@@ -1,6 +1,6 @@
 # Project Task List
 
-> **Last Updated:** December 16, 2026 — See [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) for the complete architecture catalogue and [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md) for the HRMS/Payroll tracker.
+> **Last Updated:** December 21, 2026 — See [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) for the complete architecture catalogue and [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md) for the HRMS/Payroll tracker.
 
 ## Phase 1: Project Setup & Platform Foundation
 
@@ -38,8 +38,8 @@
 - [x] **Payroll Processing Sessions & HR Policies:** Strictly one active session at a time (`OPEN`/`LOCKED`/`CLOSED`), custom attendance cut-off windows, **Session Close Attendance Deduction Method modal** (`ALL`/`NO`/`ONLY`/`EXCEPT` + employee selector & optional Stage 1 auto-generation), auto next-month rollover, Organization HR Policies (`hr_configurations`), and `payroll_session_id` linking across all payroll & HR payment records
 - [x] **Employee Salaries & Salary Increments:** Compensation Directory (Base + Stipend + Per-Day/Hour rates), 3-mode live Increment Calculator (`%`, `Fixed PKR`, `New Base`), Pending Approval/Rejection workflow, Bulk Increment Studio with cost-impact dry-run simulator, FPDF Official Salary Increment Letter, and Employee 360° Profile history sync
 - [x] **Enterprise 5-Stage Payroll, Loans & Salary Advances:** `Generate → HR Approve → Finance Approve [GL] → Distribute [GL] → Held/Pending Release [GL]`, Progressive FBR Tax Slabs, Pay Components (`hr_payroll_adjustments`), Employee Loans & Salary Advances (`SALARY`/`MANUAL`/`BOTH` repayment modes + Manual Cash/Bank Repayments & Reversals with GL), FPDF Monthly Payslips, Bank Advice CSV, Payroll Executive Dashboard
-- [ ] **Disciplinary Warnings & Performance Evaluations:** Auto-escalating warnings + Warning Letter PDF; Dynamic KPI Appraisal Form Builder & Cycles
-- [ ] **Resignation, Exit Clearance & Final Settlement:** Multi-department clearance checklist, Gratuity + Leave Encashment + Loan Recovery + Split GL Payout + Experience Certificate PDF
+- [x] **Disciplinary Warnings & Performance Evaluations:** Progressive auto-escalating warnings (`First → Second → Final / Termination`), payroll fine sync & revocation cancel, FPDF Warning Letter PDF, 100%-weighted KPI Template Builder, live weighted Appraisal Scorecards & FPDF Report, 360° Profile & ESS (`/my-hr`) acknowledgement workflows
+- [x] **Resignation, Exit Clearance & Final Settlement:** 4-department clearance checklist (`HOD`, `IT`, `ADMIN`, `FINANCE`) with asset-deduction sync, policy-driven Tenure Gratuity + Leave Encashment + FIFO Loan Recovery + Split Bank/Cash GL Payout, FPDF Final Settlement Statement & Experience Certificate, 360° Profile & ESS (`/my-hr`) integration
 - [ ] **HR & Payroll Reports Hub:** 12+ executive filterable/CSV/print HR & Payroll reports
 
 ## Phase 5: Commercial UI/UX, Branding & Polish
@@ -55,4 +55,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **67/67 tests passing (683 assertions)** across 15 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **70/70 tests passing (778 assertions)** across 17 Feature test suites + Live MySQL 8.4 verification

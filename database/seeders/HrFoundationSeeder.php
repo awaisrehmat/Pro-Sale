@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Domain\Hr\Services\{AttendanceEngineService, LeaveEngineService};
+use App\Domain\Hr\Services\{AttendanceEngineService, FinalSettlementService, LeaveEngineService};
 use App\Models\{
     Employee,
     HrAttendanceRecord,
@@ -11,12 +11,16 @@ use App\Models\{
     HrEmployeeExperience,
     HrEmployeeQualification,
     HrEmployeeStatusLog,
+    HrEmployeeWarning,
+    HrEvaluationTemplate,
+    HrFinalSettlement,
     HrHoliday,
     HrLeaveBalance,
     HrLeaveRequest,
     HrLeaveType,
     HrLocation,
     HrPayrollAdjustment,
+    HrPerformanceEvaluation,
     HrRoster,
     HrRosterEnrollment,
     HrSalaryRevision,
@@ -145,6 +149,42 @@ class HrFoundationSeeder extends Seeder
             HrWarningReason::firstOrCreate(
                 ['name' => $row['name']],
                 ['severity' => $row['severity'], 'is_active' => true]
+            );
+        }
+
+        // Default Weighted KPI Evaluation Templates (sum to 100%)
+        foreach ([
+            [
+                'code' => 'TPL-GEN',
+                'name' => 'General Staff Competency & KPI Scorecard',
+                'description' => 'Standard 100%-weighted competency & delivery scorecard for operational, finance, and technical staff',
+                'criteria_json' => [
+                    ['key' => 'kpi_1', 'category' => 'Delivery', 'title' => 'KPI Target Achievement & Timely Output', 'description' => 'Delivers assigned targets on schedule', 'weight' => 30, 'max_score' => 5],
+                    ['key' => 'kpi_2', 'category' => 'Quality', 'title' => 'Accuracy, Quality & Process Compliance', 'description' => 'Error-free execution and SOP adherence', 'weight' => 25, 'max_score' => 5],
+                    ['key' => 'kpi_3', 'category' => 'Competency', 'title' => 'Domain Knowledge & Problem Solving', 'description' => 'Initiative and independent resolution', 'weight' => 25, 'max_score' => 5],
+                    ['key' => 'kpi_4', 'category' => 'Culture', 'title' => 'Punctuality, Teamwork & Conduct', 'description' => 'Attendance discipline and collaboration', 'weight' => 20, 'max_score' => 5],
+                ],
+            ],
+            [
+                'code' => 'TPL-MGR',
+                'name' => 'Leadership & Department Head Appraisal',
+                'description' => 'Executive KPI & people-leadership scorecard for HODs and Managers',
+                'criteria_json' => [
+                    ['key' => 'kpi_1', 'category' => 'Strategy', 'title' => 'Departmental KPI & Budget Execution', 'description' => 'Financial & operational goal delivery', 'weight' => 35, 'max_score' => 5],
+                    ['key' => 'kpi_2', 'category' => 'Leadership', 'title' => 'Team Coaching, Retention & Delegation', 'description' => 'Develops high-performing direct reports', 'weight' => 25, 'max_score' => 5],
+                    ['key' => 'kpi_3', 'category' => 'Governance', 'title' => 'Audit Readiness, Risk & Policy Control', 'description' => 'Zero audit findings and strict compliance', 'weight' => 20, 'max_score' => 5],
+                    ['key' => 'kpi_4', 'category' => 'Collaboration', 'title' => 'Cross-Department Alignment & Ownership', 'description' => 'Executive communication and stakeholder trust', 'weight' => 20, 'max_score' => 5],
+                ],
+            ],
+        ] as $tplRow) {
+            HrEvaluationTemplate::firstOrCreate(
+                ['code' => $tplRow['code']],
+                [
+                    'name' => $tplRow['name'],
+                    'description' => $tplRow['description'],
+                    'criteria_json' => $tplRow['criteria_json'],
+                    'is_active' => true,
+                ]
             );
         }
 
@@ -690,6 +730,89 @@ class HrFoundationSeeder extends Seeder
             }
         }
 
+        // Seed sample Disciplinary Warning & Performance Appraisal Scorecards
+        if (! HrEmployeeWarning::exists() && isset($employeesByCode['EMP-005'])) {
+            $lateReason = HrWarningReason::where('severity', 'MINOR')->first();
+            $wYear = (int) now()->format('Y');
+            HrEmployeeWarning::create([
+                'employee_id' => $employeesByCode['EMP-005']->id,
+                'warning_reason_id' => $lateReason?->id,
+                'warning_number' => sprintf('WRN-%d-0001', $wYear),
+                'warning_level' => 'FIRST',
+                'severity' => 'MINOR',
+                'subject' => 'Repeated Late Check-Ins Beyond Shift Grace Period',
+                'incident_date' => now()->subDays(5)->toDateString(),
+                'issue_date' => now()->subDays(4)->toDateString(),
+                'description' => 'Biometric attendance logs indicate 4 late arrivals after 09:30 AM within the current month without prior intimation.',
+                'corrective_action' => 'Adhere strictly to the 09:00 AM shift start time or submit client-visit time adjustments in advance.',
+                'fine_minor' => 0,
+                'status' => 'ISSUED',
+                'issued_by' => $actor?->id,
+            ]);
+        }
+
+        if (! HrPerformanceEvaluation::exists() && isset($employeesByCode['EMP-001'], $employeesByCode['EMP-003'])) {
+            $genTpl = HrEvaluationTemplate::where('code', 'TPL-GEN')->first();
+            $mgrTpl = HrEvaluationTemplate::where('code', 'TPL-MGR')->first();
+            $eYear = (int) now()->format('Y');
+
+            HrPerformanceEvaluation::create([
+                'employee_id' => $employeesByCode['EMP-001']->id,
+                'template_id' => $mgrTpl?->id,
+                'reviewer_employee_id' => $employeesByCode['EMP-002']->id ?? null,
+                'evaluation_number' => sprintf('APR-%d-0001', $eYear),
+                'cycle_label' => "FY {$eYear}-".($eYear + 1).' Annual Review',
+                'review_type' => 'ANNUAL',
+                'period_from' => now()->subMonths(6)->startOfMonth()->toDateString(),
+                'period_to' => now()->toDateString(),
+                'evaluation_date' => now()->subDays(10)->toDateString(),
+                'scores_json' => [
+                    ['key' => 'kpi_1', 'category' => 'Strategy', 'title' => 'Departmental KPI & Budget Execution', 'weight' => 35, 'max_score' => 5, 'score' => 4.7, 'weighted_percent' => 32.9, 'comment' => 'Zero ledger reconciliation drift'],
+                    ['key' => 'kpi_2', 'category' => 'Leadership', 'title' => 'Team Coaching, Retention & Delegation', 'weight' => 25, 'max_score' => 5, 'score' => 4.5, 'weighted_percent' => 22.5, 'comment' => 'Strong finance team stability'],
+                    ['key' => 'kpi_3', 'category' => 'Governance', 'title' => 'Audit Readiness, Risk & Policy Control', 'weight' => 20, 'max_score' => 5, 'score' => 4.8, 'weighted_percent' => 19.2, 'comment' => 'Clean statutory audit'],
+                    ['key' => 'kpi_4', 'category' => 'Collaboration', 'title' => 'Cross-Department Alignment & Ownership', 'weight' => 20, 'max_score' => 5, 'score' => 4.5, 'weighted_percent' => 18.0, 'comment' => 'Proactive payroll & procurement partner'],
+                ],
+                'overall_score_percent' => 92.60,
+                'grade' => 'OUTSTANDING',
+                'recommended_action' => 'SALARY_INCREMENT',
+                'strengths' => 'Exemplary double-entry GL governance, timely month-end close, and strong team mentorship.',
+                'improvements' => 'Expand automated treasury forecasting dashboards in Q3.',
+                'reviewer_comments' => 'Top-tier executive performance across all finance KPIs.',
+                'status' => 'ACKNOWLEDGED',
+                'finalized_at' => now()->subDays(10),
+                'acknowledged_at' => now()->subDays(8),
+                'employee_comments' => 'Thank you for the feedback and recognition.',
+                'created_by' => $actor?->id,
+            ]);
+
+            HrPerformanceEvaluation::create([
+                'employee_id' => $employeesByCode['EMP-003']->id,
+                'template_id' => $genTpl?->id,
+                'reviewer_employee_id' => $employeesByCode['EMP-001']->id ?? null,
+                'evaluation_number' => sprintf('APR-%d-0002', $eYear),
+                'cycle_label' => "FY {$eYear}-".($eYear + 1).' Mid-Year Review',
+                'review_type' => 'MID_YEAR',
+                'period_from' => now()->subMonths(6)->startOfMonth()->toDateString(),
+                'period_to' => now()->toDateString(),
+                'evaluation_date' => now()->subDays(3)->toDateString(),
+                'scores_json' => [
+                    ['key' => 'kpi_1', 'category' => 'Delivery', 'title' => 'KPI Target Achievement & Timely Output', 'weight' => 30, 'max_score' => 5, 'score' => 4.4, 'weighted_percent' => 26.4, 'comment' => 'Consistent sprint velocity'],
+                    ['key' => 'kpi_2', 'category' => 'Quality', 'title' => 'Accuracy, Quality & Process Compliance', 'weight' => 25, 'max_score' => 5, 'score' => 4.3, 'weighted_percent' => 21.5, 'comment' => 'Strong automated test coverage'],
+                    ['key' => 'kpi_3', 'category' => 'Competency', 'title' => 'Domain Knowledge & Problem Solving', 'weight' => 25, 'max_score' => 5, 'score' => 4.2, 'weighted_percent' => 21.0, 'comment' => 'Resolved BioTime sync bottlenecks'],
+                    ['key' => 'kpi_4', 'category' => 'Culture', 'title' => 'Punctuality, Teamwork & Conduct', 'weight' => 20, 'max_score' => 5, 'score' => 4.3, 'weighted_percent' => 17.2, 'comment' => 'Great cross-team support'],
+                ],
+                'overall_score_percent' => 86.10,
+                'grade' => 'EXCEEDS_EXPECTATIONS',
+                'recommended_action' => 'SALARY_INCREMENT',
+                'strengths' => 'High reliability on ERP automation and clean code delivery.',
+                'improvements' => 'Lead architectural design sessions for upcoming reporting modules.',
+                'reviewer_comments' => 'Exceeds expectations; recommended for merit increment.',
+                'status' => 'FINALIZED',
+                'finalized_at' => now()->subDays(3),
+                'created_by' => $actor?->id,
+            ]);
+        }
+
         if (HrAttendanceRecord::exists()) {
             return;
         }
@@ -740,6 +863,37 @@ class HrFoundationSeeder extends Seeder
                 'hr_status' => 'PENDING',
                 'requested_by' => $actor?->id,
             ]);
+        }
+    }
+
+    /**
+     * Optional demo seeder for an in-progress Exit Clearance & Final Settlement case (EMP-006 Contract End).
+     * Leaves EMP-006 ACTIVE until HR/Finance approves the settlement in /hr/final-settlements!
+     */
+    public static function seedDemoFinalSettlement(?User $actor = null): void
+    {
+        if (HrFinalSettlement::exists()) {
+            return;
+        }
+        $emp = Employee::where('employee_code', 'EMP-006')->first();
+        if (! $emp) {
+            return;
+        }
+
+        $service = app(FinalSettlementService::class);
+        $settlement = $service->saveSettlement($emp, [
+            'exit_type' => 'CONTRACT_END',
+            'notice_date' => now()->subDays(15)->toDateString(),
+            'last_working_date' => ($emp->contract_end_date ?? now()->addDays(15))->toDateString(),
+            'notice_period_days' => 30,
+            'exit_reason' => 'Fixed-term contract completion & clearance preparation',
+        ], $actor?->id);
+
+        foreach ($settlement->clearances->whereIn('department_code', ['HOD', 'IT']) as $clr) {
+            $service->updateClearance($clr, [
+                'status' => 'CLEARED',
+                'remarks' => 'Handover & IT workstation inspection completed',
+            ], $actor?->id);
         }
     }
 }

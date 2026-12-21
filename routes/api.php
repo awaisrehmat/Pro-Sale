@@ -10,7 +10,9 @@ use App\Http\Controllers\Api\{
     FiscalPeriodController,
     GeneralLedgerController,
     HrAttendanceController,
+    HrDisciplineController,
     HrEmployeeController,
+    HrFinalSettlementController,
     HrLeaveController,
     HrRosterController,
     HrSettingsController,
@@ -224,6 +226,14 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::post('me/time-adjustments', [HrAttendanceController::class, 'essStoreTimeAdjustment']);
             Route::get('me/leaves', [HrLeaveController::class, 'essLeaves']);
             Route::post('me/leaves', [HrLeaveController::class, 'essApplyLeave']);
+            Route::get('me/discipline', [HrDisciplineController::class, 'essDiscipline']);
+            Route::post('me/warnings/{warning}/acknowledge', [HrDisciplineController::class, 'essAcknowledgeWarning']);
+            Route::get('me/warnings/{warning}/letter/pdf', [HrDisciplineController::class, 'essWarningPdf']);
+            Route::post('me/evaluations/{evaluation}/acknowledge', [HrDisciplineController::class, 'essAcknowledgeEvaluation']);
+            Route::get('me/evaluations/{evaluation}/report/pdf', [HrDisciplineController::class, 'essEvaluationPdf']);
+            Route::get('me/final-settlements', [HrFinalSettlementController::class, 'essSettlement']);
+            Route::get('me/final-settlements/{settlement}/statement/pdf', [HrFinalSettlementController::class, 'essStatementPdf']);
+            Route::get('me/final-settlements/{settlement}/experience-letter/pdf', [HrFinalSettlementController::class, 'essExperiencePdf']);
             Route::get('me/payslips/{item}/pdf', [PayrollController::class, 'essPayslipPdf']);
         });
 
@@ -277,6 +287,45 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::post('leaves/{leaveRequest}/decide', [HrLeaveController::class, 'decide']);
             Route::post('leave-balances/allocate', [HrLeaveController::class, 'allocateBalances']);
             Route::post('leave-balances/assign', [HrLeaveController::class, 'assignBalance']);
+        });
+
+        // Disciplinary Warnings & Performance Evaluations
+        Route::middleware('permission:hr.view|hr.discipline')->group(function () {
+            Route::get('warnings', [HrDisciplineController::class, 'warnings']);
+            Route::get('warnings/escalation-preview/{employee}', [HrDisciplineController::class, 'escalationPreview']);
+            Route::get('warnings/{warning}/letter/pdf', [HrDisciplineController::class, 'warningLetterPdf']);
+            Route::get('evaluation-templates', [HrDisciplineController::class, 'templates']);
+            Route::get('evaluations', [HrDisciplineController::class, 'evaluations']);
+            Route::get('evaluations/{evaluation}/report/pdf', [HrDisciplineController::class, 'evaluationReportPdf']);
+        });
+        Route::middleware('permission:hr.discipline')->group(function () {
+            Route::post('warnings', [HrDisciplineController::class, 'storeWarning']);
+            Route::post('warnings/{warning}/acknowledge', [HrDisciplineController::class, 'acknowledgeWarning']);
+            Route::post('warnings/{warning}/revoke', [HrDisciplineController::class, 'revokeWarning']);
+            Route::post('evaluation-templates', [HrDisciplineController::class, 'storeTemplate']);
+            Route::put('evaluation-templates/{template}', [HrDisciplineController::class, 'updateTemplate']);
+            Route::delete('evaluation-templates/{template}', [HrDisciplineController::class, 'destroyTemplate']);
+            Route::post('evaluations', [HrDisciplineController::class, 'storeEvaluation']);
+            Route::put('evaluations/{evaluation}', [HrDisciplineController::class, 'updateEvaluation']);
+        });
+
+        // Resignation, Exit Clearance & Final Settlement
+        Route::middleware('permission:hr.view|hr.manage|payroll.manage')->group(function () {
+            Route::get('final-settlements', [HrFinalSettlementController::class, 'index']);
+            Route::post('final-settlements/preview', [HrFinalSettlementController::class, 'preview']);
+            Route::get('final-settlements/{settlement}/statement/pdf', [HrFinalSettlementController::class, 'statementPdf']);
+            Route::get('final-settlements/{settlement}/experience-letter/pdf', [HrFinalSettlementController::class, 'experienceLetterPdf']);
+        });
+        Route::middleware('permission:hr.manage|payroll.manage')->group(function () {
+            Route::post('final-settlements', [HrFinalSettlementController::class, 'store']);
+            Route::put('final-settlements/{settlement}', [HrFinalSettlementController::class, 'update']);
+            Route::post('final-settlements/clearances/{clearance}', [HrFinalSettlementController::class, 'updateClearance']);
+            Route::post('final-settlements/{settlement}/clear-all', [HrFinalSettlementController::class, 'clearAll']);
+            Route::post('final-settlements/{settlement}/cancel', [HrFinalSettlementController::class, 'cancel']);
+        });
+        Route::middleware('permission:payroll.manage')->group(function () {
+            Route::post('final-settlements/{settlement}/approve', [HrFinalSettlementController::class, 'approve']);
+            Route::post('final-settlements/{settlement}/disburse', [HrFinalSettlementController::class, 'disburse']);
         });
 
         Route::middleware('permission:hr.manage')->group(function () {

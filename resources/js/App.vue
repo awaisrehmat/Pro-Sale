@@ -57,6 +57,8 @@ const menuSections = [
                 icon: 'customer',
                 children: [
                     { key: 'hr-employees', label: 'Employee Details', to: '/hr/employees', permission: 'hr.view' },
+                    { key: 'hr-warnings', label: 'Warnings', to: '/hr/warnings', permission: 'hr.view' },
+                    { key: 'hr-evaluations', label: 'Performance Evaluations', to: '/hr/evaluations', permission: 'hr.view' },
                     {
                         key: 'hr-attendance-group',
                         label: 'Attendance',
@@ -76,6 +78,7 @@ const menuSections = [
                             { key: 'hr-leave-bal', label: 'Leave Balances', to: '/hr/leaves?tab=balances', permission: 'hr.leaves' },
                         ],
                     },
+                    { key: 'hr-settlements', label: 'Final Settlements', to: '/hr/final-settlements', permission: 'hr.view' },
                     { key: 'hr-org', label: 'Organization Chart', to: '/hr/org-chart', permission: 'hr.view' },
                     { key: 'hr-ess', label: 'My HR Portal', to: '/my-hr', permission: 'hr.ess' },
                 ],
@@ -276,6 +279,7 @@ const title = computed(() => {
         return true;
     });
     if (exact) return exact.label;
+    if (route.path === '/hr/evaluations' && route.query.tab === 'templates') return 'KPI Evaluation Templates';
     if (route.path.startsWith('/hr/employees/')) return 'Employee 360° Profile';
     return company.value.company_name;
 });

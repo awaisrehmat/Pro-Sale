@@ -1,7 +1,7 @@
 # Enterprise HR & Payroll Module — Architecture & Live Delivery Tracker
 
-> **Last Updated:** December 16, 2026  
-> **Completed Chunks:** 4 of 6 (Foundation + Attendance/Rosters + Enterprise Payroll + Leave Management)
+> **Last Updated:** December 21, 2026  
+> **Completed Chunks:** 5 of 6 (Foundation + Attendance/Rosters + Leave Management + Warnings & Evaluations + Enterprise Payroll + Exit Clearance & Final Settlement)
 
 Complete commercial-grade Human Resources & Payroll Suite integrated with the immutable double-entry General Ledger, automated progressive FBR tax slabs, attendance-to-payroll engine, 5-stage payroll approval pipeline, FPDF official documents, Employee Self-Service, Light/Dark mode, and cascading dropdowns throughout.
 
@@ -60,17 +60,32 @@ Complete commercial-grade Human Resources & Payroll Suite integrated with the im
 
 ---
 
-### [ ] Chunk 3B — Disciplinary Warnings & Performance Evaluations (`NEXT`)
-- **Disciplinary Warnings (`/hr/warnings`):** Auto-escalating warning sequence (`First Warning → Second Warning → Final / Termination Notice`), linked to `hr_warning_reasons`, employee acknowledgement tracking, and FPDF Official Warning Letter PDF.
-- **Performance Appraisals (`/hr/evaluations`):** Dynamic KPI Evaluation Form Builder (weighted competencies per Department/Designation), Appraisal Cycles, Self/Manager/HR scoring, grade calculation, and Employee Profile appraisal history tab.
+### [x] Chunk 3B — Disciplinary Warnings & Performance Evaluations (`DONE`)
+- **Migration:** `2026_12_21_000900_create_hr_warnings_and_performance_evaluations_tables.php`
+- **Disciplinary Warnings (`DisciplineAndEvaluationService`, `HrDisciplinePdfService`, `/hr/warnings`):**
+  - Auto-escalating warning sequence (`First Warning → Second Warning → Final / Termination Notice`) with live `escalation-preview` banner and optional manual override.
+  - Optional disciplinary fine auto-synced to `hr_payroll_adjustments` (`FINE` / `DEDUCTION`) in the active `PayrollSession`; revoking a warning cancels any unapplied payroll fine.
+  - Optional immediate employment termination on `FINAL_TERMINATION` (`TERMINATED` status + `hr_employee_status_logs` audit trail).
+  - Official FPDF **Warning Letter PDF**, 360° Employee Profile integration, and ESS (`/my-hr`) acknowledgement workflow.
+- **Performance Appraisals (`/hr/evaluations`, `/hr/evaluations?tab=templates`):**
+  - Dynamic 100%-weighted KPI Evaluation Template Builder (`TPL-GEN`, `TPL-MGR`, custom department templates).
+  - Interactive rating matrix with live weighted `%` score & automatic grade (`OUTSTANDING`, `EXCEEDS_EXPECTATIONS`, `MEETS_EXPECTATIONS`, `NEEDS_IMPROVEMENT`, `UNSATISFACTORY`), HR action recommendations, FPDF **Performance Appraisal Scorecard PDF**, 360° Profile tab, and ESS acknowledgement.
+- **Tests:** `tests/Feature/HrDisciplineAndEvaluationTest.php` (2/2 passing).
 
 ---
 
-### [ ] Chunk 5 — Resignation, Exit Clearance & Final Settlement (`PLANNED`)
-- **Exit Workflow (`/hr/final-settlements`):** Resignation / Termination initiation, notice-period tracking, Multi-Department Clearance Checklist (`IT`, `Finance`, `Admin`, `HOD`).
-- **Settlement Engine & GL Payout:** Tenure-based Gratuity + Unpaid Salary + Leave Encashment − Pending Loan Recovery − Notice Shortfall, Cash/Bank split GL payout (`AccountingPostingService`), FPDF **Final Settlement Statement** & **Experience Certificate** PDFs.
+### [x] Chunk 5 — Resignation, Exit Clearance & Final Settlement (`DONE`)
+- **Migration:** `2026_12_21_001000_create_hr_final_settlements_and_clearances_tables.php`
+- **Exit & Clearance Engine (`FinalSettlementService`, `/hr/final-settlements`):**
+  - Resignation / Termination / Contract End / Retirement initiation with notice-period & shortfall calculator (plus optional shortfall waiver).
+  - Auto-seeded **4-Department Exit Clearance Checklist** (`HOD`, `IT`, `ADMIN`, `FINANCE`) with unreturned-asset deduction sync; blocks Finance Approval (`422`) until all 4 gates are `CLEARED` or `WAIVED`.
+- **Settlement Calculator, Loan Recovery & Split Bank/Cash GL Payout:**
+  - Tenure-based Gratuity honoring `hr_configurations.gratuity_start_days` + Unpaid Salary Days + Encashable Leave Balance − Active Loan/Advance FIFO Recovery (`EmployeeLoanRepayment` `SETTLEMENT` rows) − Notice Shortfall − Withholding Tax − Asset Deductions.
+  - Posts balanced Accrual GL (`DR SALARIES_EXPENSE / CR TAX_PAYABLE + CR EMPLOYEE_LOANS_RECEIVABLE + CR NET_SALARY_PAYABLE`), transitions employee to `RESIGNED`/`TERMINATED` (`hr_employee_status_logs`), and posts Split Bank + Cash Disbursement GL (`DR NET_SALARY_PAYABLE / CR BANK_MAIN + CR CASH_MAIN`) maintaining 100% `LedgerReconciliationService` health.
+  - Official FPDF **Final Settlement & Clearance Statement** and **Experience & Relieving Certificate** (`HrFinalSettlementPdfService`), integrated into 360° Profile and ESS (`/my-hr`).
+- **Tests:** `tests/Feature/HrFinalSettlementTest.php` (1/1 passing, 45 assertions).
 
 ---
 
-### [ ] Chunk 6 — HR & Payroll Reports Hub (`PLANNED`)
+### [ ] Chunk 6 — HR & Payroll Reports Hub (`NEXT`)
 - **Executive Reports Suite (`/hr/reports`):** 12+ filterable, printable, CSV-exportable reports — Employee Directory, New Hires, Attrition/Turnover, Department HODs, Daily/Monthly/Absent/Payroll Attendance Sheets, Leave Balances & History Ledger, Employee Loan Ledger, Company Salary Sheet, Bank Transfer Advice, and Cash Distribution Sheet.
