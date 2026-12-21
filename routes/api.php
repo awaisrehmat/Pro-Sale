@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\{
     ProcurementWorkflowController,
     ProductCategoryController,
     ProductController,
+    SalesReportController,
     SalesWorkflowController,
     TransactionController,
     UnitOfMeasurementController,
@@ -120,6 +121,9 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('returns', [SalesWorkflowController::class, 'indexReturns']);
             Route::get('returns/sources', [SalesWorkflowController::class, 'returnableSales']);
             Route::get('returns/{salesReturn}/pdf', [SalesWorkflowController::class, 'returnPdf']);
+            Route::get('reports/meta', [SalesReportController::class, 'meta']);
+            Route::get('reports/{reportKey}', [SalesReportController::class, 'show']);
+            Route::get('reports/{reportKey}/csv', [SalesReportController::class, 'exportCsv']);
         });
     });
     Route::middleware('permission:sales.create')->prefix('sales-workflow')->group(function () {

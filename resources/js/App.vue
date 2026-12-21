@@ -180,6 +180,7 @@ const menuSections = [
                     { key: 'sales-receipts', label: 'Receipt Vouchers', to: '/receipt-vouchers', permission: 'payments.view' },
                 ],
             },
+            { key: 'sales-reports', label: 'Sales Reports', icon: 'report', to: '/sales/reports', permission: 'sales.view' },
             { key: 'biz-reports', label: 'Business Reports', icon: 'report', to: '/reports', permission: 'reports.view' },
         ],
     },

@@ -41,5 +41,14 @@ flowchart LR
 - **Sales Returns (`/sales/returns`):** Return sold items against posted `Sale` invoices with optional restock toggle (restocks saleable items at exact original invoice `unit_cost`, skips restock for damaged items), balanced double-entry GL Credit Note (`DR SALES_REVENUE + DR TAX_PAYABLE / CR SALES_DISCOUNT + CR AR_CONTROL|CASH_MAIN|BANK_MAIN` + `DR INVENTORY_ASSET / CR COGS_EXPENSE`), `sales.due_amount` & `payment_status` updates, paid-amount guard for direct Cash/Bank refunds, immutable mirror reversals, and official FPDF **Customer Credit Note PDF**.
 - **Tests:** `tests/Feature/SalesReturnsCreditNotesTest.php` (1/1 passing, 30 assertions).
 
-### [ ] Chunk S3 — Sales & Receivables Executive Reports Hub (`NEXT`)
-- **10 Executive Reports (`/sales/reports`):** Sales Register & Gross Margin, Customer AR Aging (`Current / 1–30 / 31–60 / 60+`), Product Profitability & COGS, Customer Spend & Collection Scorecard, Quotation Conversion Funnel, Open Sales Orders & Pending Dispatch, Sales Returns / Credit Notes Ledger, Salesperson Performance, Daily Collection Register, and Tax Collected Summary — with print layout and formula-safe CSV export.
+### [x] Chunk S3 — Sales & Receivables Executive Reports Hub (`DONE`)
+- **10 Executive Reports (`/sales/reports`) across 3 Categories (`SalesReportService`, `SalesReportController`, `SalesReports.vue`):**
+  - *Revenue:* Sales Register & Gross Margin, Product Profitability & COGS Analysis, Salesperson Performance Scorecard, Sales Tax / GST Collected Summary.
+  - *Receivables:* Customer AR Aging (`Current / 1-30 / 31-60 / 60+ Days`), Customer Revenue & Collection Scorecard, Customer Receipt Collections Register, Sales Returns & Customer Credit Notes Ledger.
+  - *Pipeline:* Sales Quotation Conversion Funnel, Open Sales Orders & Pending Dispatch.
+- **Exports & Print:** Dynamic per-report filters, executive summary KPIs, `@media print` layout, and server-side **formula-safe CSV export** (UTF-8 BOM + injection neutralization).
+- **Tests:** `tests/Feature/SalesReportsHubTest.php` (1/1 passing, 54 assertions).
+
+---
+
+> **Enterprise Sales, Receivables & CRM Suite Status:** **3 of 3 Chunks DONE (100% Complete)**.
