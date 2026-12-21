@@ -16,6 +16,12 @@
 - **Sub-Ledger & Reconciliation Control Center (`/accounting/subledgers`):**
   - 1:1 Control Account vs Party Sub-Ledger explorer across **Customer AR (`AR_CONTROL`)**, **Vendor AP (`AP_CONTROL`)**, **GRNI Clearing (`GRNI_CLEARING`)**, **Employee Loans (`EMPLOYEE_LOANS_RECEIVABLE`)**, and **Net Salary Payable (`NET_SALARY_PAYABLE`)** with party-level running ledger drill-down and live SHA-256 Hash Chain / Zero-Sum Audit panel.
 
-### [ ] Chunk A2 — Bank Reconciliation & Admin Activity Audit Logs (`NEXT`)
-- **Bank & Cash Reconciliation (`/accounting/bank-reconciliation`):** Match GL Bank/Cash ledger entries against external bank statements, track cleared vs uncleared deposits/cheques, compute Book-to-Bank bridge variance, and finalize monthly reconciliation snapshots.
-- **Enterprise Activity & Audit Logs (`/admin/activity-logs`):** Unified searchable audit trail across GL postings, reversals, fiscal period locks, HR/Payroll approvals, Procurement & Sales documents, and user administration.
+### [x] Chunk A2 — Bank Reconciliation & Admin Activity Audit Logs (`DONE`)
+- **Migration:** `2026_12_21_001600_create_bank_reconciliations_and_activity_logs_tables.php` (`bank_reconciliations`, `bank_reconciliation_items` with unique `ledger_entry_id` protection preserving GL immutability, and `system_activity_logs`).
+- **Bank & Cash Reconciliation (`/accounting/bank-reconciliation`):** Match GL Bank/Cash entries against external bank statements without mutating `ledger_entries`, live Book-to-Bank bridge variance, strict zero-difference (`difference_minor === 0`) finalization guard, reconciliation history, and official FPDF **Bank & Cash Reconciliation Statement PDF**.
+- **Enterprise Activity & Audit Logs (`/admin/activity-logs`):** Unified chronological audit feed aggregating explicit `system_activity_logs` + immutable GL journals/reversals, Procurement, Sales, and HRMS/Payroll activity with module/user/date/search filters and formula-safe CSV export.
+- **Tests:** `tests/Feature/BankReconciliationAndActivityLogsTest.php` (1/1 passing, 27 assertions).
+
+---
+
+> **Enterprise Accounts, Financial Statements & Governance Suite Status:** **2 of 2 Chunks DONE (100% Complete)**.

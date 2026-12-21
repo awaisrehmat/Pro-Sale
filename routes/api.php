@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Api\{
     AccountingExecutiveController,
+    ActivityLogController,
     AuthController,
+    BankReconciliationController,
     ChartOfAccountsController,
     CompanyAdministrationController,
     CompanySettingsController,
@@ -189,6 +191,10 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::post('/', [UserAdministrationController::class, 'store']);
         Route::put('{user}', [UserAdministrationController::class, 'update']);
     });
+    Route::middleware('permission:users.manage')->group(function () {
+        Route::get('activity-logs', [ActivityLogController::class, 'index']);
+        Route::get('activity-logs/csv', [ActivityLogController::class, 'exportCsv']);
+    });
 
     Route::get('company-settings', [CompanySettingsController::class, 'show'])->middleware('permission:settings.manage');
     Route::put('company-settings', [CompanySettingsController::class, 'update'])->middleware('permission:settings.manage');
@@ -242,7 +248,12 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('subledgers/{controlKey}', [AccountingExecutiveController::class, 'subledgerSummary']);
             Route::get('subledgers/{controlKey}/{partyId}', [AccountingExecutiveController::class, 'subledgerPartyEntries']);
             Route::get('reconciliation', [GeneralLedgerController::class, 'reconciliation']);
+            Route::get('bank-reconciliations/accounts', [BankReconciliationController::class, 'accounts']);
+            Route::get('bank-reconciliations/workspace', [BankReconciliationController::class, 'workspace']);
+            Route::get('bank-reconciliations/{bankReconciliation}/pdf', [BankReconciliationController::class, 'pdf']);
         });
+        Route::post('bank-reconciliations/draft', [BankReconciliationController::class, 'saveDraft'])->middleware('permission:gl.manual_journal');
+        Route::post('bank-reconciliations/{bankReconciliation}/finalize', [BankReconciliationController::class, 'finalize'])->middleware('permission:gl.manual_journal');
         Route::post('journals', [GeneralLedgerController::class, 'postManualJournal'])->middleware('permission:gl.manual_journal');
         Route::post('transactions/{transaction}/reverse', [GeneralLedgerController::class, 'reverse'])->middleware('permission:gl.reverse');
     });

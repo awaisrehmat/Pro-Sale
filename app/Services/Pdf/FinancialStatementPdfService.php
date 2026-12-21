@@ -2,7 +2,7 @@
 
 namespace App\Services\Pdf;
 
-use App\Models\{Setting, Transaction};
+use App\Models\{BankReconciliation, Setting, Transaction};
 use FPDF;
 
 class FinancialStatementPdfService
@@ -238,6 +238,77 @@ class FinancialStatementPdfService
         $pdf->Cell(27, 8, number_format($tx->total_credit_minor / 100, 2).' ', 1, 1, 'R', true);
 
         $this->renderSignatures($pdf, 'Prepared By', 'Verified By (Audit)', 'Approved By (CFO)');
+
+        return $pdf->Output('S');
+    }
+
+    public function bankReconciliationPdf(BankReconciliation $rec): string
+    {
+        $rec->loadMissing(['account:id,account_code,name', 'creator:id,name', 'finalizer:id,name', 'items.ledgerEntry.transaction:id,journal_number,description']);
+        $company = Setting::company();
+        $currency = strtoupper((string) ($company['currency'] ?: 'PKR'));
+
+        $pdf = $this->makePdf($company, 'Bank Reconciliation - '.$rec->reconciliation_number);
+        $this->renderHeader(
+            $pdf,
+            $company,
+            'BANK & CASH RECONCILIATION STATEMENT',
+            'Ref #: '.$rec->reconciliation_number,
+            'Statement Date: '.($rec->statement_date?->format('d M Y') ?? 'N/A')
+        );
+
+        $pdf->SetDrawColor(224, 228, 236);
+        $metaRows = [
+            ['Bank / Cash Account', ($rec->account?->account_code ?? '').' - '.($rec->account?->name ?? 'Account'), 'Status', $rec->status],
+            ['Prepared By', $rec->creator?->name ?? 'System', 'Finalized By', $rec->finalizer?->name ?? 'Pending'],
+        ];
+        foreach ($metaRows as [$l1, $v1, $l2, $v2]) {
+            $pdf->SetFillColor(247, 249, 252);
+            $pdf->SetFont('Arial', 'B', 8.5);
+            $pdf->SetTextColor(71, 84, 103);
+            $pdf->Cell(34, 7, ' '.$this->text($l1), 1, 0, 'L', true);
+            $pdf->SetFillColor(255, 255, 255);
+            $pdf->SetFont('Arial', '', 8.5);
+            $pdf->SetTextColor(16, 24, 40);
+            $pdf->Cell(55, 7, ' '.$this->text($this->shorten($v1, 30)), 1, 0, 'L', true);
+            $pdf->SetFillColor(247, 249, 252);
+            $pdf->SetFont('Arial', 'B', 8.5);
+            $pdf->SetTextColor(71, 84, 103);
+            $pdf->Cell(34, 7, ' '.$this->text($l2), 1, 0, 'L', true);
+            $pdf->SetFillColor(255, 255, 255);
+            $pdf->SetFont('Arial', '', 8.5);
+            $pdf->SetTextColor(16, 24, 40);
+            $pdf->Cell(51, 7, ' '.$this->text($this->shorten($v2, 28)), 1, 1, 'L', true);
+        }
+
+        $pdf->Ln(6);
+        $bridgeRows = [
+            ['GL Book Balance as of Statement Date', $rec->book_balance_minor],
+            ['Less: Unpresented Deposits (In Transit)', -$rec->unreconciled_deposits_minor],
+            ['Add: Unpresented Cheques / Payments', $rec->unreconciled_payments_minor],
+            ['Reconciled Cleared GL Balance', $rec->cleared_balance_minor],
+            ['External Bank Statement Closing Balance', $rec->statement_closing_minor],
+        ];
+        $pdf->SetFillColor(238, 242, 255);
+        $pdf->SetFont('Arial', 'B', 8.5);
+        $pdf->SetTextColor(49, 46, 129);
+        $pdf->Cell(134, 7, '  Reconciliation Bridge Summary', 1, 0, 'L', true);
+        $pdf->Cell(40, 7, ' Amount ('.$currency.') ', 1, 1, 'R', true);
+
+        $pdf->SetFont('Arial', '', 8.5);
+        $pdf->SetTextColor(30, 36, 51);
+        foreach ($bridgeRows as [$label, $minor]) {
+            $pdf->Cell(134, 6.8, '  '.$this->text($label), 1, 0, 'L');
+            $pdf->Cell(40, 6.8, number_format($minor / 100, 2).' ', 1, 1, 'R');
+        }
+
+        $pdf->SetFillColor($rec->difference_minor === 0 ? 6 : 153, $rec->difference_minor === 0 ? 95 : 27, $rec->difference_minor === 0 ? 70 : 27);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetFont('Arial', 'B', 9.5);
+        $pdf->Cell(134, 8, '  RECONCILIATION DIFFERENCE', 1, 0, 'L', true);
+        $pdf->Cell(40, 8, $currency.' '.number_format($rec->difference_minor / 100, 2).' ', 1, 1, 'R', true);
+
+        $this->renderSignatures($pdf, 'Prepared By (Treasury)', 'Checked By (Accounts)', 'Approved By (CFO)');
 
         return $pdf->Output('S');
     }

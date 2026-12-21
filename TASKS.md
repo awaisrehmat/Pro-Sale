@@ -59,7 +59,7 @@
 ## Phase 4D: Enterprise Accounts, Financial Statements & Governance Suite (See [`ACCOUNTING_MODULE_PLAN.md`](./ACCOUNTING_MODULE_PLAN.md))
 
 - [x] **Chunk A1 — Finance Executive Dashboard, Statutory Financial Statements & Sub-Ledger Control Center:** Finance Executive Dashboard (`/accounting/dashboard`), Statutory Statements Suite (`/accounting/statements`: Trial Balance, P&L, Balance Sheet, Direct Cash Flow + official FPDFs & CSVs + Journal Voucher PDF), and 5-Control Sub-Ledger & SHA-256 Audit Center (`/accounting/subledgers`)
-- [ ] **Chunk A2 — Bank Reconciliation & Admin Activity Audit Logs**
+- [x] **Chunk A2 — Bank Reconciliation & Admin Activity Audit Logs:** Bank & Cash statement matching without mutating immutable GL entries, zero-difference finalization & FPDF Reconciliation Statement (`/accounting/bank-reconciliation`), plus unified cross-module Activity & Audit Logs with CSV export (`/admin/activity-logs`)
 
 ## Phase 5: Commercial UI/UX, Branding & Polish
 
@@ -74,4 +74,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **80/80 tests passing (1,261 assertions)** across 26 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **81/81 tests passing (1,288 assertions)** across 27 Feature test suites + Live MySQL 8.4 verification

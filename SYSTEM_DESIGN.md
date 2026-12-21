@@ -182,7 +182,7 @@ flowchart LR
 
 ---
 
-## 6. Database Schema & Migrations Inventory (34 Migrations)
+## 6. Database Schema & Migrations Inventory (35 Migrations)
 
 | Migration | Tables / Scope |
 |---|---|
@@ -206,6 +206,7 @@ flowchart LR
 | `2026_12_21_001300` | `purchase_returns`, `purchase_return_items`, `material_issuances`, `material_issuance_items`, `material_issuance_returns`, `material_issuance_return_items`, `receiving_order_items.returned_qty`, `vendor_invoices.returned_minor`, `vendor_invoice_items.returned_qty` |
 | `2026_12_21_001400` | `sales_quotations`, `sales_quotation_items`, `sales_orders`, `sales_order_items`, `sales.{sales_order_id, sales_quotation_id}` |
 | `2026_12_21_001500` | `sales_returns`, `sales_return_items`, `sales.returned_amount`, `sale_items.returned_qty` |
+| `2026_12_21_001600` | `bank_reconciliations`, `bank_reconciliation_items`, `system_activity_logs` |
 
 ---
 
@@ -214,8 +215,8 @@ flowchart LR
 All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company', 'financial-year']` and fine-grained Spatie `permission:*` middleware (see [routes/api.php](file:///var/www/projects/Pro-Sale/routes/api.php)):
 
 - **Public:** `POST /login` (throttled), `GET /company-profile`
-- **Session & Tenancy:** `POST /logout`, `GET /user`, `GET|POST|PUT /companies`, `GET|PUT /company-settings`, `POST|DELETE /company-settings/logo`, `GET|POST|PUT /users`, `GET /users/roles`
-- **Accounting & GL:** `GET|POST|PUT /chart-of-accounts`, `GET /posting-rules`, `GET /fiscal-periods`, `POST /fiscal-periods/{id}/{soft-close|reopen|lock}`, `GET /financial-years` (+ `preview`, `openings`, `close`), `GET /gl/{dashboard|transactions|transactions/{id}/pdf|trial-balance|account-ledger/{id}|income-statement|balance-sheet|cash-flow|statements/{type}/pdf|statements/{type}/csv|subledgers/{controlKey}|subledgers/{controlKey}/{partyId}|reconciliation}`, `POST /gl/journals`, `POST /gl/transactions/{id}/reverse`
+- **Session & Tenancy:** `POST /logout`, `GET /user`, `GET|POST|PUT /companies`, `GET|PUT /company-settings`, `POST|DELETE /company-settings/logo`, `GET|POST|PUT /users`, `GET /users/roles`, `GET /activity-logs`, `GET /activity-logs/csv`
+- **Accounting & GL:** `GET|POST|PUT /chart-of-accounts`, `GET /posting-rules`, `GET /fiscal-periods`, `POST /fiscal-periods/{id}/{soft-close|reopen|lock}`, `GET /financial-years` (+ `preview`, `openings`, `close`), `GET /gl/{dashboard|transactions|transactions/{id}/pdf|trial-balance|account-ledger/{id}|income-statement|balance-sheet|cash-flow|statements/{type}/pdf|statements/{type}/csv|subledgers/{controlKey}|subledgers/{controlKey}/{partyId}|bank-reconciliations/accounts|bank-reconciliations/workspace|bank-reconciliations/{id}/pdf|reconciliation}`, `POST /gl/{journals|bank-reconciliations/draft|bank-reconciliations/{id}/finalize|transactions/{id}/reverse}`
 - **HRMS Foundation & ESS:** `GET /hr/dashboard`, `GET /hr/org-chart`, `GET /hr/settings/overview`, `PUT /hr/settings/configuration`, CRUD under `/hr/settings/{departments|designations|locations|shifts|holidays|leave-types|warning-reasons|tax-slabs|biometric-devices}`, `GET|POST|PUT /hr/employees`, `POST /hr/employees/{id}/{status|photo|qualifications|experiences|documents}`, `GET /hr/employees/{id}/certificate/pdf`, `GET /hr/me`, `GET /hr/me/{attendance|leaves|payslips/{item}/pdf}`, `POST /hr/me/{time-adjustments|leaves}`
 - **Attendance & Rosters:** CRUD `/hr/rosters`, `/hr/rosters/enrollments{/bulk}`, `/hr/grace-periods{/bulk}`, `GET /hr/attendance`, `POST /hr/attendance/{mark|generate|import-csv|sync-biotime}`, `GET|POST /hr/time-adjustments`, `POST /hr/time-adjustments/{id}/decide`, `GET /hr/overtime`, `POST /hr/overtime/{id}/decide`
 - **Leave Management:** `GET|POST /hr/leaves`, `POST /hr/leaves/{id}/{cancel|decide}`, `GET /hr/leave-balances`, `GET /hr/employees/{id}/leave-balances`, `POST /hr/leave-balances/{allocate|assign}`
@@ -255,6 +256,7 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 | [SalesReturnsCreditNotesTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/SalesReturnsCreditNotesTest.php) | Sales Returns & Customer Credit Notes (`AR_CREDIT`, `CASH_REFUND`, `BANK_REFUND`), pro-rata header discount & tax reversal, restock vs damaged non-restock COGS handling, paid-amount refund guard, mirror reversals, official FPDF Customer Credit Note PDF, and 100% `LedgerReconciliationService` health |
 | [SalesReportsHubTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/SalesReportsHubTest.php) | All 10 Sales & Receivables executive reports across Revenue, Receivables, and Pipeline, Pending Order dispatch invariants, UTF-8 BOM formula-safe CSV injection neutralization, and unknown report key validation |
 | [AccountingExecutiveSuiteTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/AccountingExecutiveSuiteTest.php) | Finance Executive Dashboard, Direct Cash Flow Statement reconciliation, official FPDF & CSV exports for Trial Balance / P&L / Balance Sheet / Cash Flow + Journal Voucher PDF, and 1:1 Sub-Ledger reconciliation & party drill-down across Customer AR, Vendor AP, GRNI, Employee Loans, and Net Salary Payable |
+| [BankReconciliationAndActivityLogsTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/BankReconciliationAndActivityLogsTest.php) | Bank & Cash reconciliation draft matching, zero-difference finalization guard, prior-cleared rollover, official FPDF Bank Reconciliation Statement, unified Enterprise Activity & Audit Logs feed + CSV export, and 100% immutable GL health |
 | [InventoryFlowTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/InventoryFlowTest.php) | Purchases, sales, weighted-average cost, negative-stock prevention, cancellations |
 | [ProductionReadinessTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/ProductionReadinessTest.php) | Multi-company isolation, fiscal year close/carry-forward, RBAC, public profile safety |
 

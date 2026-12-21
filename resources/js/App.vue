@@ -195,6 +195,7 @@ const menuSections = [
                 children: [
                     { key: 'acc-gl', label: 'General Ledger', to: '/general-ledger', permission: 'gl.view' },
                     { key: 'acc-coa', label: 'Chart of Accounts', to: '/chart-of-accounts', permission: 'gl.view' },
+                    { key: 'acc-bank-rec', label: 'Bank Reconciliation', to: '/accounting/bank-reconciliation', permission: 'gl.view' },
                     { key: 'acc-exp', label: 'Expenses', to: '/expenses', permission: 'expenses.view' },
                 ],
             },
@@ -236,6 +237,7 @@ const menuSections = [
                 icon: 'shield',
                 children: [
                     { key: 'adm-users', label: 'User Administration', to: '/users', permission: 'users.manage' },
+                    { key: 'adm-activity', label: 'Activity Logs', to: '/admin/activity-logs', permission: 'users.manage' },
                     { key: 'adm-company', label: 'Company Settings', to: '/company-settings', permission: 'settings.manage' },
                     { key: 'adm-companies', label: 'Companies', to: '/companies', permission: 'companies.manage' },
                 ],
