@@ -48,7 +48,7 @@
 - [x] **Chunk P1 — Procurement Dashboard, Demand/Purchase Requisitions & L1 Comparative Quotations:** Executive Procurement Dashboard (6 KPIs, 5-stage pipeline, low-stock reorder watchlist), `GOODS`/`ASSETS`/`SERVICES` Requisitions with HOD → Procurement approvals & multi-PR merge, Competing Vendor Quotations with L1 Comparative Matrix, One-Click Award → PO conversion, FPDF Requisition & Comparative Statement PDFs
 - [x] **Chunk P2 — Upgraded 3-Way Match Workspace (`PO → GRN → Vendor Invoice → Payment`) & Official FPDFs:** Modernized `/procurement` workspace with 4 KPI cards, supplier/status/search filters, direct PR-to-PO import, live line-by-line PPV variance preview, 3-Way Document Inspector, and official FPDF Purchase Order, GRN Receiving Slip, and Vendor Invoice Verification PDFs
 - [x] **Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns:** GRN & Vendor Invoice Returns with atomic stock/AP/GRNI/PPV GL adjustments & mirror reversals (`/procurement/returns`), Departmental/Employee Store Material Issuances & Unused Material Returns (`/procurement/issuances`), and official FPDF Debit Note, Gate Pass, and Material Return Slip PDFs
-- [ ] **Chunk P4 — Procurement & Inventory Executive Reports Hub (12+ Reports)**
+- [x] **Chunk P4 — Procurement & Inventory Executive Reports Hub (12 Reports):** 12 filterable executive reports across Sourcing, Purchasing, Payables, and Inventory (`/procurement/reports`) with summary KPIs, print layout, and server-side formula-safe CSV export
 
 ## Phase 5: Commercial UI/UX, Branding & Polish
 
@@ -63,4 +63,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **75/75 tests passing (1,023 assertions)** across 21 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **76/76 tests passing (1,094 assertions)** across 22 Feature test suites + Live MySQL 8.4 verification

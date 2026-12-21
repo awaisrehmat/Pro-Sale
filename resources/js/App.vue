@@ -154,6 +154,13 @@ const menuSections = [
                     { key: 'adm-products', label: 'Product Settings', to: '/product-settings', permission: 'settings.manage' },
                 ],
             },
+            {
+                key: 'proc-reports',
+                label: 'Procurement Reports',
+                icon: 'report',
+                to: '/procurement/reports',
+                permission: 'procurement.manage',
+            },
         ],
     },
     {

@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\{
     PayrollSessionController,
     PdfController,
     ProcurementController,
+    ProcurementReportController,
     ProcurementStoreController,
     ProcurementWorkflowController,
     ProductCategoryController,
@@ -240,6 +241,11 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('issuances/{materialIssuance}/pdf', [ProcurementStoreController::class, 'issuancePdf']);
             Route::get('issuance-returns', [ProcurementStoreController::class, 'indexIssuanceReturns']);
             Route::get('issuance-returns/{materialIssuanceReturn}/pdf', [ProcurementStoreController::class, 'issuanceReturnPdf']);
+
+            // Procurement & Inventory Executive Reports Hub
+            Route::get('reports/meta', [ProcurementReportController::class, 'meta']);
+            Route::get('reports/{reportKey}', [ProcurementReportController::class, 'show']);
+            Route::get('reports/{reportKey}/csv', [ProcurementReportController::class, 'exportCsv']);
         });
 
         Route::get('purchase-orders', [ProcurementController::class, 'purchaseOrders']);

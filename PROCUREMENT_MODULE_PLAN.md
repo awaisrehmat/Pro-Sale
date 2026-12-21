@@ -57,5 +57,15 @@ flowchart LR
   - Unused material **Issuance Returns** back to store (`DR INVENTORY_ASSET / CR OPERATING_EXPENSE_DEFAULT`), issuance reversal guards, and official FPDF **Material Issuance Gate Pass** & **Material Return Slip** PDFs.
 - **Tests:** `tests/Feature/ProcurementReturnsAndIssuancesTest.php` (2/2 passing, 51 assertions).
 
-### [ ] Chunk P4 — Procurement & Inventory Reports Hub (`NEXT`)
-- **12+ Executive Reports (`/procurement/reports`):** Demand Tracking, Comparative Quotations Log, Purchase Order Register & Pending Deliveries, GRN & Open GRNI Aging, Purchase Returns Ledger, Vendor Balances & Unpaid AP Aging, Material Issuances & Returns, Inventory Valuation & Low-Stock Reorder Sheet — with print layout and formula-safe CSV export.
+### [x] Chunk P4 — Procurement & Inventory Reports Hub (`DONE`)
+- **12 Executive Reports (`/procurement/reports`) across 4 Categories (`ProcurementReportService`, `ProcurementReportController`, `ProcurementReports.vue`):**
+  - *Sourcing:* Demand & Purchase Requisition Tracking, Vendor Quotations & L1 Bid Log, Supplier Spend & Procurement Scorecard.
+  - *Purchasing:* Purchase Order Register, Pending PO Deliveries & Backorders, Goods Receipts (GRN) & Open GRNI Aging (`0-30 / 31-60 / 60+` buckets).
+  - *Payables:* Vendor Invoices & Unpaid AP Aging, Purchase Price Variance (PPV) Analysis, Purchase Returns & Vendor Debit Notes Ledger.
+  - *Inventory:* Store Material Issuances & Consumption, Store Material Issuance Returns, Inventory Valuation & Low-Stock Reorder Sheet.
+- **Exports & Print:** Dynamic per-report filters, executive summary KPI strip, `@media print` clean print layout, and server-side **formula-safe CSV export** (UTF-8 BOM + spreadsheet injection neutralization).
+- **Tests:** `tests/Feature/ProcurementReportsHubTest.php` (1/1 passing, 71 assertions).
+
+---
+
+> **Procurement & Store Management Suite Status:** **4 of 4 Chunks DONE (100% Complete)**.
