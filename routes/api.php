@@ -228,13 +228,16 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::get('purchase-orders', [ProcurementController::class, 'purchaseOrders']);
         Route::post('purchase-orders', [ProcurementController::class, 'createPurchaseOrder']);
         Route::post('purchase-orders/{purchaseOrder}/approve', [ProcurementController::class, 'approvePurchaseOrder']);
+        Route::get('purchase-orders/{purchaseOrder}/pdf', [ProcurementController::class, 'purchaseOrderPdf']);
         Route::get('receiving-orders', [ProcurementController::class, 'receivingOrders']);
         Route::post('receiving-orders', [ProcurementController::class, 'postReceivingOrder']);
         Route::post('receiving-orders/{receivingOrder}/reverse', [ProcurementController::class, 'reverseReceivingOrder']);
+        Route::get('receiving-orders/{receivingOrder}/pdf', [ProcurementController::class, 'receivingOrderPdf']);
         Route::get('vendor-invoices', [ProcurementController::class, 'vendorInvoices']);
         Route::post('vendor-invoices', [ProcurementController::class, 'verifyVendorInvoice']);
         Route::post('vendor-invoices/{vendorInvoice}/pay', [ProcurementController::class, 'payVendorInvoice']);
         Route::post('vendor-invoices/{vendorInvoice}/reverse', [ProcurementController::class, 'reverseVendorInvoice']);
+        Route::get('vendor-invoices/{vendorInvoice}/pdf', [ProcurementController::class, 'vendorInvoicePdf']);
     });
 
     // HR & Employee Lifecycle

@@ -3,7 +3,7 @@
 namespace App\Domain\Procurement\Services;
 
 use App\Domain\Accounting\ValueObjects\Money;
-use App\Models\{Product, PurchaseOrder, Supplier};
+use App\Models\{Product, PurchaseOrder, PurchaseRequisition, Supplier};
 use App\Services\FinancialYearService;
 use App\Support\Numbers;
 use Illuminate\Support\Facades\DB;
@@ -41,11 +41,20 @@ class PurchaseOrderService
                 ];
             }
 
+            $pr = null;
+            if (! empty($data['purchase_requisition_id'])) {
+                $pr = PurchaseRequisition::query()->lockForUpdate()->findOrFail($data['purchase_requisition_id']);
+                if ($pr->status !== 'APPROVED') {
+                    throw ValidationException::withMessages(['purchase_requisition_id' => 'Only an APPROVED requisition can be converted directly into a Purchase Order.']);
+                }
+            }
+
             $po = PurchaseOrder::create([
                 'po_number' => Numbers::next('PORD', $data['order_date']),
                 'order_date' => $data['order_date'],
                 'expected_date' => $data['expected_date'] ?? null,
                 'supplier_id' => $data['supplier_id'],
+                'purchase_requisition_id' => $pr?->id,
                 'status' => 'DRAFT',
                 'total_minor' => $totalMinor,
                 'notes' => $data['notes'] ?? null,
@@ -56,7 +65,11 @@ class PurchaseOrderService
                 $po->items()->create($line);
             }
 
-            return $po->load('supplier', 'items.product');
+            if ($pr) {
+                $pr->update(['status' => 'CONVERTED']);
+            }
+
+            return $po->load('supplier', 'requisition:id,requisition_number', 'items.product');
         });
     }
 

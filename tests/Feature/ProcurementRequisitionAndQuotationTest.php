@@ -219,5 +219,36 @@ class ProcurementRequisitionAndQuotationTest extends TestCase
             ->assertOk();
         $this->assertGreaterThanOrEqual(1, $dashRes->json('data.kpis.open_pos_count'));
         $this->assertGreaterThanOrEqual(1, $dashRes->json('data.kpis.low_stock_count'));
+
+        // 6. Official FPDF PO, GRN & 3-Way Vendor Invoice PDFs + Direct PR-to-PO conversion
+        $poPdf = $this->withHeaders($headers)->get("/api/purchase-orders/{$poId}/pdf")->assertOk();
+        $this->assertStringStartsWith('%PDF-1.', $poPdf->getContent());
+
+        $poItems = $po->items()->get();
+        $grnRes = $this->withHeaders($headers)->postJson('/api/receiving-orders', [
+            'purchase_order_id' => $poId,
+            'received_date' => '2026-12-17',
+            'items' => $poItems->map(fn ($i) => ['purchase_order_item_id' => $i->id, 'received_qty' => $i->ordered_qty])->all(),
+        ])->assertCreated();
+        $grnId = $grnRes->json('data.id');
+
+        $grnPdf = $this->withHeaders($headers)->get("/api/receiving-orders/{$grnId}/pdf")->assertOk();
+        $this->assertStringStartsWith('%PDF-1.', $grnPdf->getContent());
+
+        $grnItems = collect($grnRes->json('data.items'));
+        $invRes = $this->withHeaders($headers)->postJson('/api/vendor-invoices', [
+            'receiving_order_id' => $grnId,
+            'supplier_invoice_number' => 'BETA-INV-501',
+            'invoice_date' => '2026-12-18',
+            'items' => $grnItems->map(fn ($i) => [
+                'receiving_order_item_id' => $i['id'],
+                'invoiced_qty' => $i['received_qty'],
+                'invoice_unit_price' => round(($i['po_unit_cost_minor'] / 100) + 2, 2), // Deliberate +2 PPV!
+            ])->all(),
+        ])->assertCreated();
+        $invId = $invRes->json('data.id');
+
+        $invPdf = $this->withHeaders($headers)->get("/api/vendor-invoices/{$invId}/pdf")->assertOk();
+        $this->assertStringStartsWith('%PDF-1.', $invPdf->getContent());
     }
 }

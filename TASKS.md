@@ -46,7 +46,7 @@
 ## Phase 4B: Enterprise Procurement & Store Management Suite (See [`PROCUREMENT_MODULE_PLAN.md`](./PROCUREMENT_MODULE_PLAN.md))
 
 - [x] **Chunk P1 — Procurement Dashboard, Demand/Purchase Requisitions & L1 Comparative Quotations:** Executive Procurement Dashboard (6 KPIs, 5-stage pipeline, low-stock reorder watchlist), `GOODS`/`ASSETS`/`SERVICES` Requisitions with HOD → Procurement approvals & multi-PR merge, Competing Vendor Quotations with L1 Comparative Matrix, One-Click Award → PO conversion, FPDF Requisition & Comparative Statement PDFs
-- [ ] **Chunk P2 — Upgraded 3-Way Match Workspace (`PO → GRN → Vendor Invoice → Payment`) & Official FPDFs**
+- [x] **Chunk P2 — Upgraded 3-Way Match Workspace (`PO → GRN → Vendor Invoice → Payment`) & Official FPDFs:** Modernized `/procurement` workspace with 4 KPI cards, supplier/status/search filters, direct PR-to-PO import, live line-by-line PPV variance preview, 3-Way Document Inspector, and official FPDF Purchase Order, GRN Receiving Slip, and Vendor Invoice Verification PDFs
 - [ ] **Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns**
 - [ ] **Chunk P4 — Procurement & Inventory Executive Reports Hub (12+ Reports)**
 
@@ -63,4 +63,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **73/73 tests passing (964 assertions)** across 20 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **73/73 tests passing (972 assertions)** across 20 Feature test suites + Live MySQL 8.4 verification

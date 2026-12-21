@@ -38,10 +38,16 @@ flowchart LR
   - Automatic **Side-by-Side Comparative Matrix** highlighting the **Lowest Bid (L1)** per item and grand total, **One-Click Award & Convert Winning Quote → Purchase Order**, and printable **FPDF Comparative Quotation Statement**.
 - **Tests:** `tests/Feature/ProcurementRequisitionAndQuotationTest.php` (1/1 passing, 41 assertions).
 
-### [ ] Chunk P2 — Upgraded 3-Way Match Workspace (`PO → GRN → Vendor Invoice → Payment`) & Official FPDF Documents (`NEXT`)
-- Modernize `/procurement` (`Purchase Orders`, `Receiving Orders / GRN`, `Vendor Invoices`, `Vendor Payments`) with enterprise KPI cards, cascading supplier/status/date filters, 3-Way Price Variance inspector, direct PO creation from Approved Requisitions, and official FPDF **Purchase Order**, **GRN Receiving Slip**, and **Vendor Invoice Verification** PDFs.
+### [x] Chunk P2 — Upgraded 3-Way Match Workspace (`PO → GRN → Vendor Invoice → Payment`) & Official FPDF Documents (`DONE`)
+- **Backend & FPDFs (`ProcurementController`, `PurchaseOrderService`, `ProcurementPdfService`):**
+  - Direct **Approved Requisition → Purchase Order** conversion (links `purchase_requisition_id` and transitions PR to `CONVERTED`).
+  - Supplier, Status, and Search filtering + eager-loaded PR / Quotation / GL Journal references across PO, GRN, and Vendor Invoice listings.
+  - Three official FPDF documents: **Official Purchase Order PDF** (`/api/purchase-orders/{id}/pdf`), **Goods Receiving Note / GRN Slip PDF** (`/api/receiving-orders/{id}/pdf`), and **3-Way Match Vendor Invoice Verification PDF** (`/api/vendor-invoices/{id}/pdf`).
+- **Modernized 3-Way Workspace (`Procurement.vue`):**
+  - Enterprise KPI cards, query-synced tabs (`?tab=po|grn|invoices`), Supplier/Status/Search filters, live line-by-line PPV variance preview, **3-Way Document Inspector modal**, and one-click PDF buttons on every row.
+- **Tests:** `tests/Feature/ProcurementRequisitionAndQuotationTest.php` + `tests/Feature/ThreeWayProcurementTest.php` passing.
 
-### [ ] Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns (`PLANNED`)
+### [ ] Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns (`NEXT`)
 - **Purchase Returns (`/procurement/returns`):** Return damaged/excess stock against posted GRNs or Vendor Invoices with atomic inventory reversal, balanced Vendor Debit Note GL posting (`DR AP_CONTROL` or `DR GRNI_CLEARING` / `CR INVENTORY_ASSET`), 100% `LedgerReconciliationService` health, and FPDF Debit Note PDF.
 - **Material Issuances & Returns (`/procurement/issuances`):** Departmental/employee store issuance (`DR OPERATING_EXPENSE / CR INVENTORY_ASSET` + `StockMovement`), Issuance Returns back to store, and FPDF Gate Pass / Return Slip.
 
