@@ -22,6 +22,7 @@ class VendorInvoice extends Model
             'tax_minor' => 'integer',
             'grand_total_minor' => 'integer',
             'paid_minor' => 'integer',
+            'returned_minor' => 'integer',
             'due_minor' => 'integer',
         ];
     }

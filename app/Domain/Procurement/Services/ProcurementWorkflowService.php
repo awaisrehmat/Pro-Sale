@@ -40,19 +40,19 @@ class ProcurementWorkflowService
         $openPosCount = $openPos->count();
         $openPosValueMinor = (int) $openPos->sum('total_minor');
 
-        // Open GRNI Clearing liability (received_qty > invoiced_qty on POSTED receiving orders)
+        // Open GRNI Clearing liability (received_qty > invoiced_qty + returned_qty on POSTED receiving orders)
         $openGrnItems = ReceivingOrderItem::query()
             ->whereHas('receivingOrder', fn ($q) => $q->where('status', 'POSTED'))
-            ->whereColumn('invoiced_qty', '<', 'received_qty')
+            ->whereRaw('(received_qty - invoiced_qty - COALESCE(returned_qty, 0)) > 0')
             ->get();
 
         $openGrniMinor = 0;
         foreach ($openGrnItems as $item) {
-            $remQty = round((float) $item->received_qty - (float) $item->invoiced_qty, 3);
+            $remQty = max(0, round((float) $item->received_qty - (float) $item->invoiced_qty - (float) ($item->returned_qty ?? 0), 3));
             $openGrniMinor += Money::multiplyQuantityByUnitMinor($remQty, $item->po_unit_cost_minor)->minor;
         }
         $uninvoicedGrnCount = ReceivingOrder::where('status', 'POSTED')
-            ->whereHas('items', fn ($q) => $q->whereColumn('invoiced_qty', '<', 'received_qty'))
+            ->whereHas('items', fn ($q) => $q->whereRaw('(received_qty - invoiced_qty - COALESCE(returned_qty, 0)) > 0'))
             ->count();
 
         $unpaidInvoices = VendorInvoice::where('status', 'POSTED')->where('due_minor', '>', 0)->get();

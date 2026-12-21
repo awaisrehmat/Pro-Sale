@@ -56,7 +56,7 @@ class VendorInvoiceService
                 }
 
                 $qty = round((float) $row['invoiced_qty'], 3);
-                $remaining = round((float) $grnItem->received_qty - (float) $grnItem->invoiced_qty, 3);
+                $remaining = round((float) $grnItem->received_qty - (float) $grnItem->invoiced_qty - (float) ($grnItem->returned_qty ?? 0), 3);
                 if ($qty <= 0 || $qty > $remaining) {
                     throw ValidationException::withMessages([
                         "items.{$index}.invoiced_qty" => "Invoiced quantity ({$qty}) exceeds uninvoiced GRN quantity ({$remaining}).",
@@ -190,7 +190,7 @@ class VendorInvoiceService
             $paid = $locked->paid_minor + $amountMinor;
             $locked->update([
                 'paid_minor' => $paid,
-                'due_minor' => max(0, $locked->grand_total_minor - $paid),
+                'due_minor' => max(0, $locked->grand_total_minor - $paid - (int) ($locked->returned_minor ?? 0)),
             ]);
 
             return $tx;
@@ -211,6 +211,9 @@ class VendorInvoiceService
             }
             if ($locked->paid_minor > 0) {
                 throw ValidationException::withMessages(['status' => 'Cannot reverse a vendor invoice that already has payments applied.']);
+            }
+            if ((int) ($locked->returned_minor ?? 0) > 0) {
+                throw ValidationException::withMessages(['status' => 'Cannot reverse a vendor invoice that already has purchase returns. Reverse linked purchase returns first.']);
             }
 
             foreach ($locked->items->sortBy('receiving_order_item_id') as $item) {

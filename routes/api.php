@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\{
     PayrollSessionController,
     PdfController,
     ProcurementController,
+    ProcurementStoreController,
     ProcurementWorkflowController,
     ProductCategoryController,
     ProductController,
@@ -223,6 +224,22 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('quotations', [ProcurementWorkflowController::class, 'quotations']);
             Route::post('quotations', [ProcurementWorkflowController::class, 'storeQuotation']);
             Route::post('quotations/{quotation}/award', [ProcurementWorkflowController::class, 'awardQuotation']);
+
+            // Purchase Returns / Vendor Debit Notes
+            Route::get('returns', [ProcurementStoreController::class, 'indexReturns']);
+            Route::get('returns/sources', [ProcurementStoreController::class, 'returnableSources']);
+            Route::post('returns', [ProcurementStoreController::class, 'storeReturn']);
+            Route::post('returns/{purchaseReturn}/reverse', [ProcurementStoreController::class, 'reverseReturn']);
+            Route::get('returns/{purchaseReturn}/pdf', [ProcurementStoreController::class, 'returnPdf']);
+
+            // Store Material Issuances & Issuance Returns
+            Route::get('issuances', [ProcurementStoreController::class, 'indexIssuances']);
+            Route::post('issuances', [ProcurementStoreController::class, 'storeIssuance']);
+            Route::post('issuances/{materialIssuance}/return', [ProcurementStoreController::class, 'recordIssuanceReturn']);
+            Route::post('issuances/{materialIssuance}/reverse', [ProcurementStoreController::class, 'reverseIssuance']);
+            Route::get('issuances/{materialIssuance}/pdf', [ProcurementStoreController::class, 'issuancePdf']);
+            Route::get('issuance-returns', [ProcurementStoreController::class, 'indexIssuanceReturns']);
+            Route::get('issuance-returns/{materialIssuanceReturn}/pdf', [ProcurementStoreController::class, 'issuanceReturnPdf']);
         });
 
         Route::get('purchase-orders', [ProcurementController::class, 'purchaseOrders']);

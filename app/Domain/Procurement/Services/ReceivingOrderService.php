@@ -167,6 +167,12 @@ class ReceivingOrderService
                 ]);
             }
 
+            if ($locked->items->contains(fn ($i) => (float) ($i->returned_qty ?? 0) > 0)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Cannot reverse a receiving order that already has purchase returns. Reverse linked purchase returns first.',
+                ]);
+            }
+
             $po = PurchaseOrder::query()->lockForUpdate()->findOrFail($locked->purchase_order_id);
             $today = now()->toDateString();
             $start = $year->start_date->toDateString();

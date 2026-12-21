@@ -38,7 +38,7 @@ class ProcurementWorkflowController extends Controller
             'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(['id', 'name', 'phone', 'email']),
             'products' => Product::where('is_active', true)
                 ->orderBy('name')
-                ->get(['id', 'sku', 'name', 'unit', 'purchase_price', 'current_stock', 'minimum_stock_level']),
+                ->get(['id', 'sku', 'name', 'unit', 'purchase_price', 'average_cost', 'current_stock', 'minimum_stock_level']),
             'approved_requisitions' => PurchaseRequisition::with(['department:id,name', 'items.product:id,sku,name,unit'])
                 ->where('status', 'APPROVED')
                 ->orderByDesc('id')

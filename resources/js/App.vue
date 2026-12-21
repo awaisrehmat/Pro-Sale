@@ -137,6 +137,7 @@ const menuSections = [
                     { key: 'proc-req', label: 'Purchase Requisitions', to: '/procurement/requisitions', permission: 'procurement.manage' },
                     { key: 'proc-quotes', label: 'Vendor Quotations & L1', to: '/procurement/quotations', permission: 'procurement.manage' },
                     { key: 'proc-po', label: 'Purchase Orders & GRN', to: '/procurement', permission: 'procurement.manage' },
+                    { key: 'proc-returns', label: 'Purchase Returns', to: '/procurement/returns', permission: 'procurement.manage' },
                     { key: 'proc-purchases', label: 'Purchases', to: '/purchases', permission: 'purchases.view' },
                     { key: 'proc-suppliers', label: 'Suppliers', to: '/suppliers', permission: 'suppliers.view' },
                     { key: 'proc-pay-vouchers', label: 'Payment Vouchers', to: '/payment-vouchers', permission: 'payments.view' },
@@ -148,6 +149,7 @@ const menuSections = [
                 icon: 'product',
                 children: [
                     { key: 'inv-products', label: 'Products', to: '/products', permission: 'products.view' },
+                    { key: 'inv-issuances', label: 'Material Issuances', to: '/procurement/issuances', permission: 'procurement.manage' },
                     { key: 'inv-stock', label: 'Stock Ledger', to: '/stock-movements', permission: 'stock.view' },
                     { key: 'adm-products', label: 'Product Settings', to: '/product-settings', permission: 'settings.manage' },
                 ],

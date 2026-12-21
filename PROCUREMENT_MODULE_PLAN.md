@@ -47,9 +47,15 @@ flowchart LR
   - Enterprise KPI cards, query-synced tabs (`?tab=po|grn|invoices`), Supplier/Status/Search filters, live line-by-line PPV variance preview, **3-Way Document Inspector modal**, and one-click PDF buttons on every row.
 - **Tests:** `tests/Feature/ProcurementRequisitionAndQuotationTest.php` + `tests/Feature/ThreeWayProcurementTest.php` passing.
 
-### [ ] Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns (`NEXT`)
-- **Purchase Returns (`/procurement/returns`):** Return damaged/excess stock against posted GRNs or Vendor Invoices with atomic inventory reversal, balanced Vendor Debit Note GL posting (`DR AP_CONTROL` or `DR GRNI_CLEARING` / `CR INVENTORY_ASSET`), 100% `LedgerReconciliationService` health, and FPDF Debit Note PDF.
-- **Material Issuances & Returns (`/procurement/issuances`):** Departmental/employee store issuance (`DR OPERATING_EXPENSE / CR INVENTORY_ASSET` + `StockMovement`), Issuance Returns back to store, and FPDF Gate Pass / Return Slip.
+### [x] Chunk P3 — Purchase Returns (Vendor Debit Notes) & Store Material Issuances / Returns (`DONE`)
+- **Migration:** `2026_12_21_001300_create_procurement_returns_and_issuances_tables.php` (`purchase_returns`, `purchase_return_items`, `material_issuances`, `material_issuance_items`, `material_issuance_returns`, `material_issuance_return_items`, plus `receiving_order_items.returned_qty`, `vendor_invoices.returned_minor`, `vendor_invoice_items.returned_qty`).
+- **Purchase Returns / Vendor Debit Notes (`/procurement/returns`):**
+  - Return damaged/rejected stock against uninvoiced GRNs (`DR GRNI_CLEARING [VENDOR] / CR INVENTORY_ASSET`) or posted Vendor Invoices (`DR AP_CONTROL [VENDOR] / CR INVENTORY_ASSET ± PPV adjustment`), atomically updating stock, GRN/Invoice remaining balances, and preserving 100% `LedgerReconciliationService` health (`grniDelta === 0`).
+  - Immutable reversal workflow restoring stock, counters, and mirror GL reversal + FPDF **Vendor Debit Note PDF**.
+- **Store Material Issuances & Returns (`/procurement/issuances`):**
+  - Issue inventory from store to Departments / Employees (with optional Approved Requisition pre-fill and cascading `Department → Employee`), updating `StockMovement` and posting `DR OPERATING_EXPENSE_DEFAULT / CR INVENTORY_ASSET`.
+  - Unused material **Issuance Returns** back to store (`DR INVENTORY_ASSET / CR OPERATING_EXPENSE_DEFAULT`), issuance reversal guards, and official FPDF **Material Issuance Gate Pass** & **Material Return Slip** PDFs.
+- **Tests:** `tests/Feature/ProcurementReturnsAndIssuancesTest.php` (2/2 passing, 51 assertions).
 
-### [ ] Chunk P4 — Procurement & Inventory Reports Hub (`PLANNED`)
+### [ ] Chunk P4 — Procurement & Inventory Reports Hub (`NEXT`)
 - **12+ Executive Reports (`/procurement/reports`):** Demand Tracking, Comparative Quotations Log, Purchase Order Register & Pending Deliveries, GRN & Open GRNI Aging, Purchase Returns Ledger, Vendor Balances & Unpaid AP Aging, Material Issuances & Returns, Inventory Valuation & Low-Stock Reorder Sheet — with print layout and formula-safe CSV export.

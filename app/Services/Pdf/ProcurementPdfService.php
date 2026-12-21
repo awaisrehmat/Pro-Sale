@@ -3,7 +3,16 @@
 namespace App\Services\Pdf;
 
 use App\Domain\Procurement\Services\ProcurementWorkflowService;
-use App\Models\{PurchaseOrder, PurchaseRequisition, ReceivingOrder, Setting, VendorInvoice};
+use App\Models\{
+    MaterialIssuance,
+    MaterialIssuanceReturn,
+    PurchaseOrder,
+    PurchaseRequisition,
+    PurchaseReturn,
+    ReceivingOrder,
+    Setting,
+    VendorInvoice,
+};
 use FPDF;
 
 class ProcurementPdfService
@@ -453,6 +462,224 @@ class ProcurementPdfService
         $pdf->Cell(50, 4.5, $this->text($center), 0, 0, 'C');
         $pdf->SetX(145);
         $pdf->Cell(47, 4.5, $this->text($right), 0, 1, 'R');
+    }
+
+    public function purchaseReturnPdf(PurchaseReturn $return): string
+    {
+        $return->loadMissing([
+            'supplier',
+            'receivingOrder:id,grn_number',
+            'vendorInvoice:id,document_number,supplier_invoice_number',
+            'glTransaction:id,journal_number',
+            'items.product:id,sku,name,unit',
+        ]);
+        $company = Setting::company();
+        $currency = strtoupper((string) ($company['currency'] ?: 'PKR'));
+
+        $pdf = $this->makePdf($company, 'Vendor Debit Note - '.$return->return_number, 'P');
+        $this->renderHeader(
+            $pdf,
+            $company,
+            'VENDOR DEBIT NOTE / PURCHASE RETURN',
+            'Return #: '.$return->return_number,
+            'Date: '.($return->return_date?->format('d M Y') ?? 'N/A')
+        );
+
+        $sourceLabel = $return->return_type === 'INVOICE_RETURN'
+            ? ($return->vendorInvoice?->document_number ?? 'Vendor Invoice')
+            : ($return->receivingOrder?->grn_number ?? 'GRN');
+        $accountingLabel = $return->return_type === 'INVOICE_RETURN'
+            ? 'DR AP Control / CR Inventory'
+            : 'DR GRNI Clearing / CR Inventory';
+
+        $metaRows = [
+            ['Vendor / Supplier', $return->supplier?->name ?? 'N/A', 'Return Status', $return->status],
+            ['Return Type', $return->return_type === 'INVOICE_RETURN' ? 'Vendor Invoice Debit Note' : 'GRN Clearing Return', 'Source Document', $sourceLabel],
+            ['GL Voucher #', $return->glTransaction?->journal_number ?? 'Pending', 'GL Posting', $accountingLabel],
+            ['Return Reason', $return->reason, 'Debit Note Total', $currency.' '.number_format($return->total_return_minor / 100, 2)],
+        ];
+        $this->renderMetaGrid($pdf, $metaRows);
+
+        $pdf->Ln(6);
+        $pdf->SetFillColor(254, 242, 242);
+        $pdf->SetFont('Arial', 'B', 8.5);
+        $pdf->SetTextColor(153, 27, 27);
+        $pdf->Cell(10, 7, '#', 1, 0, 'C', true);
+        $pdf->Cell(22, 7, ' SKU', 1, 0, 'L', true);
+        $pdf->Cell(54, 7, ' Returned Product', 1, 0, 'L', true);
+        $pdf->Cell(18, 7, ' Qty', 1, 0, 'R', true);
+        $pdf->Cell(22, 7, ' Inv. Cost', 1, 0, 'R', true);
+        $pdf->Cell(22, 7, ' Ven. Rate', 1, 0, 'R', true);
+        $pdf->Cell(26, 7, ' Debit Total', 1, 1, 'R', true);
+
+        $pdf->SetFont('Arial', '', 8.5);
+        $pdf->SetTextColor(30, 36, 51);
+        foreach ($return->items as $idx => $item) {
+            $pdf->Cell(10, 6.5, (string) ($idx + 1), 1, 0, 'C');
+            $pdf->Cell(22, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->sku ?? '-'), 11)), 1, 0, 'L');
+            $pdf->Cell(54, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->name ?? 'Product #'.$item->product_id), 30)), 1, 0, 'L');
+            $pdf->Cell(18, 6.5, number_format((float) $item->returned_qty, 2).' ', 1, 0, 'R');
+            $pdf->Cell(22, 6.5, number_format($item->inventory_unit_cost_minor / 100, 2).' ', 1, 0, 'R');
+            $pdf->Cell(22, 6.5, number_format($item->vendor_unit_price_minor / 100, 2).' ', 1, 0, 'R');
+            $pdf->Cell(26, 6.5, $currency.' '.number_format($item->vendor_line_minor / 100, 2).' ', 1, 1, 'R');
+        }
+
+        if ($return->total_variance_minor !== 0) {
+            $pdf->SetFillColor(248, 250, 252);
+            $pdf->SetFont('Arial', 'B', 8.5);
+            $pdf->Cell(148, 6.5, '  Inventory Value Reversed', 1, 0, 'L', true);
+            $pdf->Cell(26, 6.5, $currency.' '.number_format($return->total_inventory_minor / 100, 2).' ', 1, 1, 'R', true);
+            $pdf->Cell(148, 6.5, '  Purchase Price Variance (PPV) Adjustment', 1, 0, 'L', true);
+            $pdf->Cell(26, 6.5, ($return->total_variance_minor >= 0 ? '+' : '').number_format($return->total_variance_minor / 100, 2).' ', 1, 1, 'R', true);
+        }
+
+        $pdf->SetFillColor(153, 27, 27);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetFont('Arial', 'B', 9.5);
+        $pdf->Cell(148, 8, '  TOTAL VENDOR DEBIT NOTE', 1, 0, 'L', true);
+        $pdf->Cell(26, 8, $currency.' '.number_format($return->total_return_minor / 100, 2).' ', 1, 1, 'R', true);
+
+        if ($return->notes) {
+            $pdf->Ln(5);
+            $pdf->SetTextColor(71, 84, 103);
+            $pdf->SetFont('Arial', 'B', 8.5);
+            $pdf->Cell(0, 5, 'Inspection & Return Remarks:', 0, 1);
+            $pdf->SetFont('Arial', '', 9);
+            $pdf->MultiCell(174, 5.5, $this->text($return->notes), 0, 'L');
+        }
+
+        $this->renderSignatures($pdf, 'Store Keeper / QA', 'Procurement Manager', 'Vendor Acknowledgement');
+
+        return $pdf->Output('S');
+    }
+
+    public function materialIssuancePdf(MaterialIssuance $issuance): string
+    {
+        $issuance->loadMissing([
+            'department:id,code,name',
+            'employee:id,employee_code,name',
+            'requisition:id,requisition_number',
+            'glTransaction:id,journal_number',
+            'items.product:id,sku,name,unit',
+        ]);
+        $company = Setting::company();
+        $currency = strtoupper((string) ($company['currency'] ?: 'PKR'));
+
+        $pdf = $this->makePdf($company, 'Material Issuance - '.$issuance->issuance_number, 'P');
+        $this->renderHeader(
+            $pdf,
+            $company,
+            'STORE MATERIAL ISSUANCE GATE PASS',
+            'Issuance #: '.$issuance->issuance_number,
+            'Date: '.($issuance->issuance_date?->format('d M Y') ?? 'N/A')
+        );
+
+        $recipient = $issuance->employee
+            ? "{$issuance->employee->name} ({$issuance->employee->employee_code})"
+            : 'Department Store Receiver';
+
+        $metaRows = [
+            ['Department', $issuance->department?->name ?? 'General Operations', 'Status', $issuance->status],
+            ['Issued To', $recipient, 'Linked PR / Ref', $issuance->requisition?->requisition_number ?? ($issuance->reference_no ?: 'Direct Issue')],
+            ['GL Voucher #', $issuance->glTransaction?->journal_number ?? 'N/A', 'Accounting Impact', 'DR Operating Exp / CR Inventory'],
+            ['Purpose', $issuance->purpose, 'Net Issued Value', $currency.' '.number_format(($issuance->total_cost_minor - $issuance->returned_cost_minor) / 100, 2)],
+        ];
+        $this->renderMetaGrid($pdf, $metaRows);
+
+        $pdf->Ln(6);
+        $pdf->SetFillColor(238, 242, 255);
+        $pdf->SetFont('Arial', 'B', 8.5);
+        $pdf->SetTextColor(49, 46, 129);
+        $pdf->Cell(10, 7, '#', 1, 0, 'C', true);
+        $pdf->Cell(22, 7, ' SKU', 1, 0, 'L', true);
+        $pdf->Cell(58, 7, ' Material / Item', 1, 0, 'L', true);
+        $pdf->Cell(18, 7, ' Issued', 1, 0, 'R', true);
+        $pdf->Cell(18, 7, ' Ret.', 1, 0, 'R', true);
+        $pdf->Cell(22, 7, ' Avg Cost', 1, 0, 'R', true);
+        $pdf->Cell(26, 7, ' Line Value', 1, 1, 'R', true);
+
+        $pdf->SetFont('Arial', '', 8.5);
+        $pdf->SetTextColor(30, 36, 51);
+        foreach ($issuance->items as $idx => $item) {
+            $pdf->Cell(10, 6.5, (string) ($idx + 1), 1, 0, 'C');
+            $pdf->Cell(22, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->sku ?? '-'), 11)), 1, 0, 'L');
+            $pdf->Cell(58, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->name ?? 'Product #'.$item->product_id), 32)), 1, 0, 'L');
+            $pdf->Cell(18, 6.5, number_format((float) $item->issued_qty, 2).' ', 1, 0, 'R');
+            $pdf->Cell(18, 6.5, number_format((float) $item->returned_qty, 2).' ', 1, 0, 'R');
+            $pdf->Cell(22, 6.5, number_format($item->unit_cost_minor / 100, 2).' ', 1, 0, 'R');
+            $pdf->Cell(26, 6.5, $currency.' '.number_format($item->line_cost_minor / 100, 2).' ', 1, 1, 'R');
+        }
+
+        $pdf->SetFillColor(30, 41, 59);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetFont('Arial', 'B', 9.5);
+        $pdf->Cell(148, 8, '  TOTAL MATERIAL ISSUANCE COST', 1, 0, 'L', true);
+        $pdf->Cell(26, 8, $currency.' '.number_format($issuance->total_cost_minor / 100, 2).' ', 1, 1, 'R', true);
+
+        $this->renderSignatures($pdf, 'Store Keeper', 'Received By (Department)', 'Gate Security / Admin');
+
+        return $pdf->Output('S');
+    }
+
+    public function materialIssuanceReturnPdf(MaterialIssuanceReturn $return): string
+    {
+        $return->loadMissing([
+            'issuance.department:id,code,name',
+            'issuance.employee:id,employee_code,name',
+            'glTransaction:id,journal_number',
+            'items.product:id,sku,name,unit',
+        ]);
+        $company = Setting::company();
+        $currency = strtoupper((string) ($company['currency'] ?: 'PKR'));
+
+        $pdf = $this->makePdf($company, 'Material Return Slip - '.$return->return_number, 'P');
+        $this->renderHeader(
+            $pdf,
+            $company,
+            'STORE MATERIAL RETURN SLIP',
+            'Return #: '.$return->return_number,
+            'Date: '.($return->return_date?->format('d M Y') ?? 'N/A')
+        );
+
+        $metaRows = [
+            ['Linked Issuance #', $return->issuance?->issuance_number ?? 'N/A', 'Status', $return->status],
+            ['Department', $return->issuance?->department?->name ?? 'General', 'Returned By', $return->issuance?->employee?->name ?? 'Department Staff'],
+            ['GL Voucher #', $return->glTransaction?->journal_number ?? 'N/A', 'Accounting Impact', 'DR Inventory / CR Operating Exp'],
+            ['Return Reason', $return->reason, 'Restocked Value', $currency.' '.number_format($return->total_cost_minor / 100, 2)],
+        ];
+        $this->renderMetaGrid($pdf, $metaRows);
+
+        $pdf->Ln(6);
+        $pdf->SetFillColor(236, 253, 245);
+        $pdf->SetFont('Arial', 'B', 8.5);
+        $pdf->SetTextColor(6, 95, 70);
+        $pdf->Cell(10, 7, '#', 1, 0, 'C', true);
+        $pdf->Cell(24, 7, ' SKU', 1, 0, 'L', true);
+        $pdf->Cell(68, 7, ' Returned Material', 1, 0, 'L', true);
+        $pdf->Cell(22, 7, ' Qty Ret.', 1, 0, 'R', true);
+        $pdf->Cell(24, 7, ' Unit Cost', 1, 0, 'R', true);
+        $pdf->Cell(26, 7, ' Value', 1, 1, 'R', true);
+
+        $pdf->SetFont('Arial', '', 8.5);
+        $pdf->SetTextColor(30, 36, 51);
+        foreach ($return->items as $idx => $item) {
+            $pdf->Cell(10, 6.5, (string) ($idx + 1), 1, 0, 'C');
+            $pdf->Cell(24, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->sku ?? '-'), 12)), 1, 0, 'L');
+            $pdf->Cell(68, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->name ?? 'Product #'.$item->product_id), 36)), 1, 0, 'L');
+            $pdf->Cell(22, 6.5, number_format((float) $item->returned_qty, 2).' ', 1, 0, 'R');
+            $pdf->Cell(24, 6.5, number_format($item->unit_cost_minor / 100, 2).' ', 1, 0, 'R');
+            $pdf->Cell(26, 6.5, $currency.' '.number_format($item->line_cost_minor / 100, 2).' ', 1, 1, 'R');
+        }
+
+        $pdf->SetFillColor(6, 95, 70);
+        $pdf->SetTextColor(255, 255, 255);
+        $pdf->SetFont('Arial', 'B', 9.5);
+        $pdf->Cell(148, 8, '  TOTAL RESTOCKED VALUE', 1, 0, 'L', true);
+        $pdf->Cell(26, 8, $currency.' '.number_format($return->total_cost_minor / 100, 2).' ', 1, 1, 'R', true);
+
+        $this->renderSignatures($pdf, 'Returned By (Department)', 'Inspected & Restocked By', 'Store Manager');
+
+        return $pdf->Output('S');
     }
 
     private function makePdf(array $company, string $title, string $orientation = 'P'): FPDF

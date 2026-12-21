@@ -10,6 +10,8 @@ import Procurement from '../pages/Procurement.vue';
 import ProcurementDashboard from '../pages/procurement/ProcurementDashboard.vue';
 import ProcurementRequisitions from '../pages/procurement/ProcurementRequisitions.vue';
 import ProcurementQuotations from '../pages/procurement/ProcurementQuotations.vue';
+import ProcurementReturns from '../pages/procurement/ProcurementReturns.vue';
+import ProcurementIssuances from '../pages/procurement/ProcurementIssuances.vue';
 import Payroll from '../pages/Payroll.vue';
 import PayrollDashboard from '../pages/payroll/PayrollDashboard.vue';
 import PayrollSalaries from '../pages/payroll/PayrollSalaries.vue';
@@ -44,6 +46,8 @@ const routes=[
  {path:'/procurement/dashboard',component:ProcurementDashboard,meta:{auth:true,permission:'procurement.manage'}},
  {path:'/procurement/requisitions',component:ProcurementRequisitions,meta:{auth:true,permission:'procurement.manage'}},
  {path:'/procurement/quotations',component:ProcurementQuotations,meta:{auth:true,permission:'procurement.manage'}},
+ {path:'/procurement/returns',component:ProcurementReturns,meta:{auth:true,permission:'procurement.manage'}},
+ {path:'/procurement/issuances',component:ProcurementIssuances,meta:{auth:true,permission:'procurement.manage'}},
  {path:'/procurement',component:Procurement,meta:{auth:true,permission:'procurement.manage'}},
  {path:'/payroll/dashboard',component:PayrollDashboard,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/payroll/sessions',component:PayrollSessions,meta:{auth:true,permission:'payroll.manage'}},

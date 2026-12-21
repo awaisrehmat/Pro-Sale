@@ -33,12 +33,12 @@ class LedgerReconciliationService
 
         $openGrnItems = ReceivingOrderItem::query()
             ->whereHas('receivingOrder', fn ($q) => $q->where('status', 'POSTED'))
-            ->whereColumn('invoiced_qty', '<', 'received_qty')
+            ->whereRaw('(received_qty - invoiced_qty - COALESCE(returned_qty, 0)) > 0')
             ->get();
 
         $expectedGrniMinor = 0;
         foreach ($openGrnItems as $item) {
-            $openQty = round((float) $item->received_qty - (float) $item->invoiced_qty, 3);
+            $openQty = max(0, round((float) $item->received_qty - (float) $item->invoiced_qty - (float) ($item->returned_qty ?? 0), 3));
             $expectedGrniMinor += Money::multiplyQuantityByUnitMinor($openQty, $item->po_unit_cost_minor)->minor;
         }
         $grniDelta = $glGrniCreditMinor - $expectedGrniMinor;
