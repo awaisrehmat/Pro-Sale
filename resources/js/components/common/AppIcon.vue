@@ -37,5 +37,6 @@ defineProps({name:String,size:{type:Number,default:16},stroke:{type:Number,defau
 <template v-else-if="name==='trash'"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></template>
 <template v-else-if="name==='back'"><path d="M19 12H5m6-7-7 7 7 7"/></template>
 <template v-else-if="name==='settings'"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.18.37.48.67.85.85.35.17.74.25 1.14.24H21v4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></template>
+<template v-else-if="name==='fuel'"><path d="M3 22h12M4 22V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v17M14 10h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 1 1 0 0 0 1-1V9.8a2 2 0 0 0-.6-1.4L18 6M7 7h4v5H7z"/></template>
 <template v-else><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></template>
 </svg></template>

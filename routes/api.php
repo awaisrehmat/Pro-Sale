@@ -13,7 +13,9 @@ use App\Http\Controllers\Api\{
     HrDisciplineController,
     HrEmployeeController,
     HrFinalSettlementController,
+    HrFuelController,
     HrLeaveController,
+    HrReportController,
     HrRosterController,
     HrSettingsController,
     OperationsController,
@@ -234,6 +236,9 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('me/final-settlements', [HrFinalSettlementController::class, 'essSettlement']);
             Route::get('me/final-settlements/{settlement}/statement/pdf', [HrFinalSettlementController::class, 'essStatementPdf']);
             Route::get('me/final-settlements/{settlement}/experience-letter/pdf', [HrFinalSettlementController::class, 'essExperiencePdf']);
+            Route::get('me/fuel', [HrFuelController::class, 'essFuel']);
+            Route::post('me/fuel/bills', [HrFuelController::class, 'essStoreBill']);
+            Route::get('me/fuel/bills/{bill}/pdf', [HrFuelController::class, 'essBillPdf']);
             Route::get('me/payslips/{item}/pdf', [PayrollController::class, 'essPayslipPdf']);
         });
 
@@ -326,6 +331,33 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::middleware('permission:payroll.manage')->group(function () {
             Route::post('final-settlements/{settlement}/approve', [HrFinalSettlementController::class, 'approve']);
             Route::post('final-settlements/{settlement}/disburse', [HrFinalSettlementController::class, 'disburse']);
+        });
+
+        // HR & Payroll Executive Reports Hub
+        Route::middleware('permission:hr.reports|hr.view|payroll.manage')->prefix('reports')->group(function () {
+            Route::get('meta', [HrReportController::class, 'meta']);
+            Route::get('{reportKey}/csv', [HrReportController::class, 'exportCsv']);
+            Route::get('{reportKey}', [HrReportController::class, 'show']);
+        });
+        Route::middleware('permission:reports.consolidated')->get('reports-consolidated/workforce-payroll', [HrReportController::class, 'consolidated']);
+
+        // Fuel Management (Rates, Employee Quotas, Fuel Bills & Payroll/GL Settlement)
+        Route::middleware('permission:hr.view|hr.manage|payroll.manage')->prefix('fuel')->group(function () {
+            Route::get('overview', [HrFuelController::class, 'overview']);
+            Route::get('employees/{employee}/quota', [HrFuelController::class, 'employeeQuota']);
+            Route::get('bills/{bill}/pdf', [HrFuelController::class, 'billVoucherPdf']);
+        });
+        Route::middleware('permission:hr.manage|payroll.manage')->prefix('fuel')->group(function () {
+            Route::post('rates', [HrFuelController::class, 'updateRates']);
+            Route::post('allowances', [HrFuelController::class, 'storeAllowance']);
+            Route::post('allowances/{allowance}/status', [HrFuelController::class, 'updateAllowanceStatus']);
+            Route::post('bills', [HrFuelController::class, 'storeBill']);
+            Route::post('bills/{bill}/approve', [HrFuelController::class, 'approveBill']);
+            Route::post('bills/{bill}/reject', [HrFuelController::class, 'rejectBill']);
+        });
+        Route::middleware('permission:payroll.manage')->prefix('fuel')->group(function () {
+            Route::post('sync-payroll', [HrFuelController::class, 'syncPayroll']);
+            Route::post('bills/{bill}/settle', [HrFuelController::class, 'settleBill']);
         });
 
         Route::middleware('permission:hr.manage')->group(function () {

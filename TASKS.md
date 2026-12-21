@@ -40,7 +40,8 @@
 - [x] **Enterprise 5-Stage Payroll, Loans & Salary Advances:** `Generate → HR Approve → Finance Approve [GL] → Distribute [GL] → Held/Pending Release [GL]`, Progressive FBR Tax Slabs, Pay Components (`hr_payroll_adjustments`), Employee Loans & Salary Advances (`SALARY`/`MANUAL`/`BOTH` repayment modes + Manual Cash/Bank Repayments & Reversals with GL), FPDF Monthly Payslips, Bank Advice CSV, Payroll Executive Dashboard
 - [x] **Disciplinary Warnings & Performance Evaluations:** Progressive auto-escalating warnings (`First → Second → Final / Termination`), payroll fine sync & revocation cancel, FPDF Warning Letter PDF, 100%-weighted KPI Template Builder, live weighted Appraisal Scorecards & FPDF Report, 360° Profile & ESS (`/my-hr`) acknowledgement workflows
 - [x] **Resignation, Exit Clearance & Final Settlement:** 4-department clearance checklist (`HOD`, `IT`, `ADMIN`, `FINANCE`) with asset-deduction sync, policy-driven Tenure Gratuity + Leave Encashment + FIFO Loan Recovery + Split Bank/Cash GL Payout, FPDF Final Settlement Statement & Experience Certificate, 360° Profile & ESS (`/my-hr`) integration
-- [ ] **HR & Payroll Reports Hub:** 12+ executive filterable/CSV/print HR & Payroll reports
+- [x] **HR & Payroll Reports Hub:** 14 filterable executive reports (Workforce, Attendance, Leaves, Payroll, Bank Advice, Cash Distribution & Loans) with print view, server-side formula-safe CSV export, and multi-company Consolidated Group Rollup
+- [x] **Fuel Management & Vehicle Allowances:** Live Petrol/Diesel/HOBC market rates, single & bulk employee monthly liter quotas, active Payroll Session sync, multi-slip pump bills with over-quota check, Payroll/Bank/Cash GL settlement, FPDF Fuel Voucher, and ESS self-service claims
 
 ## Phase 5: Commercial UI/UX, Branding & Polish
 
@@ -55,4 +56,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **70/70 tests passing (778 assertions)** across 17 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **72/72 tests passing (923+ assertions)** across 19 Feature test suites + Live MySQL 8.4 verification

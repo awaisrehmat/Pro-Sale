@@ -469,6 +469,8 @@ class HrEmployeeController extends Controller
             'warnings' => fn ($q) => $q->with(['warningReason:id,name,severity', 'issuer:id,name'])->limit(25),
             'performanceEvaluations' => fn ($q) => $q->with(['template:id,code,name', 'reviewer:id,employee_code,name'])->limit(25),
             'finalSettlements' => fn ($q) => $q->with('clearances')->limit(10),
+            'fuelAllowance',
+            'fuelBills' => fn ($q) => $q->limit(20),
             'user:id,name,email,is_active',
         ]);
 

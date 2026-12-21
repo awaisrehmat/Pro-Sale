@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Domain\Hr\Services\{AttendanceEngineService, FinalSettlementService, LeaveEngineService};
+use App\Domain\Hr\Services\{AttendanceEngineService, FinalSettlementService, FuelManagementService, LeaveEngineService};
 use App\Models\{
     Employee,
     HrAttendanceRecord,
@@ -14,6 +14,9 @@ use App\Models\{
     HrEmployeeWarning,
     HrEvaluationTemplate,
     HrFinalSettlement,
+    HrFuelAllowance,
+    HrFuelBill,
+    HrFuelRate,
     HrHoliday,
     HrLeaveBalance,
     HrLeaveRequest,
@@ -205,6 +208,9 @@ class HrFoundationSeeder extends Seeder
                 ]);
             }
         }
+
+        // Default Market Fuel Rates (Petrol / Diesel / HOBC)
+        HrFuelRate::currentForActiveCompany();
 
         $year = (int) now()->format('Y');
         foreach ([
@@ -626,7 +632,10 @@ class HrFoundationSeeder extends Seeder
 
         // Seed realistic recurring Pay Components (Allowances, Fuel, Welfare, Bonus)
         if (! HrPayrollAdjustment::exists()) {
-            $year = (int) now()->format('Y');
+            // Default Market Fuel Rates (Petrol / Diesel / HOBC)
+        HrFuelRate::currentForActiveCompany();
+
+        $year = (int) now()->format('Y');
             $month = (int) now()->format('n');
             $adjRows = [
                 ['EMP-001', 'FUEL', 'EARNING', 'Executive Fuel Allowance', 25_000_00, true, false],
@@ -811,6 +820,60 @@ class HrFoundationSeeder extends Seeder
                 'finalized_at' => now()->subDays(3),
                 'created_by' => $actor?->id,
             ]);
+        }
+
+        // Seed sample Fuel Allowances & Fuel Bills for demo testing
+        if (! HrFuelAllowance::exists() && isset($employeesByCode['EMP-001'], $employeesByCode['EMP-002'], $employeesByCode['EMP-004'])) {
+            $fuelSvc = app(FuelManagementService::class);
+            $fuelSvc->saveAllowance($employeesByCode['EMP-001'], [
+                'fuel_type' => 'HOBC',
+                'monthly_liters' => 150,
+                'settlement_mode' => 'HYBRID',
+                'vehicle_number' => 'LED-4410',
+                'vehicle_model' => 'Honda Civic RS',
+                'fuel_card_number' => 'PSO-880101',
+                'status' => 'APPROVED',
+            ], $actor?->id);
+            $fuelSvc->saveAllowance($employeesByCode['EMP-002'], [
+                'fuel_type' => 'PETROL',
+                'monthly_liters' => 100,
+                'settlement_mode' => 'PAYROLL_ALLOWANCE',
+                'vehicle_number' => 'LEA-7721',
+                'vehicle_model' => 'Toyota Yaris 1.3',
+                'fuel_card_number' => 'PSO-880102',
+                'status' => 'APPROVED',
+            ], $actor?->id);
+            $fuelSvc->saveAllowance($employeesByCode['EMP-004'], [
+                'fuel_type' => 'DIESEL',
+                'monthly_liters' => 120,
+                'settlement_mode' => 'BILL_REIMBURSEMENT',
+                'vehicle_number' => 'LES-9930',
+                'vehicle_model' => 'Toyota Hilux Revo',
+                'fuel_card_number' => 'PSO-880104',
+                'status' => 'APPROVED',
+            ], $actor?->id);
+
+            if (! HrFuelBill::exists()) {
+                $fuelSvc->submitBill($employeesByCode['EMP-001'], [
+                    'bill_date' => now()->subDays(3)->toDateString(),
+                    'fuel_type' => 'HOBC',
+                    'narration' => 'Client & bank visits across Gulberg and DHA',
+                    'auto_approve' => true,
+                    'items' => [
+                        ['receipt_no' => 'PSO-4412', 'station' => 'PSO Gulberg III', 'odometer_km' => 42150, 'liters' => 42, 'description' => 'Full tank refill'],
+                    ],
+                ], $actor?->id);
+                $fuelSvc->submitBill($employeesByCode['EMP-004'], [
+                    'bill_date' => now()->subDay()->toDateString(),
+                    'fuel_type' => 'DIESEL',
+                    'narration' => 'Sundar warehouse & supplier pickup runs',
+                    'auto_approve' => false,
+                    'items' => [
+                        ['receipt_no' => 'SHL-9901', 'station' => 'Shell Raiwind Rd', 'odometer_km' => 88420, 'liters' => 35, 'description' => 'Warehouse logistics'],
+                        ['receipt_no' => 'SHL-9945', 'station' => 'Shell Sundar', 'odometer_km' => 88710, 'liters' => 25, 'description' => 'Vendor dispatch run'],
+                    ],
+                ], $actor?->id);
+            }
         }
 
         if (HrAttendanceRecord::exists()) {

@@ -14,6 +14,17 @@ const attendance = ref({ records: [], adjustments: [] });
 const leaves = ref({ year: new Date().getFullYear(), balances: [], requests: [] });
 const discipline = ref({ warnings: [], evaluations: [] });
 const finalSettlements = ref([]);
+const fuelData = ref({ quota: null, bills: [] });
+const showEssFuelModal = ref(false);
+const essFuelForm = reactive({
+    bill_date: new Date().toISOString().slice(0, 10),
+    receipt_no: '',
+    station: '',
+    odometer_km: '',
+    liters: 20,
+    amount: '',
+    narration: '',
+});
 const ackModal = reactive({
     open: false,
     kind: 'warning', // warning | evaluation
@@ -73,16 +84,18 @@ async function loadAll() {
         const res = await api.get('/hr/me');
         emp.value = res.data.data;
 
-        const [attRes, lvRes, discRes, fsRes] = await Promise.all([
+        const [attRes, lvRes, discRes, fsRes, fuelRes] = await Promise.all([
             api.get('/hr/me/attendance').catch(() => ({ data: { data: { records: [], adjustments: [] } } })),
             api.get('/hr/me/leaves').catch(() => ({ data: { data: { year: new Date().getFullYear(), balances: [], requests: [] } } })),
             api.get('/hr/me/discipline').catch(() => ({ data: { data: { warnings: [], evaluations: [] } } })),
             api.get('/hr/me/final-settlements').catch(() => ({ data: { data: [] } })),
+            api.get('/hr/me/fuel').catch(() => ({ data: { data: { quota: null, bills: [] } } })),
         ]);
         attendance.value = attRes.data.data || { records: [], adjustments: [] };
         leaves.value = lvRes.data.data || { year: new Date().getFullYear(), balances: [], requests: [] };
         discipline.value = discRes.data.data || { warnings: [], evaluations: [] };
         finalSettlements.value = fsRes.data.data || [];
+        fuelData.value = fuelRes.data.data || { quota: null, bills: [] };
     } catch (e) {
         error.value = e.response?.data?.message || 'Your user account is not linked to an employee profile yet.';
     } finally {
@@ -131,6 +144,48 @@ async function openEssSettlementPdf(fs, kind = 'statement') {
         window.open(url, '_blank');
     } catch {
         error.value = 'Unable to open final settlement document PDF.';
+    }
+}
+
+async function openEssFuelPdf(bill) {
+    try {
+        const res = await api.get(`/hr/me/fuel/bills/${bill.id}/pdf`, { responseType: 'blob' });
+        const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        window.open(url, '_blank');
+    } catch {
+        error.value = 'Unable to open fuel voucher PDF.';
+    }
+}
+
+async function submitEssFuelBill() {
+    busy.value = true;
+    error.value = '';
+    notice.value = '';
+    try {
+        const res = await api.post('/hr/me/fuel/bills', {
+            bill_date: essFuelForm.bill_date,
+            narration: essFuelForm.narration || null,
+            items: [
+                {
+                    receipt_no: essFuelForm.receipt_no || null,
+                    station: essFuelForm.station || null,
+                    odometer_km: essFuelForm.odometer_km ? Number(essFuelForm.odometer_km) : null,
+                    liters: essFuelForm.liters ? Number(essFuelForm.liters) : null,
+                    amount: essFuelForm.amount ? Number(essFuelForm.amount) : null,
+                },
+            ],
+        });
+        notice.value = res.data.message || 'Fuel claim submitted.';
+        showEssFuelModal.value = false;
+        essFuelForm.receipt_no = '';
+        essFuelForm.narration = '';
+        const fuelRes = await api.get('/hr/me/fuel');
+        fuelData.value = fuelRes.data.data || { quota: null, bills: [] };
+    } catch (e) {
+        const errs = e.response?.data?.errors;
+        error.value = errs ? Object.values(errs).flat().join(' ') : e.response?.data?.message || 'Unable to submit fuel claim.';
+    } finally {
+        busy.value = false;
     }
 }
 
@@ -280,6 +335,9 @@ onMounted(loadAll);
                 <button type="button" :class="{ active: activeTab === 'leaves' }" @click="activeTab = 'leaves'">My Leaves ({{ leaves.requests.length }})</button>
                 <button type="button" :class="{ active: activeTab === 'discipline' }" @click="activeTab = 'discipline'">
                     Appraisals &amp; Notices ({{ discipline.evaluations.length + discipline.warnings.length }})
+                </button>
+                <button type="button" :class="{ active: activeTab === 'fuel' }" @click="activeTab = 'fuel'">
+                    My Fuel ({{ fuelData.bills.length }})
                 </button>
                 <button type="button" :class="{ active: activeTab === 'docs' }" @click="activeTab = 'docs'">Documents &amp; Loans</button>
             </div>
@@ -542,6 +600,72 @@ onMounted(loadAll);
                 </section>
             </div>
 
+            <!-- TAB: My Fuel Quota & Claims -->
+            <div v-if="activeTab === 'fuel'" style="display: grid; gap: 16px">
+                <div v-if="fuelData.quota" class="ep-salary-tiles" style="margin-bottom: 0">
+                    <div class="ep-sal-tile indigo">
+                        <span>Monthly Fuel Quota</span>
+                        <strong>{{ fuelData.quota.allowed_liters }} L {{ fuelData.quota.fuel_type }}</strong>
+                        <small>{{ fuelData.quota.vehicle_number || 'No vehicle linked' }}</small>
+                    </div>
+                    <div class="ep-sal-tile green">
+                        <span>Remaining Quota</span>
+                        <strong>{{ fuelData.quota.remaining_liters }} L</strong>
+                        <small>Used {{ fuelData.quota.used_liters }} L in active session</small>
+                    </div>
+                    <div class="ep-sal-tile">
+                        <span>Live Market Rate</span>
+                        <strong>{{ fmtMoney(fuelData.quota.rate_per_liter_minor) }} / L</strong>
+                        <small>Est. Value {{ fmtMoney(fuelData.quota.monthly_value_minor) }}</small>
+                    </div>
+                </div>
+
+                <section class="hrd-card" style="margin-bottom: 0">
+                    <div class="hrd-card__head">
+                        <div>
+                            <h2 class="hrd-card__title">My Fuel Claims &amp; Bills</h2>
+                            <p class="hrd-card__sub">Submit pump receipts against your monthly quota and download claim vouchers</p>
+                        </div>
+                        <button type="button" class="hrd-btn-primary" @click="showEssFuelModal = true">
+                            <AppIcon name="plus" :size="14" /> Submit Fuel Claim
+                        </button>
+                    </div>
+                    <div class="hrd-card__body hrd-card__body--flush">
+                        <div v-if="!fuelData.bills.length" class="empty-state">No fuel claims submitted yet.</div>
+                        <div v-else class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Bill #</th>
+                                        <th>Date</th>
+                                        <th>Fuel</th>
+                                        <th class="number">Liters</th>
+                                        <th class="number">Amount</th>
+                                        <th>Status</th>
+                                        <th class="number">PDF</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="fb in fuelData.bills" :key="fb.id">
+                                        <td><strong>{{ fb.bill_number }}</strong></td>
+                                        <td>{{ fmtDate(fb.bill_date) }}</td>
+                                        <td>{{ fb.fuel_type }}</td>
+                                        <td class="number">{{ Number(fb.total_liters).toFixed(2) }} L</td>
+                                        <td class="number"><strong>{{ fmtMoney(fb.total_amount_minor) }}</strong></td>
+                                        <td><span class="status" :class="fb.status === 'PAID' || fb.status === 'APPROVED' ? 'success' : fb.status === 'REJECTED' ? 'danger' : 'warning'">{{ fb.status }}</span></td>
+                                        <td class="number">
+                                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px" @click="openEssFuelPdf(fb)">
+                                                <AppIcon name="print" :size="13" /> Voucher
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
             <!-- TAB 4: My Documents & Loans -->
             <section v-if="activeTab === 'docs'" class="hrd-card">
                 <div class="hrd-card__head">
@@ -697,6 +821,30 @@ onMounted(loadAll);
                     <div class="form-actions" style="justify-content: flex-end; margin-top: 12px">
                         <button type="button" class="hrd-btn-ghost" @click="ackModal.open = false">Cancel</button>
                         <button type="submit" class="hrd-btn-primary" :disabled="busy">{{ busy ? 'Submitting...' : 'Confirm Acknowledgement' }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- Modal: ESS Submit Fuel Claim -->
+        <div v-if="showEssFuelModal" class="modal-backdrop" @click.self="showEssFuelModal = false">
+            <div class="detail-modal" style="max-width: 520px">
+                <div class="modal-toolbar">
+                    <div><span class="eyebrow">Self-Service Fuel</span><strong>Submit Fuel Receipt Claim</strong></div>
+                    <button type="button" class="icon-only secondary" @click="showEssFuelModal = false"><AppIcon name="close" :size="14" /></button>
+                </div>
+                <form class="hr-modal-body" @submit.prevent="submitEssFuelBill">
+                    <div class="form-grid" style="grid-template-columns: 1fr 1fr">
+                        <div class="field"><label>Bill Date *</label><input v-model="essFuelForm.bill_date" type="date" required /></div>
+                        <div class="field"><label>Receipt #</label><input v-model="essFuelForm.receipt_no" placeholder="RCP-881" /></div>
+                        <div class="field"><label>Fuel Station</label><input v-model="essFuelForm.station" placeholder="PSO / Shell" /></div>
+                        <div class="field"><label>Odometer (KM)</label><input v-model="essFuelForm.odometer_km" type="number" min="0" /></div>
+                        <div class="field"><label>Liters *</label><input v-model.number="essFuelForm.liters" type="number" step="0.01" min="0.5" required /></div>
+                        <div class="field"><label>Receipt Amount (PKR, optional)</label><input v-model="essFuelForm.amount" type="number" step="0.01" min="0" placeholder="Auto at live rate" /></div>
+                        <div class="field" style="grid-column: span 2"><label>Purpose / Narration</label><textarea v-model="essFuelForm.narration" rows="2"></textarea></div>
+                    </div>
+                    <div class="form-actions" style="justify-content: flex-end; margin-top: 12px">
+                        <button type="button" class="hrd-btn-ghost" @click="showEssFuelModal = false">Cancel</button>
+                        <button type="submit" class="hrd-btn-primary" :disabled="busy">{{ busy ? 'Submitting...' : 'Submit Claim' }}</button>
                     </div>
                 </form>
             </div>

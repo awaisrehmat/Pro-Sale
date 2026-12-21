@@ -456,6 +456,12 @@ onMounted(load);
                             <div class="hr-info-item" style="grid-column: span 2"><span>IBAN</span><strong>{{ emp.iban || '—' }}</strong></div>
                             <div class="hr-info-item"><span>EOBI Enrollment</span><strong>{{ emp.eobi_enabled ? 'Enrolled' : 'Not Enrolled' }}</strong></div>
                             <div class="hr-info-item" style="grid-column: span 2"><span>Provident Fund</span><strong>{{ emp.pf_enabled ? `Employee ${emp.pf_employee_percent}% · Employer ${emp.pf_employer_percent}%` : 'Not Enrolled' }}</strong></div>
+                            <div class="hr-info-item">
+                                <span>Fuel Entitlement</span>
+                                <strong>
+                                    {{ emp.fuel_allowance ? `${emp.fuel_allowance.monthly_liters} L ${emp.fuel_allowance.fuel_type} (${emp.fuel_allowance.status})` : 'Not Assigned' }}
+                                </strong>
+                            </div>
                         </div>
 
                         <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hr-border)">

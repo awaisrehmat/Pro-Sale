@@ -79,6 +79,7 @@ const menuSections = [
                         ],
                     },
                     { key: 'hr-settlements', label: 'Final Settlements', to: '/hr/final-settlements', permission: 'hr.view' },
+                    { key: 'hr-reports', label: 'HR Reports', to: '/hr/reports', permission: 'hr.reports' },
                     { key: 'hr-org', label: 'Organization Chart', to: '/hr/org-chart', permission: 'hr.view' },
                     { key: 'hr-ess', label: 'My HR Portal', to: '/my-hr', permission: 'hr.ess' },
                 ],
@@ -95,6 +96,16 @@ const menuSections = [
                     { key: 'payroll-held', label: 'Held / Pending Salaries', to: '/payroll?stage=pending', permission: 'payroll.manage' },
                     { key: 'payroll-adj', label: 'Allowances & Bonuses', to: '/payroll?tab=adjustments', permission: 'payroll.manage' },
                     { key: 'payroll-loans', label: 'Loans & Salary Advances', to: '/payroll?tab=loans', permission: 'payroll.manage' },
+                ],
+            },
+            {
+                key: 'hr-fuel',
+                label: 'Fuel',
+                icon: 'fuel',
+                children: [
+                    { key: 'fuel-allowances', label: 'Fuel Allowances & Quotas', to: '/hr/fuel', permission: 'hr.view' },
+                    { key: 'fuel-bills', label: 'Fuel Bills & Claims', to: '/hr/fuel?tab=bills', permission: 'hr.view' },
+                    { key: 'fuel-rates', label: 'Market Fuel Rates', to: '/hr/fuel?tab=rates', permission: 'hr.view' },
                 ],
             },
             {

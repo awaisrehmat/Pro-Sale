@@ -87,6 +87,7 @@ flowchart TB
 | **Payroll Distributed / Held Salary Released (Stage 4/5)** | `NET_SALARY_PAYABLE` (`2xxx`) | `BANK_MAIN` / `CASH_MAIN` (`1xxx`) | `EMPLOYEE` |
 | **Final Settlement Finance-Approved** | `SALARIES_EXPENSE` (`6xxx`) | `NET_SALARY_PAYABLE` (`2xxx`) + `EMPLOYEE_LOANS_RECEIVABLE` (`1xxx`) + `TAX_PAYABLE` (`2xxx`) | `EMPLOYEE` |
 | **Final Settlement Split Payout Disbursed** | `NET_SALARY_PAYABLE` (`2xxx`) | `BANK_MAIN` (`1xxx`) + `CASH_MAIN` (`1xxx`) | `EMPLOYEE` |
+| **Fuel Bill Direct Bank/Cash Reimbursement** | `OPERATING_EXPENSE` (`6xxx`) | `BANK_MAIN` / `CASH_MAIN` (`1xxx`) | — |
 
 ---
 
@@ -154,6 +155,19 @@ flowchart LR
   - Supports 100% Bank, 100% Cash, or custom Split Bank + Cash disbursement (`DR NET_SALARY_PAYABLE / CR BANK_MAIN + CR CASH_MAIN`), closing the exited employee's `NET_SALARY_PAYABLE` sub-ledger to exact zero while preserving 100% `LedgerReconciliationService` health.
   - Server-generated FPDF **Final Settlement & Clearance Statement** and **Experience & Relieving Certificate** (`HrFinalSettlementPdfService`).
 
+### 4.7 HR & Payroll Executive Reports Hub (`HrReportService`)
+- **14 Filterable Reports (`/hr/reports`)** organized across 4 executive categories with cascading `Department → Designation → Employee` filters, print layouts, and server-side **formula-safe CSV export** (UTF-8 BOM + neutralizing leading `=`, `+`, `-`, `@` formula injection):
+  - *Workforce:* Employee Master Directory, New Hires & Onboarding, Attrition & Turnover (with Attrition Rate %), Departments & HODs Directory.
+  - *Attendance & Governance:* Daily Attendance Sheet, Monthly Attendance Payroll Sheet, Absenteeism & Late Exception Sheet, Discipline & Appraisal Scorecard.
+  - *Leaves:* Annual Leave Balances Matrix, Leave Applications Ledger.
+  - *Payroll & Loans:* Company Monthly Salary Sheet, Bank Transfer Advice Sheet, Cash Salary Distribution Sheet (with Receiver Signature column), Loans & Salary Advances Ledger.
+- **Multi-Company Consolidated HR & Payroll Rollup:** Group Admins (`reports.consolidated`) can view cross-company active/exited headcount, monthly base payroll cost, loan exposure, and period payroll totals across all companies in the group.
+
+### 4.8 Fuel Management & Vehicle Allowances (`FuelManagementService`)
+- **Live Market Rate Management (`/hr/fuel?tab=rates`):** Versioned Petrol, Diesel, and HOBC per-liter rate history (`hr_fuel_rates`) with live rate chips across the Fuel workspace.
+- **Employee Quotas & Bulk Assignment (`/hr/fuel`):** Assign monthly liter quotas (`PETROL`, `DIESEL`, `HOBC`), vehicle registration/model, fuel card #, and settlement mode (`PAYROLL_ALLOWANCE`, `BILL_REIMBURSEMENT`, `HYBRID`) individually or in bulk, with live session usage meters and idempotent **Sync to Active Payroll Session** (`FUEL` earning lines in `hr_payroll_adjustments`).
+- **Multi-Slip Fuel Bills & Claims (`/hr/fuel?tab=bills`):** Multi-line pump receipt entry with automatic rate/liter math, live monthly quota check (`exceeds_quota` flag), FPDF **Fuel Claim & Reimbursement Voucher** (`HrFuelPdfService`), ESS self-service claim submission (`/my-hr`), and 3 settlement channels: **Payroll Session Sync**, **Direct Bank GL**, or **Direct Cash GL** (`DR OPERATING_EXPENSE / CR BANK_MAIN or CASH_MAIN`).
+
 ---
 
 ## 5. Frontend UX & Design System Standards
@@ -168,7 +182,7 @@ flowchart LR
 
 ---
 
-## 6. Database Schema & Migrations Inventory (29 Migrations)
+## 6. Database Schema & Migrations Inventory (30 Migrations)
 
 | Migration | Tables / Scope |
 |---|---|
@@ -187,6 +201,7 @@ flowchart LR
 | `2026_12_16_000800` | `hr_configurations` + `payroll_sessions.{deduction_method, deduction_employee_ids, attendance_closed_at}` |
 | `2026_12_21_000900` | `hr_employee_warnings`, `hr_evaluation_templates`, `hr_performance_evaluations`, `hr_warning_reasons.description` |
 | `2026_12_21_001000` | `hr_final_settlements`, `hr_exit_clearances` |
+| `2026_12_21_001100` | `hr_fuel_rates`, `hr_fuel_allowances`, `hr_fuel_bills` |
 
 ---
 
@@ -202,6 +217,8 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 - **Leave Management:** `GET|POST /hr/leaves`, `POST /hr/leaves/{id}/{cancel|decide}`, `GET /hr/leave-balances`, `GET /hr/employees/{id}/leave-balances`, `POST /hr/leave-balances/{allocate|assign}`
 - **Disciplinary Warnings & Performance Evaluations:** `GET|POST /hr/warnings`, `GET /hr/warnings/escalation-preview/{employee}`, `POST /hr/warnings/{id}/{acknowledge|revoke}`, `GET /hr/warnings/{id}/letter/pdf`, `GET|POST /hr/evaluation-templates`, `PUT|DELETE /hr/evaluation-templates/{id}`, `GET|POST /hr/evaluations`, `PUT /hr/evaluations/{id}`, `GET /hr/evaluations/{id}/report/pdf`, plus ESS `GET /hr/me/discipline`, `POST /hr/me/warnings/{id}/acknowledge`, `GET /hr/me/warnings/{id}/letter/pdf`, `POST /hr/me/evaluations/{id}/acknowledge`, `GET /hr/me/evaluations/{id}/report/pdf`
 - **Resignation, Exit Clearance & Final Settlement:** `GET|POST /hr/final-settlements`, `POST /hr/final-settlements/preview`, `PUT /hr/final-settlements/{id}`, `POST /hr/final-settlements/clearances/{clearance}`, `POST /hr/final-settlements/{id}/{clear-all|approve|disburse|cancel}`, `GET /hr/final-settlements/{id}/{statement/pdf|experience-letter/pdf}`, plus ESS `GET /hr/me/final-settlements`, `GET /hr/me/final-settlements/{id}/{statement/pdf|experience-letter/pdf}`
+- **HR & Payroll Reports Hub:** `GET /hr/reports/meta`, `GET /hr/reports/{reportKey}`, `GET /hr/reports/{reportKey}/csv`, `GET /hr/reports-consolidated/workforce-payroll`
+- **Fuel Management:** `GET /hr/fuel/overview`, `POST /hr/fuel/rates`, `POST /hr/fuel/allowances`, `POST /hr/fuel/allowances/{id}/status`, `POST /hr/fuel/sync-payroll`, `GET /hr/fuel/employees/{employee}/quota`, `POST /hr/fuel/bills`, `POST /hr/fuel/bills/{id}/{approve|reject|settle}`, `GET /hr/fuel/bills/{id}/pdf`, plus ESS `GET /hr/me/fuel`, `POST /hr/me/fuel/bills`, `GET /hr/me/fuel/bills/{id}/pdf`
 - **Payroll Sessions, Salaries, Runs, Loans & Advances:** `GET|POST /payroll/sessions`, `POST /payroll/sessions/{id}/{activate|lock|unlock|close}`, `GET /payroll/dashboard`, `GET /payroll/pipeline`, `POST /payroll/runs/generate`, `GET|DELETE /payroll/runs/{id}`, `POST /payroll/runs/{id}/{hr-approve|finance-approve|distribute}`, `GET /payroll/runs/{id}/bank-advice`, `POST /payroll/items/{id}/{hold|release}`, `GET /payroll/items/{id}/payslip/pdf`, `GET|POST|DELETE /payroll/adjustments`, `GET /payroll/salaries`, `GET /payroll/salaries/{employee}`, `POST /payroll/salaries/{employee}/revise`, `POST /payroll/salaries/bulk-increment`, `GET /payroll/salary-revisions`, `POST /payroll/salary-revisions/{id}/{approve|reject}`, `GET /payroll/salary-revisions/{id}/letter/pdf`, `GET|POST /employee-loans`, `GET /employee-loans/{id}/repayments`, `POST /employee-loans/{id}/repay`, `POST /employee-loan-repayments/{id}/reverse`, `POST /employee-loans/{id}/reverse`
 - **Procurement, Sales, Inventory, Vouchers & Reports:** `/purchase-orders`, `/receiving-orders`, `/vendor-invoices`, `/products`, `/product-categories`, `/units-of-measurement`, `/suppliers`, `/customers`, `/purchases`, `/sales`, `/stock-movements`, `/stock-adjustments`, `/payment-vouchers`, `/receipt-vouchers`, `/expenses`, `/reports/{type}`, `/reports-consolidated/{type}`
 
@@ -225,6 +242,8 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 | [HrLeaveManagementTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrLeaveManagementTest.php) | Gender/overlap guards, holiday/weekly-off exclusion, HOD → HR approval, Attendance `LE` sync, carry-forward cap |
 | [HrDisciplineAndEvaluationTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrDisciplineAndEvaluationTest.php) | Progressive warning escalation (`FIRST → SECOND → FINAL_TERMINATION`), payroll fine sync & revocation cancel, termination status log, 100%-weight KPI templates, weighted appraisal scoring & grades, FPDF warning/appraisal PDFs, ESS acknowledgement & isolation |
 | [HrFinalSettlementTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrFinalSettlementTest.php) | Policy tenure gratuity (`gratuity_start_days`), 4-gate exit clearance guard & asset penalty sync, FIFO loan recovery + `SETTLEMENT` repayment ledger, leave encashment consumption, split Bank+Cash GL payout, 100% `LedgerReconciliationService` health, FPDF Statement & Experience Certificate, ESS isolation |
+| [HrReportsHubTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrReportsHubTest.php) | All 14 HR & Payroll report generators, formula-safe CSV injection neutralization, and multi-company Consolidated Group HR & Payroll Rollup |
+| [HrFuelManagementTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/HrFuelManagementTest.php) | Petrol/Diesel/HOBC rate updates, bulk/single monthly quotas, idempotent Payroll Session sync, multi-slip fuel bills & over-quota flags, direct Bank GL reimbursement & reconciliation, FPDF voucher, ESS claim & isolation |
 | [InventoryFlowTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/InventoryFlowTest.php) | Purchases, sales, weighted-average cost, negative-stock prevention, cancellations |
 | [ProductionReadinessTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/ProductionReadinessTest.php) | Multi-company isolation, fiscal year close/carry-forward, RBAC, public profile safety |
 

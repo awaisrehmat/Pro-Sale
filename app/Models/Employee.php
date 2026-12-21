@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
+use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany, HasOne};
 
 class Employee extends Model
 {
@@ -157,6 +157,16 @@ class Employee extends Model
     public function finalSettlements(): HasMany
     {
         return $this->hasMany(HrFinalSettlement::class)->latest('last_working_date')->latest('id');
+    }
+
+    public function fuelAllowance(): HasOne
+    {
+        return $this->hasOne(HrFuelAllowance::class);
+    }
+
+    public function fuelBills(): HasMany
+    {
+        return $this->hasMany(HrFuelBill::class)->latest('bill_date')->latest('id');
     }
 
     public function getPhotoUrlAttribute(): ?string

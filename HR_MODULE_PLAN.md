@@ -1,7 +1,7 @@
 # Enterprise HR & Payroll Module — Architecture & Live Delivery Tracker
 
 > **Last Updated:** December 21, 2026  
-> **Completed Chunks:** 5 of 6 (Foundation + Attendance/Rosters + Leave Management + Warnings & Evaluations + Enterprise Payroll + Exit Clearance & Final Settlement)
+> **Completed Chunks:** 6 of 6 — **ALL HRMS & PAYROLL CHUNKS COMPLETE** (Foundation + Attendance/Rosters + Leave Management + Warnings & Evaluations + Enterprise Payroll + Exit Clearance & Final Settlement + HR & Payroll Reports Hub)
 
 Complete commercial-grade Human Resources & Payroll Suite integrated with the immutable double-entry General Ledger, automated progressive FBR tax slabs, attendance-to-payroll engine, 5-stage payroll approval pipeline, FPDF official documents, Employee Self-Service, Light/Dark mode, and cascading dropdowns throughout.
 
@@ -87,5 +87,19 @@ Complete commercial-grade Human Resources & Payroll Suite integrated with the im
 
 ---
 
-### [ ] Chunk 6 — HR & Payroll Reports Hub (`NEXT`)
-- **Executive Reports Suite (`/hr/reports`):** 12+ filterable, printable, CSV-exportable reports — Employee Directory, New Hires, Attrition/Turnover, Department HODs, Daily/Monthly/Absent/Payroll Attendance Sheets, Leave Balances & History Ledger, Employee Loan Ledger, Company Salary Sheet, Bank Transfer Advice, and Cash Distribution Sheet.
+### [x] Chunk 6 — HR & Payroll Reports Hub (`DONE`)
+- **Reporting Engine (`HrReportService`, `HrReportController`, `/hr/reports`):**
+  - **14 Filterable Executive Reports** across 4 categories (*Workforce*: Employee Directory, New Hires, Attrition & Turnover, Departments & HODs; *Attendance & Governance*: Daily Attendance, Monthly Attendance Payroll Sheet, Absenteeism & Late Exceptions, Discipline & Appraisal Scorecard; *Leaves*: Annual Leave Balances Matrix, Leave Applications Ledger; *Payroll & Disbursement*: Company Salary Sheet, Bank Transfer Advice, Cash Salary Distribution Sheet, Loans & Salary Advances Ledger).
+  - Context-aware cascading filters (`Department → Designation → Employee`), live KPI summary strip, print-ready layout (`window.print()`), and server-side **formula-safe CSV export** (UTF-8 BOM + neutralizing Excel formula injection on `=`, `+`, `-`, `@`).
+  - **Consolidated Group HR & Payroll Rollup** (`GET /api/hr/reports-consolidated/workforce-payroll`) for Group Admins aggregating active/exited staff, monthly base payroll, loan exposure, and period payroll across all companies in the group.
+- **Tests:** `tests/Feature/HrReportsHubTest.php` (1/1 passing, 115 assertions).
+
+---
+
+### [x] Bonus Module — Fuel Management & Vehicle Allowances (`DONE`)
+- **Migration:** `2026_12_21_001100_create_hr_fuel_management_tables.php` (`hr_fuel_rates`, `hr_fuel_allowances`, `hr_fuel_bills`)
+- **Fuel Workspace (`/hr/fuel`, `/hr/fuel?tab=bills`, `/hr/fuel?tab=rates`):**
+  - Live Petrol / Diesel / HOBC market rate strip & rate revision audit history (`FuelManagementService`).
+  - Single & Bulk Employee Fuel Entitlements (Liters/month, vehicle registration & model, fuel card #, settlement mode, session usage meter, and idempotent **Sync to Active Payroll Session**).
+  - Multi-slip Fuel Bill entry with live quota check (`EXCEEDS QUOTA` badge), FPDF **Fuel Claim & Reimbursement Voucher** (`HrFuelPdfService`), ESS Self-Service `My Fuel` portal, and settlement via **Payroll Session**, **Direct Bank GL**, or **Direct Cash GL**.
+- **Tests:** `tests/Feature/HrFuelManagementTest.php` (1/1 passing).
