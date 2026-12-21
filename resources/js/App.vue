@@ -175,6 +175,7 @@ const menuSections = [
                     { key: 'sales-quotes', label: 'Sales Quotations', to: '/sales/quotations', permission: 'sales.view' },
                     { key: 'sales-orders', label: 'Sales Orders', to: '/sales/orders', permission: 'sales.view' },
                     { key: 'sales-list', label: 'Sales Invoices', to: '/sales', permission: 'sales.view' },
+                    { key: 'sales-returns', label: 'Sales Returns', to: '/sales/returns', permission: 'sales.view' },
                     { key: 'sales-customers', label: 'Customers', to: '/customers', permission: 'customers.view' },
                     { key: 'sales-receipts', label: 'Receipt Vouchers', to: '/receipt-vouchers', permission: 'payments.view' },
                 ],

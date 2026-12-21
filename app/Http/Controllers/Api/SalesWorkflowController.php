@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Domain\Sales\Services\SalesWorkflowService;
+use App\Domain\Sales\Services\{SalesReturnService, SalesWorkflowService};
 use App\Http\Controllers\Controller;
-use App\Models\{Customer, Employee, Product, SalesOrder, SalesQuotation};
+use App\Models\{Customer, Employee, Product, SalesOrder, SalesQuotation, SalesReturn};
 use App\Services\Pdf\SalesDocumentPdfService;
 use Illuminate\Http\{JsonResponse, Request, Response};
 
@@ -12,6 +12,7 @@ class SalesWorkflowController extends Controller
 {
     public function __construct(
         private readonly SalesWorkflowService $sales,
+        private readonly SalesReturnService $returns,
         private readonly SalesDocumentPdfService $pdfs,
     ) {}
 
@@ -242,6 +243,74 @@ class SalesWorkflowController extends Controller
         return response($bytes, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="delivery-challan-'.$salesOrder->order_number.'.pdf"',
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Sales Returns / Customer Credit Notes
+    // -------------------------------------------------------------------------
+
+    public function indexReturns(Request $request): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $this->returns->list($request->only(['customer_id', 'refund_mode', 'status', 'search'])),
+        ]);
+    }
+
+    public function returnableSales(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => $this->returns->returnableSales(),
+        ]);
+    }
+
+    public function storeReturn(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'sale_id' => ['required', 'integer', 'exists:sales,id'],
+            'return_date' => ['required', 'date'],
+            'refund_mode' => ['required', 'in:AR_CREDIT,CASH_REFUND,BANK_REFUND'],
+            'reason' => ['required', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.sale_item_id' => ['required', 'integer'],
+            'items.*.returned_qty' => ['required', 'numeric', 'gt:0'],
+            'items.*.restock' => ['nullable', 'boolean'],
+        ]);
+
+        $return = $this->returns->post($validated, $request->user()->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Customer credit note {$return->return_number} posted and GL recorded.",
+            'data' => $return,
+        ], 201);
+    }
+
+    public function reverseReturn(Request $request, SalesReturn $salesReturn): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ]);
+
+        $reversed = $this->returns->reverse($salesReturn, $validated['reason'], $request->user()->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Sales return {$reversed->return_number} reversed.",
+            'data' => $reversed,
+        ]);
+    }
+
+    public function returnPdf(SalesReturn $salesReturn): Response
+    {
+        $bytes = $this->pdfs->salesReturnPdf($salesReturn);
+
+        return response($bytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="credit-note-'.$salesReturn->return_number.'.pdf"',
         ]);
     }
 }

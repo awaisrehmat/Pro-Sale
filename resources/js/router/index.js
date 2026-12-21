@@ -16,6 +16,7 @@ import ProcurementReports from '../pages/procurement/ProcurementReports.vue';
 import SalesDashboard from '../pages/sales/SalesDashboard.vue';
 import SalesQuotations from '../pages/sales/SalesQuotations.vue';
 import SalesOrders from '../pages/sales/SalesOrders.vue';
+import SalesReturns from '../pages/sales/SalesReturns.vue';
 import Payroll from '../pages/Payroll.vue';
 import PayrollDashboard from '../pages/payroll/PayrollDashboard.vue';
 import PayrollSalaries from '../pages/payroll/PayrollSalaries.vue';
@@ -57,6 +58,7 @@ const routes=[
  {path:'/sales/dashboard',component:SalesDashboard,meta:{auth:true,permission:'sales.view'}},
  {path:'/sales/quotations',component:SalesQuotations,meta:{auth:true,permission:'sales.view'}},
  {path:'/sales/orders',component:SalesOrders,meta:{auth:true,permission:'sales.view'}},
+ {path:'/sales/returns',component:SalesReturns,meta:{auth:true,permission:'sales.view'}},
  {path:'/payroll/dashboard',component:PayrollDashboard,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/payroll/sessions',component:PayrollSessions,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/payroll/salaries',component:PayrollSalaries,meta:{auth:true,permission:'payroll.manage'}},

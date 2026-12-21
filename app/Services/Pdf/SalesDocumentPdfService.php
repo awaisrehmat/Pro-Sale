@@ -2,7 +2,7 @@
 
 namespace App\Services\Pdf;
 
-use App\Models\{SalesOrder, SalesQuotation, Setting};
+use App\Models\{SalesOrder, SalesQuotation, SalesReturn, Setting};
 use FPDF;
 
 class SalesDocumentPdfService
@@ -182,6 +182,79 @@ class SalesDocumentPdfService
         $pdf->MultiCell(174, 5, 'Goods received in good order and condition. Please sign and stamp upon delivery.', 0, 'L');
 
         $this->renderSignatures($pdf, 'Store Dispatch Officer', 'Carrier / Driver', 'Received By (Customer Stamp)');
+
+        return $pdf->Output('S');
+    }
+
+    public function salesReturnPdf(SalesReturn $return): string
+    {
+        $return->loadMissing([
+            'sale:id,sale_number,sale_date',
+            'customer',
+            'glTransaction:id,journal_number',
+            'items.product:id,sku,name,unit',
+        ]);
+        $company = Setting::company();
+        $currency = strtoupper((string) ($company['currency'] ?: 'PKR'));
+
+        $pdf = $this->makePdf($company, 'Customer Credit Note - '.$return->return_number);
+        $this->renderHeader(
+            $pdf,
+            $company,
+            'CUSTOMER CREDIT NOTE / SALES RETURN',
+            'Credit Note #: '.$return->return_number,
+            'Date: '.($return->return_date?->format('d M Y') ?? 'N/A')
+        );
+
+        $modeLabel = match ($return->refund_mode) {
+            'CASH_REFUND' => 'Direct Cash Refund',
+            'BANK_REFUND' => 'Bank Transfer Refund',
+            default => 'Customer AR Credit Note',
+        };
+
+        $metaRows = [
+            ['Customer', $return->customer?->name ?? 'N/A', 'Status', $return->status],
+            ['Original Invoice #', $return->sale?->sale_number ?? '-', 'Settlement Mode', $modeLabel],
+            ['GL Voucher #', $return->glTransaction?->journal_number ?? 'Pending', 'Return Reason', $return->reason],
+        ];
+        $this->renderMetaGrid($pdf, $metaRows);
+
+        $pdf->Ln(6);
+        $pdf->SetFillColor(254, 242, 242);
+        $pdf->SetFont('Arial', 'B', 8.5);
+        $pdf->SetTextColor(153, 27, 27);
+        $pdf->Cell(10, 7, '#', 1, 0, 'C', true);
+        $pdf->Cell(22, 7, ' SKU', 1, 0, 'L', true);
+        $pdf->Cell(58, 7, ' Returned Product', 1, 0, 'L', true);
+        $pdf->Cell(18, 7, ' Qty', 1, 0, 'R', true);
+        $pdf->Cell(22, 7, ' Unit Price', 1, 0, 'R', true);
+        $pdf->Cell(18, 7, ' Restock', 1, 0, 'C', true);
+        $pdf->Cell(26, 7, ' Credit Total', 1, 1, 'R', true);
+
+        $pdf->SetFont('Arial', '', 8.5);
+        $pdf->SetTextColor(30, 36, 51);
+        foreach ($return->items as $idx => $item) {
+            $pdf->Cell(10, 6.5, (string) ($idx + 1), 1, 0, 'C');
+            $pdf->Cell(22, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->sku ?? '-'), 11)), 1, 0, 'L');
+            $pdf->Cell(58, 6.5, ' '.$this->text($this->shorten((string) ($item->product?->name ?? 'Product'), 32)), 1, 0, 'L');
+            $pdf->Cell(18, 6.5, number_format((float) $item->returned_qty, 2).' ', 1, 0, 'R');
+            $pdf->Cell(22, 6.5, number_format($item->unit_price_minor / 100, 2).' ', 1, 0, 'R');
+            $pdf->Cell(18, 6.5, $item->restock ? 'Yes' : 'Damaged', 1, 0, 'C');
+            $pdf->Cell(26, 6.5, $currency.' '.number_format($item->line_total_minor / 100, 2).' ', 1, 1, 'R');
+        }
+
+        $this->renderTotalsBlock($pdf, $currency, $return->subtotal_minor, $return->discount_minor, $return->tax_minor, $return->total_credit_minor, 'TOTAL CUSTOMER CREDIT NOTE');
+
+        if ($return->notes) {
+            $pdf->Ln(5);
+            $pdf->SetTextColor(71, 84, 103);
+            $pdf->SetFont('Arial', 'B', 8.5);
+            $pdf->Cell(0, 5, 'Inspection & Credit Remarks:', 0, 1);
+            $pdf->SetFont('Arial', '', 9);
+            $pdf->MultiCell(174, 5.5, $this->text($return->notes), 0, 'L');
+        }
+
+        $this->renderSignatures($pdf, 'Store Inspection', 'Finance / Accounts', 'Customer Acknowledgement');
 
         return $pdf->Output('S');
     }

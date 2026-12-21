@@ -53,7 +53,7 @@
 ## Phase 4C: Enterprise Sales, Receivables & CRM Suite (See [`SALES_MODULE_PLAN.md`](./SALES_MODULE_PLAN.md))
 
 - [x] **Chunk S1 — Sales Executive Dashboard, Customer Sales Quotations & Sales Orders:** Sales Executive Dashboard (`/sales/dashboard`, 6 KPIs, 5-stage O2C pipeline, Top Customers & Products), Customer Sales Quotations (`/sales/quotations`), Sales Orders with partial/full Sales Invoice conversion (`/sales/orders`), and official FPDF Quotation, Sales Order Confirmation, and Delivery Challan PDFs
-- [ ] **Chunk S2 — Sales Returns & Customer Credit Notes (Atomic Stock + Revenue/COGS/AR GL Reversal)**
+- [x] **Chunk S2 — Sales Returns & Customer Credit Notes:** Return sold items against posted Sales Invoices (`/sales/returns`) with restock/damaged toggle, pro-rata tax & discount reversal, AR Credit Note / Cash / Bank GL settlement, mirror reversals, and official FPDF Customer Credit Note PDF
 - [ ] **Chunk S3 — Sales & Receivables Executive Reports Hub (10 Reports)**
 
 ## Phase 5: Commercial UI/UX, Branding & Polish
@@ -69,4 +69,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **77/77 tests passing (1,128 assertions)** across 23 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **78/78 tests passing (1,158 assertions)** across 24 Feature test suites + Live MySQL 8.4 verification

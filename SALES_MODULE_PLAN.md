@@ -36,8 +36,10 @@ flowchart LR
   - Multi-line customer commitment orders (`DRAFT → CONFIRMED → PARTIALLY_INVOICED → INVOICED / CANCELLED`) with live stock availability indicators and partial or full **Convert to Sales Invoice** (routes through `SaleService` so stock, COGS, Revenue, Tax, and AR GL post atomically).
   - Official **FPDF Sales Order Confirmation PDF** and **Delivery Challan / Dispatch Note PDF**.
 
-### [ ] Chunk S2 — Sales Returns & Customer Credit Notes (`NEXT`)
-- **Sales Returns (`/sales/returns`):** Return sold items against posted `Sale` invoices with atomic stock restock at original invoice `unit_cost`, balanced GL Credit Note (`DR SALES_REVENUE + DR TAX_PAYABLE / CR AR_CONTROL (CUSTOMER)` and `DR INVENTORY_ASSET / CR COGS_EXPENSE`), `sales.due_amount` adjustment, mirror reversals, and official FPDF **Customer Credit Note PDF**.
+### [x] Chunk S2 — Sales Returns & Customer Credit Notes (`DONE`)
+- **Migration:** `2026_12_21_001500_create_sales_returns_tables.php` (`sales_returns`, `sales_return_items`, plus `sales.returned_amount` & `sale_items.returned_qty`).
+- **Sales Returns (`/sales/returns`):** Return sold items against posted `Sale` invoices with optional restock toggle (restocks saleable items at exact original invoice `unit_cost`, skips restock for damaged items), balanced double-entry GL Credit Note (`DR SALES_REVENUE + DR TAX_PAYABLE / CR SALES_DISCOUNT + CR AR_CONTROL|CASH_MAIN|BANK_MAIN` + `DR INVENTORY_ASSET / CR COGS_EXPENSE`), `sales.due_amount` & `payment_status` updates, paid-amount guard for direct Cash/Bank refunds, immutable mirror reversals, and official FPDF **Customer Credit Note PDF**.
+- **Tests:** `tests/Feature/SalesReturnsCreditNotesTest.php` (1/1 passing, 30 assertions).
 
-### [ ] Chunk S3 — Sales & Receivables Executive Reports Hub (`PLANNED`)
+### [ ] Chunk S3 — Sales & Receivables Executive Reports Hub (`NEXT`)
 - **10 Executive Reports (`/sales/reports`):** Sales Register & Gross Margin, Customer AR Aging (`Current / 1–30 / 31–60 / 60+`), Product Profitability & COGS, Customer Spend & Collection Scorecard, Quotation Conversion Funnel, Open Sales Orders & Pending Dispatch, Sales Returns / Credit Notes Ledger, Salesperson Performance, Daily Collection Register, and Tax Collected Summary — with print layout and formula-safe CSV export.

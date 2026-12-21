@@ -117,6 +117,9 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('orders', [SalesWorkflowController::class, 'indexOrders']);
             Route::get('orders/{salesOrder}/pdf', [SalesWorkflowController::class, 'orderPdf']);
             Route::get('orders/{salesOrder}/delivery-challan/pdf', [SalesWorkflowController::class, 'deliveryChallanPdf']);
+            Route::get('returns', [SalesWorkflowController::class, 'indexReturns']);
+            Route::get('returns/sources', [SalesWorkflowController::class, 'returnableSales']);
+            Route::get('returns/{salesReturn}/pdf', [SalesWorkflowController::class, 'returnPdf']);
         });
     });
     Route::middleware('permission:sales.create')->prefix('sales-workflow')->group(function () {
@@ -128,6 +131,8 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::post('orders/{salesOrder}/confirm', [SalesWorkflowController::class, 'confirmOrder']);
         Route::post('orders/{salesOrder}/cancel', [SalesWorkflowController::class, 'cancelOrder']);
         Route::post('orders/{salesOrder}/invoice', [SalesWorkflowController::class, 'invoiceOrder']);
+        Route::post('returns', [SalesWorkflowController::class, 'storeReturn']);
+        Route::post('returns/{salesReturn}/reverse', [SalesWorkflowController::class, 'reverseReturn']);
     });
     Route::post('sales', [TransactionController::class, 'createSale'])->middleware('permission:sales.create');
     Route::post('sales/{sale}/cancel', [TransactionController::class, 'cancelSale'])->middleware('permission:sales.cancel');

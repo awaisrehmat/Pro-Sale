@@ -182,7 +182,7 @@ flowchart LR
 
 ---
 
-## 6. Database Schema & Migrations Inventory (33 Migrations)
+## 6. Database Schema & Migrations Inventory (34 Migrations)
 
 | Migration | Tables / Scope |
 |---|---|
@@ -205,6 +205,7 @@ flowchart LR
 | `2026_12_21_001200` | `purchase_requisitions`, `purchase_requisition_items`, `vendor_quotations`, `vendor_quotation_items`, `purchase_orders.{purchase_requisition_id, vendor_quotation_id}` |
 | `2026_12_21_001300` | `purchase_returns`, `purchase_return_items`, `material_issuances`, `material_issuance_items`, `material_issuance_returns`, `material_issuance_return_items`, `receiving_order_items.returned_qty`, `vendor_invoices.returned_minor`, `vendor_invoice_items.returned_qty` |
 | `2026_12_21_001400` | `sales_quotations`, `sales_quotation_items`, `sales_orders`, `sales_order_items`, `sales.{sales_order_id, sales_quotation_id}` |
+| `2026_12_21_001500` | `sales_returns`, `sales_return_items`, `sales.returned_amount`, `sale_items.returned_qty` |
 
 ---
 
@@ -223,7 +224,7 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 - **HR & Payroll Reports Hub:** `GET /hr/reports/meta`, `GET /hr/reports/{reportKey}`, `GET /hr/reports/{reportKey}/csv`, `GET /hr/reports-consolidated/workforce-payroll`
 - **Fuel Management:** `GET /hr/fuel/overview`, `POST /hr/fuel/rates`, `POST /hr/fuel/allowances`, `POST /hr/fuel/allowances/{id}/status`, `POST /hr/fuel/sync-payroll`, `GET /hr/fuel/employees/{employee}/quota`, `POST /hr/fuel/bills`, `POST /hr/fuel/bills/{id}/{approve|reject|settle}`, `GET /hr/fuel/bills/{id}/pdf`, plus ESS `GET /hr/me/fuel`, `POST /hr/me/fuel/bills`, `GET /hr/me/fuel/bills/{id}/pdf`
 - **Payroll Sessions, Salaries, Runs, Loans & Advances:** `GET|POST /payroll/sessions`, `POST /payroll/sessions/{id}/{activate|lock|unlock|close}`, `GET /payroll/dashboard`, `GET /payroll/pipeline`, `POST /payroll/runs/generate`, `GET|DELETE /payroll/runs/{id}`, `POST /payroll/runs/{id}/{hr-approve|finance-approve|distribute}`, `GET /payroll/runs/{id}/bank-advice`, `POST /payroll/items/{id}/{hold|release}`, `GET /payroll/items/{id}/payslip/pdf`, `GET|POST|DELETE /payroll/adjustments`, `GET /payroll/salaries`, `GET /payroll/salaries/{employee}`, `POST /payroll/salaries/{employee}/revise`, `POST /payroll/salaries/bulk-increment`, `GET /payroll/salary-revisions`, `POST /payroll/salary-revisions/{id}/{approve|reject}`, `GET /payroll/salary-revisions/{id}/letter/pdf`, `GET|POST /employee-loans`, `GET /employee-loans/{id}/repayments`, `POST /employee-loans/{id}/repay`, `POST /employee-loan-repayments/{id}/reverse`, `POST /employee-loans/{id}/reverse`
-- **Procurement, Sales, Inventory, Vouchers & Reports:** `/procurement/{dashboard|lookups|requisitions|quotations|returns|issuances|issuance-returns|reports/meta|reports/{reportKey}|reports/{reportKey}/csv}`, `/sales-workflow/{dashboard|lookups|quotations|orders}` (+ quote/order/challan PDFs & conversions), `/purchase-orders` (+ `/{id}/pdf`), `/receiving-orders` (+ `/{id}/pdf`), `/vendor-invoices` (+ `/{id}/pdf`, `/{id}/pay`), `/products`, `/product-categories`, `/units-of-measurement`, `/suppliers`, `/customers`, `/purchases`, `/sales`, `/stock-movements`, `/stock-adjustments`, `/payment-vouchers`, `/receipt-vouchers`, `/expenses`, `/reports/{type}`, `/reports-consolidated/{type}`
+- **Procurement, Sales, Inventory, Vouchers & Reports:** `/procurement/{dashboard|lookups|requisitions|quotations|returns|issuances|issuance-returns|reports/meta|reports/{reportKey}|reports/{reportKey}/csv}`, `/sales-workflow/{dashboard|lookups|quotations|orders|returns}` (+ quote/order/challan/credit-note PDFs, conversions & reversals), `/purchase-orders` (+ `/{id}/pdf`), `/receiving-orders` (+ `/{id}/pdf`), `/vendor-invoices` (+ `/{id}/pdf`, `/{id}/pay`), `/products`, `/product-categories`, `/units-of-measurement`, `/suppliers`, `/customers`, `/purchases`, `/sales`, `/stock-movements`, `/stock-adjustments`, `/payment-vouchers`, `/receipt-vouchers`, `/expenses`, `/reports/{type}`, `/reports-consolidated/{type}`
 
 ---
 
@@ -251,6 +252,7 @@ All authenticated endpoints live under `/api` behind `['auth:sanctum', 'company'
 | [ProcurementReturnsAndIssuancesTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/ProcurementReturnsAndIssuancesTest.php) | GRN Purchase Returns (`DR GRNI / CR Inventory` with `grniDelta === 0`), Vendor Invoice Debit Notes (`DR AP / CR Inventory ± PPV`) & mirror reversals, Store Material Issuances (`DR Operating Exp / CR Inventory`), Issuance Returns back to store, reversal guards, official FPDF Debit Note / Gate Pass / Return Slip PDFs, and 100% `LedgerReconciliationService` health |
 | [ProcurementReportsHubTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/ProcurementReportsHubTest.php) | All 12 Procurement & Inventory executive reports across Sourcing, Purchasing, Payables, and Inventory, numeric invariants (Pending Deliveries, PPV), UTF-8 BOM formula-safe CSV injection neutralization, and unknown report key validation |
 | [SalesQuotationsAndOrdersTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/SalesQuotationsAndOrdersTest.php) | Customer Sales Quotation lifecycle (`DRAFT → SENT → ACCEPTED → CONVERTED`), Conversion to Sales Order & direct Sales Invoice, partial & full Sales Order invoicing via `SaleService` + GL, official FPDF Quotation / Sales Order / Delivery Challan PDFs, Sales Dashboard KPIs, and 100% `LedgerReconciliationService` health |
+| [SalesReturnsCreditNotesTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/SalesReturnsCreditNotesTest.php) | Sales Returns & Customer Credit Notes (`AR_CREDIT`, `CASH_REFUND`, `BANK_REFUND`), pro-rata header discount & tax reversal, restock vs damaged non-restock COGS handling, paid-amount refund guard, mirror reversals, official FPDF Customer Credit Note PDF, and 100% `LedgerReconciliationService` health |
 | [InventoryFlowTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/InventoryFlowTest.php) | Purchases, sales, weighted-average cost, negative-stock prevention, cancellations |
 | [ProductionReadinessTest.php](file:///var/www/projects/Pro-Sale/tests/Feature/ProductionReadinessTest.php) | Multi-company isolation, fiscal year close/carry-forward, RBAC, public profile safety |
 

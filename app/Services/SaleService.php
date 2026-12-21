@@ -173,6 +173,11 @@ class SaleService
             if ($sale->status === 'cancelled') {
                 throw ValidationException::withMessages(['status' => 'Sale is already cancelled.']);
             }
+            if ((float) ($sale->returned_amount ?? 0) > 0) {
+                throw ValidationException::withMessages([
+                    'status' => 'Cannot cancel a sale that already has posted sales returns. Reverse linked credit notes first.',
+                ]);
+            }
 
             $today = now()->toDateString();
             $start = $year->start_date->toDateString();
