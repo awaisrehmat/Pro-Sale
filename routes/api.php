@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\{
+    AccountingExecutiveController,
     AuthController,
     ChartOfAccountsController,
     CompanyAdministrationController,
@@ -229,10 +230,17 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::middleware('permission:gl.view')->group(function () {
             Route::get('transactions', [GeneralLedgerController::class, 'transactions']);
             Route::get('transactions/{transaction}', [GeneralLedgerController::class, 'show']);
+            Route::get('transactions/{transaction}/pdf', [AccountingExecutiveController::class, 'journalVoucherPdf']);
+            Route::get('dashboard', [AccountingExecutiveController::class, 'dashboard']);
             Route::get('trial-balance', [GeneralLedgerController::class, 'trialBalance']);
             Route::get('account-ledger/{account}', [GeneralLedgerController::class, 'accountLedger']);
             Route::get('income-statement', [GeneralLedgerController::class, 'incomeStatement']);
             Route::get('balance-sheet', [GeneralLedgerController::class, 'balanceSheet']);
+            Route::get('cash-flow', [AccountingExecutiveController::class, 'cashFlow']);
+            Route::get('statements/{type}/pdf', [AccountingExecutiveController::class, 'statementPdf']);
+            Route::get('statements/{type}/csv', [AccountingExecutiveController::class, 'statementCsv']);
+            Route::get('subledgers/{controlKey}', [AccountingExecutiveController::class, 'subledgerSummary']);
+            Route::get('subledgers/{controlKey}/{partyId}', [AccountingExecutiveController::class, 'subledgerPartyEntries']);
             Route::get('reconciliation', [GeneralLedgerController::class, 'reconciliation']);
         });
         Route::post('journals', [GeneralLedgerController::class, 'postManualJournal'])->middleware('permission:gl.manual_journal');

@@ -56,6 +56,11 @@
 - [x] **Chunk S2 — Sales Returns & Customer Credit Notes:** Return sold items against posted Sales Invoices (`/sales/returns`) with restock/damaged toggle, pro-rata tax & discount reversal, AR Credit Note / Cash / Bank GL settlement, mirror reversals, and official FPDF Customer Credit Note PDF
 - [x] **Chunk S3 — Sales & Receivables Executive Reports Hub (10 Reports):** 10 filterable executive reports across Revenue, Receivables, and Pipeline (`/sales/reports`) with summary KPIs, print layout, and server-side formula-safe CSV export
 
+## Phase 4D: Enterprise Accounts, Financial Statements & Governance Suite (See [`ACCOUNTING_MODULE_PLAN.md`](./ACCOUNTING_MODULE_PLAN.md))
+
+- [x] **Chunk A1 — Finance Executive Dashboard, Statutory Financial Statements & Sub-Ledger Control Center:** Finance Executive Dashboard (`/accounting/dashboard`), Statutory Statements Suite (`/accounting/statements`: Trial Balance, P&L, Balance Sheet, Direct Cash Flow + official FPDFs & CSVs + Journal Voucher PDF), and 5-Control Sub-Ledger & SHA-256 Audit Center (`/accounting/subledgers`)
+- [ ] **Chunk A2 — Bank Reconciliation & Admin Activity Audit Logs**
+
 ## Phase 5: Commercial UI/UX, Branding & Polish
 
 - [x] Sectioned collapsible white/dark multi-level sidebar (Dashboards on top, HRMS → Procurement → Sales → Accounts → Administration)
@@ -69,4 +74,4 @@
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
 - [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
-- [x] Full PHPUnit Verification: **79/79 tests passing (1,212 assertions)** across 25 Feature test suites + Live MySQL 8.4 verification
+- [x] Full PHPUnit Verification: **80/80 tests passing (1,261 assertions)** across 26 Feature test suites + Live MySQL 8.4 verification

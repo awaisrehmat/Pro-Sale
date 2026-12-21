@@ -45,6 +45,7 @@ const menuSections = [
                     { key: 'dash-payroll', label: 'Payroll Dashboard', to: '/payroll/dashboard', permission: 'payroll.manage' },
                     { key: 'dash-proc', label: 'Procurement Dashboard', to: '/procurement/dashboard', permission: 'procurement.manage' },
                     { key: 'dash-sales', label: 'Sales Dashboard', to: '/sales/dashboard', permission: 'sales.view' },
+                    { key: 'dash-acc', label: 'Finance Dashboard', to: '/accounting/dashboard', permission: 'gl.view' },
                     { key: 'dash-biz', label: 'Business Dashboard', to: '/', permission: 'dashboard.view' },
                 ],
             },
@@ -196,6 +197,24 @@ const menuSections = [
                     { key: 'acc-coa', label: 'Chart of Accounts', to: '/chart-of-accounts', permission: 'gl.view' },
                     { key: 'acc-exp', label: 'Expenses', to: '/expenses', permission: 'expenses.view' },
                 ],
+            },
+            {
+                key: 'acc-statements',
+                label: 'Financial Statements',
+                icon: 'report',
+                children: [
+                    { key: 'stmt-tb', label: 'Trial Balance', to: '/accounting/statements?tab=trial-balance', permission: 'gl.view' },
+                    { key: 'stmt-pl', label: 'Income Statement (P&L)', to: '/accounting/statements?tab=income-statement', permission: 'gl.view' },
+                    { key: 'stmt-bs', label: 'Balance Sheet', to: '/accounting/statements?tab=balance-sheet', permission: 'gl.view' },
+                    { key: 'stmt-cf', label: 'Cash Flow Statement', to: '/accounting/statements?tab=cash-flow', permission: 'gl.view' },
+                ],
+            },
+            {
+                key: 'acc-subledgers',
+                label: 'Sub-Ledgers & Recon',
+                icon: 'ledger',
+                to: '/accounting/subledgers',
+                permission: 'gl.view',
             },
             {
                 key: 'period-control',
