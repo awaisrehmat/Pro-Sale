@@ -216,4 +216,153 @@ class EnterprisePayrollPipelineTest extends TestCase
         $this->assertEquals(0, $report['zero_sum']['delta_minor']);
         $this->assertEquals(0, $report['employee_loans_reconciliation']['delta_minor']);
     }
+
+    public function test_exclusive_five_stage_phase_transitions_stage1_edit_finance_sync_and_channel_split_distribution(): void
+    {
+        $empBank = Employee::create([
+            'employee_code' => 'EMP-EX1',
+            'name' => 'Zainab Tariq',
+            'base_salary_minor' => 120_000_00,
+            'payment_mode' => 'BANK',
+            'bank_name' => 'HBL',
+            'iban' => 'PK11HABB0000123456789012',
+            'status' => 'ACTIVE',
+            'is_active' => true,
+        ]);
+        $empCash = Employee::create([
+            'employee_code' => 'EMP-EX2',
+            'name' => 'Usman Ali',
+            'base_salary_minor' => 60_000_00,
+            'payment_mode' => 'CASH',
+            'status' => 'ACTIVE',
+            'is_active' => true,
+        ]);
+
+        // STEP 1: Generate -> EXCLUSIVELY in Step 1 (gen)
+        $gen = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson('/api/payroll/runs/generate', [
+                'period_year' => 2026,
+                'period_month' => 11,
+                'posting_date' => '2026-11-28',
+            ])->assertCreated();
+        $runId = $gen->json('data.id');
+
+        $pipe1 = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->getJson('/api/payroll/pipeline')->assertOk();
+        $this->assertEquals(2, $pipe1->json('data.counts.gen'));
+        $this->assertEquals(0, $pipe1->json('data.counts.hr'));
+        $this->assertEquals(0, $pipe1->json('data.counts.fin'));
+        $this->assertEquals(0, $pipe1->json('data.counts.dis'));
+        $this->assertTrue($pipe1->json('data.state.gen'));
+        $this->assertFalse($pipe1->json('data.state.hr'));
+
+        // Stage 1 Inline Edit: add 2 deductible days & 120m OT on empBank
+        $bankItem = PayrollItem::where('payroll_run_id', $runId)->where('employee_id', $empBank->id)->firstOrFail();
+        $origNet = $bankItem->net_salary_minor;
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->putJson("/api/payroll/items/{$bankItem->id}", [
+                'deductible_days' => 2,
+                'overtime_minutes' => 120,
+            ])->assertOk();
+        $bankItem->refresh();
+        $this->assertGreaterThan(0, $bankItem->attendance_deduction_minor);
+        $this->assertGreaterThan(0, $bankItem->overtime_pay_minor);
+        $this->assertNotEquals($origNet, $bankItem->net_salary_minor);
+
+        // PROCEED TO STEP 2 (HR Approval) -> Step 1 clears, Step 2 holds all 2 employees
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/proceed-hr")
+            ->assertOk()
+            ->assertJsonPath('data.stage', 'HR_PENDING');
+
+        $pipe2 = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->getJson('/api/payroll/pipeline')->assertOk();
+        $this->assertEquals(0, $pipe2->json('data.counts.gen'));
+        $this->assertEquals(2, $pipe2->json('data.counts.hr'));
+        $this->assertEquals(0, $pipe2->json('data.counts.fin'));
+        $this->assertFalse($pipe2->json('data.state.gen'));
+        $this->assertTrue($pipe2->json('data.state.hr'));
+
+        // Revert to Stage 1 & proceed back to Stage 2
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/revert-stage")
+            ->assertOk()
+            ->assertJsonPath('data.stage', 'GENERATED');
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/proceed-hr")
+            ->assertOk()
+            ->assertJsonPath('data.stage', 'HR_PENDING');
+
+        // PROCEED TO STEP 3 (Finance Approval) -> Step 2 clears, Step 3 holds all 2 employees
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/hr-approve")
+            ->assertOk()
+            ->assertJsonPath('data.stage', 'HR_APPROVED');
+
+        $pipe3 = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->getJson('/api/payroll/pipeline')->assertOk();
+        $this->assertEquals(0, $pipe3->json('data.counts.hr'));
+        $this->assertEquals(2, $pipe3->json('data.counts.fin'));
+        $this->assertEquals(0, $pipe3->json('data.counts.dis'));
+
+        // Add late Bonus before Finance GL posting and run Finance Sync
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson('/api/payroll/adjustments', [
+                'employee_id' => $empCash->id,
+                'period_year' => 2026,
+                'period_month' => 11,
+                'category' => 'BONUS',
+                'direction' => 'EARNING',
+                'title' => 'Performance Spot Bonus',
+                'amount' => 5000,
+                'is_recurring' => false,
+                'is_taxable' => false,
+            ])->assertCreated();
+
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/sync-adjustments")
+            ->assertOk();
+
+        $cashItem = PayrollItem::where('payroll_run_id', $runId)->where('employee_id', $empCash->id)->firstOrFail();
+        $this->assertEquals(5_000_00, $cashItem->bonus_arrears_minor);
+
+        // PROCEED TO STEP 4 (Finance Approve -> Post GL) -> Step 3 clears, Step 4 holds all 2 employees
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/finance-approve")
+            ->assertOk()
+            ->assertJsonPath('data.stage', 'FINANCE_APPROVED');
+
+        $pipe4 = $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->getJson('/api/payroll/pipeline')->assertOk();
+        $this->assertEquals(0, $pipe4->json('data.counts.fin'));
+        $this->assertEquals(2, $pipe4->json('data.counts.dis'));
+        $this->assertTrue($pipe4->json('data.state.dis'));
+
+        // STEP 4 CHANNEL SPLIT: Disburse BANK first (Cash stays PENDING), then Disburse CASH
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/distribute", [
+                'payment_method' => 'bank_transfer',
+                'payment_date' => '2026-11-29',
+                'payment_mode_filter' => 'BANK',
+            ])->assertOk()
+            ->assertJsonPath('data.stage', 'FINANCE_APPROVED');
+
+        $this->assertEquals('DISTRIBUTED', $bankItem->fresh()->payout_status);
+        $this->assertEquals('PENDING', $cashItem->fresh()->payout_status);
+
+        $this->withHeader('X-Company-ID', (string) $this->company->id)
+            ->postJson("/api/payroll/runs/{$runId}/distribute", [
+                'payment_method' => 'cash',
+                'payment_date' => '2026-11-30',
+                'payment_mode_filter' => 'CASH',
+            ])->assertOk()
+            ->assertJsonPath('data.stage', 'DISTRIBUTED');
+
+        $this->assertEquals('DISTRIBUTED', $cashItem->fresh()->payout_status);
+
+        // Zero-sum GL reconciliation must remain 100% healthy with 0 delta!
+        $report = app(LedgerReconciliationService::class)->reconcileActiveCompany();
+        $this->assertTrue($report['healthy']);
+        $this->assertEquals(0, $report['zero_sum']['delta_minor']);
+    }
 }

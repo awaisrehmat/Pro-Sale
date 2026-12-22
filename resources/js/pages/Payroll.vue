@@ -33,8 +33,11 @@ const success = ref('');
 const lookups = ref({ departments: [], employees_min: [] });
 
 // Pipeline state
-const pipeline = ref({ state: {}, runs: [], held_items: [] });
-const selectedRun = ref(null);
+const pipeline = ref({ state: {}, counts: {}, runs: [], held_items: [] });
+const stageSearch = ref('');
+const disSubTab = ref('all'); // all | bank | cash
+const selectedStageRunId = ref(null);
+const hasAutoPickedStage = ref(false);
 const showGenerateModal = ref(false);
 const genForm = reactive({
     period_year: now.getFullYear(),
@@ -44,9 +47,18 @@ const genForm = reactive({
     notes: '',
 });
 
+const showEditItemModal = ref(false);
+const editTargetItem = ref(null);
+const editItemForm = reactive({
+    deductible_days: 0,
+    overtime_minutes: 0,
+    hold: false,
+    hold_reason: '',
+});
+
 const showDistributeModal = ref(false);
 const distributeTargetRun = ref(null);
-const distForm = reactive({ payment_method: 'bank_transfer', payment_date: localDateString() });
+const distForm = reactive({ payment_method: 'bank_transfer', payment_date: localDateString(), payment_mode_filter: 'ALL' });
 
 const showHoldModal = ref(false);
 const holdTargetItem = ref(null);
@@ -137,25 +149,124 @@ const loanEmployees = computed(() =>
         : lookups.value.employees_min
 );
 
-const stageCounts = computed(() => {
-    const runs = pipeline.value.runs || [];
+const stageRunsMap = computed(() => {
+    const runs = (pipeline.value.runs || []).filter((r) => r.status !== 'REVERSED');
     return {
-        gen: runs.filter((r) => r.stage === 'GENERATED').length,
-        hr: runs.filter((r) => r.stage === 'HR_APPROVED').length,
-        fin: runs.filter((r) => r.stage === 'FINANCE_APPROVED' && r.status === 'POSTED').length,
-        dis: runs.filter((r) => r.stage === 'DISTRIBUTED' || r.status === 'PAID').length,
+        gen: runs.filter((r) => r.stage === 'GENERATED'),
+        hr: runs.filter((r) => r.stage === 'HR_PENDING'),
+        fin: runs.filter((r) => r.stage === 'HR_APPROVED'),
+        dis: runs.filter((r) => ['FINANCE_APPROVED', 'DISTRIBUTED'].includes(r.stage)),
+    };
+});
+
+const stageCounts = computed(() => {
+    if (pipeline.value.counts && Object.keys(pipeline.value.counts).length) {
+        return pipeline.value.counts;
+    }
+    const countItems = (arr) => arr.reduce((sum, r) => sum + (r.items?.length || 0), 0);
+    return {
+        gen: countItems(stageRunsMap.value.gen),
+        hr: countItems(stageRunsMap.value.hr),
+        fin: countItems(stageRunsMap.value.fin),
+        dis: countItems(stageRunsMap.value.dis),
         pending: (pipeline.value.held_items || []).length,
     };
 });
 
-const filteredStageRuns = computed(() => {
-    const runs = pipeline.value.runs || [];
-    if (activeStage.value === 'gen') return runs.filter((r) => r.stage === 'GENERATED');
-    if (activeStage.value === 'hr') return runs.filter((r) => ['GENERATED', 'HR_APPROVED'].includes(r.stage));
-    if (activeStage.value === 'fin') return runs.filter((r) => ['HR_APPROVED', 'FINANCE_APPROVED'].includes(r.stage));
-    if (activeStage.value === 'dis') return runs.filter((r) => ['FINANCE_APPROVED', 'DISTRIBUTED'].includes(r.stage) || r.status === 'PAID');
-    return runs;
+const currentStageRuns = computed(() => stageRunsMap.value[activeStage.value] || []);
+
+const activeStageRun = computed(() => {
+    const list = currentStageRuns.value;
+    if (!list.length) return null;
+    const match = list.find((r) => r.id === selectedStageRunId.value);
+    return match || list[0];
 });
+
+const matchesSearch = (item) => {
+    const q = stageSearch.value.trim().toLowerCase();
+    if (!q) return true;
+    const emp = item.employee || {};
+    return (
+        String(emp.name || '').toLowerCase().includes(q) ||
+        String(emp.employee_code || '').toLowerCase().includes(q) ||
+        String(emp.department?.name || '').toLowerCase().includes(q) ||
+        String(emp.designation_ref?.title || emp.designation || '').toLowerCase().includes(q)
+    );
+};
+
+const currentStageItems = computed(() => {
+    const run = activeStageRun.value;
+    if (!run) return [];
+    let items = (run.items || []).filter(matchesSearch);
+    if (activeStage.value === 'dis') {
+        if (disSubTab.value === 'bank') items = items.filter((i) => String(i.payment_mode || 'BANK').toUpperCase() === 'BANK');
+        else if (disSubTab.value === 'cash') items = items.filter((i) => String(i.payment_mode || '').toUpperCase() === 'CASH');
+    }
+    return items;
+});
+
+const disChannelStats = computed(() => {
+    const items = activeStageRun.value?.items || [];
+    const bank = items.filter((i) => String(i.payment_mode || 'BANK').toUpperCase() === 'BANK');
+    const cash = items.filter((i) => String(i.payment_mode || '').toUpperCase() === 'CASH');
+    return {
+        allCount: items.length,
+        allPending: items.filter((i) => i.payout_status === 'PENDING' && i.net_salary_minor > 0).length,
+        bankCount: bank.length,
+        bankPending: bank.filter((i) => i.payout_status === 'PENDING' && i.net_salary_minor > 0).length,
+        bankPendingMinor: bank.filter((i) => i.payout_status === 'PENDING').reduce((s, i) => s + (i.net_salary_minor || 0), 0),
+        cashCount: cash.length,
+        cashPending: cash.filter((i) => i.payout_status === 'PENDING' && i.net_salary_minor > 0).length,
+        cashPendingMinor: cash.filter((i) => i.payout_status === 'PENDING').reduce((s, i) => s + (i.net_salary_minor || 0), 0),
+        anyDistributed: items.some((i) => i.payout_status === 'DISTRIBUTED'),
+    };
+});
+
+const pendingSessionGroups = computed(() => {
+    const map = new Map();
+    const items = (pipeline.value.held_items || []).filter(matchesSearch);
+    for (const item of items) {
+        const sess = item.payroll_run?.payroll_session;
+        const key = sess ? `s-${sess.id}` : `r-${item.payroll_run_id}`;
+        if (!map.has(key)) {
+            map.set(key, {
+                key,
+                sessionName: sess?.name || fmtMonth(item.payroll_run?.period_year, item.payroll_run?.period_month),
+                sessionCode: sess?.code || item.payroll_run?.run_number || '—',
+                runNumber: item.payroll_run?.run_number || '—',
+                totalHeldMinor: 0,
+                items: [],
+            });
+        }
+        const g = map.get(key);
+        g.items.push(item);
+        g.totalHeldMinor += Number(item.net_salary_minor || 0);
+    }
+    return Array.from(map.values());
+});
+
+const stageSummary = computed(() => {
+    const items = currentStageItems.value;
+    return {
+        staff: items.length,
+        ready: items.filter((i) => i.payout_status !== 'HELD').length,
+        held: items.filter((i) => i.payout_status === 'HELD').length,
+        basic: items.reduce((s, i) => s + (i.base_salary_minor || 0) + (i.stipend_minor || 0), 0),
+        deductions: items.reduce((s, i) => s + (i.attendance_deduction_minor || 0), 0),
+        overtime: items.reduce((s, i) => s + (i.overtime_pay_minor || 0), 0),
+        dues: items.reduce((s, i) => s + (i.loan_deduction_minor || 0) + (i.tax_deduction_minor || 0) + (i.eobi_deduction_minor || 0) + (i.pf_employee_minor || 0) + (i.other_deductions_minor || 0), 0),
+        allowances: items.reduce((s, i) => s + (i.allowances_minor || 0) + (i.fuel_welfare_minor || 0) + (i.bonus_arrears_minor || 0), 0),
+        net: items.reduce((s, i) => s + (i.net_salary_minor || 0), 0),
+    };
+});
+
+const fmtDedDays = (item) => {
+    const d = item?.breakdown_json?.deductible_days;
+    if (d !== undefined && d !== null) return Number(d);
+    return Number(item?.absent_days || 0);
+};
+const fmtPresentDays = (item) => item?.breakdown_json?.present_days ?? '—';
+const fmtTotalDays = (item) => item?.breakdown_json?.days_in_month ?? 30;
 
 const fmtMoney = (minor) =>
     'PKR ' + Number((minor || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -194,25 +305,19 @@ async function loadPipeline() {
         if (selectedSessionId.value) params.payroll_session_id = selectedSessionId.value;
         const res = await api.get('/payroll/pipeline', { params });
         pipeline.value = res.data.data;
-        if (selectedRun.value) {
-            const refreshed = (pipeline.value.runs || []).find((r) => r.id === selectedRun.value.id);
-            if (refreshed) await inspectRun(refreshed.id);
-            else selectedRun.value = null;
-        } else if (pipeline.value.runs?.length) {
-            await inspectRun(pipeline.value.runs[0].id);
+
+        // On first visit without explicit ?stage=, land on the first phase that actually has waiting salaries
+        if (!hasAutoPickedStage.value && !route.query.stage) {
+            hasAutoPickedStage.value = true;
+            const order = ['gen', 'hr', 'fin', 'dis', 'pending'];
+            const firstActive = order.find((k) => Number(pipeline.value.counts?.[k] || 0) > 0);
+            if (firstActive) activeStage.value = firstActive;
         }
     } catch (e) {
         error.value = e.response?.data?.message || 'Unable to load payroll pipeline.';
     } finally {
         loading.value = false;
     }
-}
-
-async function inspectRun(runId) {
-    try {
-        const res = await api.get(`/payroll/runs/${runId}`);
-        selectedRun.value = res.data.data;
-    } catch {}
 }
 
 async function loadAdjustments() {
@@ -341,6 +446,7 @@ function switchTab(tab, syncUrl = true) {
 
 function selectStage(stage) {
     activeStage.value = stage;
+    selectedStageRunId.value = null;
     router.replace({ path: '/payroll', query: { stage } });
 }
 
@@ -403,20 +509,84 @@ async function submitGenerate() {
     const res = await runApi(() => api.post('/payroll/runs/generate', payload), 'pipeline');
     if (res) {
         showGenerateModal.value = false;
-        activeStage.value = 'hr';
+        activeStage.value = 'gen';
+        selectedStageRunId.value = res.data.data?.id || null;
         sessionBarRef.value?.reload();
-        if (res.data.data?.id) await inspectRun(res.data.data.id);
     }
 }
 
-const approveHr = (run) => runApi(() => api.post(`/payroll/runs/${run.id}/hr-approve`), 'pipeline').then((r) => r && (activeStage.value = 'fin'));
-const approveFinance = (run) => {
-    if (!confirm(`Finance-approve ${run.run_number}? This posts the immutable GL payroll accrual and deducts active employee loans.`)) return;
-    runApi(() => api.post(`/payroll/runs/${run.id}/finance-approve`), 'pipeline').then((r) => r && (activeStage.value = 'dis'));
+function openEditStageOneItem(item) {
+    editTargetItem.value = item;
+    editItemForm.deductible_days = fmtDedDays(item);
+    editItemForm.overtime_minutes = Number(item.overtime_minutes || 0);
+    editItemForm.hold = item.payout_status === 'HELD';
+    editItemForm.hold_reason = item.hold_reason || '';
+    showEditItemModal.value = true;
+}
+
+async function submitEditStageOneItem() {
+    if (!editTargetItem.value) return;
+    const res = await runApi(
+        () =>
+            api.put(`/payroll/items/${editTargetItem.value.id}`, {
+                deductible_days: Number(editItemForm.deductible_days || 0),
+                overtime_minutes: Number(editItemForm.overtime_minutes || 0),
+                hold: Boolean(editItemForm.hold),
+                hold_reason: editItemForm.hold ? editItemForm.hold_reason || 'Held during Stage 1 review' : null,
+            }),
+        'pipeline'
+    );
+    if (res) showEditItemModal.value = false;
+}
+
+const proceedToHr = (run) => {
+    if (!confirm(`Move ${run.run_number} (${run.items?.length || 0} employees) from Salary Generation to HR Approval?`)) return;
+    runApi(() => api.post(`/payroll/runs/${run.id}/proceed-hr`), 'pipeline').then((r) => {
+        if (r) {
+            selectedStageRunId.value = run.id;
+            selectStage('hr');
+        }
+    });
 };
 
-function openDistribute(run) {
+const revertStageRun = (run, targetStage, label) => {
+    if (!confirm(`Return ${run.run_number} back to ${label}?`)) return;
+    runApi(() => api.post(`/payroll/runs/${run.id}/revert-stage`), 'pipeline').then((r) => {
+        if (r) {
+            selectedStageRunId.value = run.id;
+            selectStage(targetStage);
+        }
+    });
+};
+
+const syncFinanceAdjustments = (run) =>
+    runApi(() => api.post(`/payroll/runs/${run.id}/sync-adjustments`), 'pipeline');
+
+const approveHr = (run) => {
+    if (!confirm(`Approve ${run.run_number} in HR and move all employees to Finance Approval?`)) return;
+    runApi(() => api.post(`/payroll/runs/${run.id}/hr-approve`), 'pipeline').then((r) => {
+        if (r) {
+            selectedStageRunId.value = run.id;
+            selectStage('fin');
+        }
+    });
+};
+
+const approveFinance = (run) => {
+    if (!confirm(`Finance-approve ${run.run_number}? This deducts active employee loans, posts the immutable GL accrual journal, and moves salaries to Step 4 (Distribution).`)) return;
+    runApi(() => api.post(`/payroll/runs/${run.id}/finance-approve`), 'pipeline').then((r) => {
+        if (r) {
+            selectedStageRunId.value = run.id;
+            disSubTab.value = 'all';
+            selectStage('dis');
+        }
+    });
+};
+
+function openDistribute(run, modeFilter = 'ALL') {
     distributeTargetRun.value = run;
+    distForm.payment_mode_filter = modeFilter;
+    distForm.payment_method = modeFilter === 'CASH' ? 'cash' : 'bank_transfer';
     distForm.payment_date = localDateString();
     showDistributeModal.value = true;
 }
@@ -429,7 +599,7 @@ async function submitDistribute() {
 
 async function deleteDraft(run) {
     if (!confirm(`Delete draft payroll run ${run.run_number}?`)) return;
-    selectedRun.value = null;
+    selectedStageRunId.value = null;
     await runApi(() => api.delete(`/payroll/runs/${run.id}`), 'pipeline');
 }
 
@@ -612,198 +782,638 @@ onMounted(async () => {
         <div v-if="success" class="success-message">{{ success }}</div>
         <div v-if="error" class="error">{{ error }}</div>
 
-        <!-- ==================== TAB 1: 5-STAGE PIPELINE ==================== -->
+        <!-- ==================== TAB 1: 5-STAGE PIPELINE (EXCLUSIVE SAG-ERP PHASE VIEWS) ==================== -->
         <template v-if="activeTab === 'pipeline'">
             <PayrollFlowSteps :active="activeStage" :state="pipeline.state" :counts="stageCounts" @select="selectStage" />
 
-            <!-- Step 5: Pending / Held Salaries View -->
-            <section v-if="activeStage === 'pending'" class="hrd-card">
-                <div class="hrd-card__head">
+            <!-- ==================== STEP 1: SALARY GENERATION (stage === 'GENERATED') ==================== -->
+            <section v-if="activeStage === 'gen'" class="hrd-card">
+                <div class="hrd-card__head" style="flex-wrap: wrap; gap: 12px">
                     <div>
-                        <h2 class="hrd-card__title"><AppIcon name="alert" :size="16" /> Step 5: Pending &amp; Held Salaries Queue</h2>
-                        <p class="hrd-card__sub">Release deferred employee salaries individually with an atomic GL bank/cash payout</p>
+                        <h2 class="hrd-card__title"><AppIcon name="file" :size="16" /> Step 1: Salary Generation</h2>
+                        <p class="hrd-card__sub">
+                            Review generated attendance deductions &amp; overtime, adjust any employee if needed, then click
+                            <strong>Proceed for HR Approval</strong> to move them to Step 2.
+                        </p>
                     </div>
-                    <span class="status warning">{{ pipeline.held_items.length }} held</span>
+                    <div class="row-actions" style="flex-wrap: wrap">
+                        <select v-if="currentStageRuns.length > 1" v-model="selectedStageRunId" class="ps-bar__select" style="min-width: 190px">
+                            <option v-for="r in currentStageRuns" :key="r.id" :value="r.id">
+                                {{ r.run_number }} · {{ fmtMonth(r.period_year, r.period_month) }} ({{ r.items?.length || 0 }})
+                            </option>
+                        </select>
+                        <input v-model="stageSearch" type="search" placeholder="Search employee / code / dept..." style="width: 220px" />
+                        <template v-if="activeStageRun">
+                            <button type="button" class="hrd-btn-ghost danger-button" :disabled="busy" title="Delete draft run" @click="deleteDraft(activeStageRun)">
+                                <AppIcon name="trash" :size="13" /> Delete Draft
+                            </button>
+                            <button type="button" class="hrd-btn-primary" :disabled="busy" @click="proceedToHr(activeStageRun)">
+                                Proceed for HR Approval →
+                            </button>
+                        </template>
+                        <button v-else type="button" class="hrd-btn-primary" :disabled="isReadOnlySession" @click="showGenerateModal = true">
+                            <AppIcon name="plus" :size="14" /> Generate Monthly Payroll
+                        </button>
+                    </div>
                 </div>
+
+                <div v-if="activeStageRun" class="hrd-card__body" style="padding-bottom: 0">
+                    <div class="ep-salary-tiles">
+                        <div class="ep-sal-tile indigo"><span>Run &amp; Staff</span><strong>{{ activeStageRun.run_number }} · {{ stageSummary.staff }} staff</strong></div>
+                        <div class="ep-sal-tile"><span>Basic + Stipend</span><strong>{{ fmtMoney(stageSummary.basic) }}</strong></div>
+                        <div class="ep-sal-tile red"><span>Att. Deductions</span><strong>{{ fmtMoney(stageSummary.deductions) }}</strong></div>
+                        <div class="ep-sal-tile green"><span>Est. Net Payable</span><strong>{{ fmtMoney(stageSummary.net) }}</strong></div>
+                    </div>
+                </div>
+
                 <div class="hrd-card__body hrd-card__body--flush">
-                    <table>
-                        <thead><tr><th>Employee</th><th>Payroll Run</th><th>Hold Reason</th><th class="number">Net Held</th><th class="number">Actions</th></tr></thead>
-                        <tbody>
-                            <tr v-if="!pipeline.held_items.length">
-                                <td colspan="5" class="empty-state"><strong>No salaries on hold</strong><span>You can place any employee's salary on hold before Step 4 Distribution.</span></td>
-                            </tr>
-                            <tr v-for="item in pipeline.held_items" :key="item.id">
-                                <td><strong>{{ item.employee?.name }}</strong><small>{{ item.employee?.employee_code }} · {{ item.employee?.department?.name }}</small></td>
-                                <td><strong>{{ item.payroll_run?.run_number }}</strong><small>{{ fmtMonth(item.payroll_run?.period_year, item.payroll_run?.period_month) }} ({{ item.payroll_run?.stage }})</small></td>
-                                <td>{{ item.hold_reason || 'Held pending clearance' }}</td>
-                                <td class="number"><strong>{{ fmtMoney(item.net_salary_minor) }}</strong></td>
-                                <td class="number">
-                                    <div class="row-actions" style="justify-content: flex-end">
-                                        <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 12px" @click="openPayslip(item)">Payslip PDF</button>
-                                        <button
-                                            v-if="['POSTED', 'PAID'].includes(item.payroll_run?.status)"
-                                            type="button"
-                                            class="hrd-btn-primary"
-                                            style="padding: 5px 10px; font-size: 12px"
-                                            :disabled="busy"
-                                            @click="openRelease(item)"
-                                        >
-                                            Release &amp; Pay (GL)
-                                        </button>
-                                        <span v-else class="status neutral">Awaiting Finance GL</span>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Emp. Code &amp; Status</th>
+                                    <th>Employee Name</th>
+                                    <th>Session</th>
+                                    <th class="number">T. Days</th>
+                                    <th class="number">P</th>
+                                    <th class="number">A</th>
+                                    <th class="number">Late</th>
+                                    <th class="number">Ded. Days</th>
+                                    <th class="number">OT (m)</th>
+                                    <th class="number">Basic Salary</th>
+                                    <th class="number">Ded. Amt.</th>
+                                    <th class="number">OT Amt.</th>
+                                    <th class="number">Total Payable</th>
+                                    <th class="number">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!currentStageItems.length">
+                                    <td colspan="14" class="empty-state">
+                                        <strong>No salaries currently in Step 1 (Salary Generation)</strong>
+                                        <span>
+                                            Generate monthly payroll for the active session, or check
+                                            <a href="#" style="color: var(--hr-primary); font-weight: 700" @click.prevent="selectStage('hr')">Step 2 (HR Approval)</a>
+                                            if you already proceeded.
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-for="item in currentStageItems" :key="item.id">
+                                    <td>
+                                        <strong>{{ item.employee?.employee_code }}</strong>
+                                        <span class="status" :class="item.payout_status === 'HELD' ? 'danger' : 'success'" style="margin-top: 2px">
+                                            {{ item.payout_status === 'HELD' ? 'Hold' : 'Ready' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <strong>{{ item.employee?.name }}</strong>
+                                        <small>{{ item.employee?.department?.name || '—' }} · {{ item.employee?.designation_ref?.title || item.employee?.designation || '—' }}</small>
+                                    </td>
+                                    <td>
+                                        <strong>{{ activeStageRun.payroll_session?.name || fmtMonth(activeStageRun.period_year, activeStageRun.period_month) }}</strong>
+                                        <small>{{ activeStageRun.run_number }}</small>
+                                    </td>
+                                    <td class="number">{{ fmtTotalDays(item) }}</td>
+                                    <td class="number">{{ fmtPresentDays(item) }}</td>
+                                    <td class="number">{{ item.absent_days || 0 }}</td>
+                                    <td class="number">{{ item.late_days || 0 }}</td>
+                                    <td class="number"><strong>{{ fmtDedDays(item) }}</strong></td>
+                                    <td class="number">{{ item.overtime_minutes || 0 }}</td>
+                                    <td class="number">{{ fmtShort((item.base_salary_minor || 0) + (item.stipend_minor || 0)) }}</td>
+                                    <td class="number" style="color: #dc2626">{{ item.attendance_deduction_minor ? '-' + fmtShort(item.attendance_deduction_minor) : '—' }}</td>
+                                    <td class="number" style="color: #16a34a">{{ item.overtime_pay_minor ? '+' + fmtShort(item.overtime_pay_minor) : '—' }}</td>
+                                    <td class="number"><strong>{{ fmtMoney(item.net_salary_minor) }}</strong></td>
+                                    <td class="number">
+                                        <div class="row-actions" style="justify-content: flex-end">
+                                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openEditStageOneItem(item)">Edit</button>
+                                            <button
+                                                type="button"
+                                                class="hrd-btn-ghost"
+                                                :class="item.payout_status === 'HELD' ? '' : 'danger-button'"
+                                                style="padding: 4px 8px; font-size: 12px"
+                                                @click="openHold(item)"
+                                            >
+                                                {{ item.payout_status === 'HELD' ? 'Ready' : 'Hold' }}
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
 
-            <!-- Steps 1-4: Payroll Runs Table + Selected Run Detailed Salary Sheet -->
-            <template v-else>
-                <section class="hrd-card">
-                    <div class="hrd-card__head">
-                        <div>
-                            <h2 class="hrd-card__title">Payroll Runs ({{ filteredStageRuns.length }} in current stage view · {{ pipeline.runs.length }} total)</h2>
-                            <p class="hrd-card__sub">Click any run to inspect the full employee breakdown, payslips, and stage actions</p>
-                        </div>
-                        <button type="button" class="hrd-btn-primary" @click="showGenerateModal = true">
-                            <AppIcon name="plus" :size="14" /> Generate Monthly Run
-                        </button>
+            <!-- ==================== STEP 2: HR APPROVAL (stage === 'HR_PENDING') ==================== -->
+            <section v-else-if="activeStage === 'hr'" class="hrd-card">
+                <div class="hrd-card__head" style="flex-wrap: wrap; gap: 12px">
+                    <div>
+                        <h2 class="hrd-card__title"><AppIcon name="shield" :size="16" /> Step 2: HR Approval</h2>
+                        <p class="hrd-card__sub">
+                            Verify staff attendance deductions, overtime, and Ready/Hold status, then click
+                            <strong>Proceed to Finance Approval</strong> to move them to Step 3.
+                        </p>
                     </div>
-                    <div class="hrd-card__body hrd-card__body--flush">
-                        <div class="table-wrap">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Run # &amp; Period</th>
-                                        <th>Pipeline Stage</th>
-                                        <th class="number">Gross Earned</th>
-                                        <th class="number">Tax / EOBI / PF</th>
-                                        <th class="number">Loan Ded.</th>
-                                        <th class="number">Net Payable</th>
-                                        <th class="number">Stage Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-if="!pipeline.runs.length">
-                                        <td colspan="7" class="empty-state">
-                                            <strong>No payroll runs created yet</strong>
-                                            <span>Click "Generate Monthly Run" to compute salaries automatically from Attendance, Overtime, Pay Components, FBR Tax Slabs, and Loans.</span>
-                                        </td>
-                                    </tr>
-                                    <tr
-                                        v-for="run in (filteredStageRuns.length ? filteredStageRuns : pipeline.runs)"
-                                        :key="run.id"
-                                        class="hrd-row-click"
-                                        :style="selectedRun?.id === run.id ? 'background: rgba(115,103,240,0.08)' : ''"
-                                        @click="inspectRun(run.id)"
-                                    >
-                                        <td><strong>{{ run.run_number }}</strong><small>{{ fmtMonth(run.period_year, run.period_month) }} · {{ run.items?.length || 0 }} staff</small></td>
-                                        <td>
-                                            <span class="status" :class="stageBadge(run.stage)">{{ run.stage.replace('_', ' ') }}</span>
-                                            <small v-if="run.gl_transaction_id">GL #{{ run.gl_transaction_id }} <span v-if="run.payment_gl_transaction_id">· Pay GL #{{ run.payment_gl_transaction_id }}</span></small>
-                                        </td>
-                                        <td class="number">{{ fmtShort(run.total_gross_minor) }}</td>
-                                        <td class="number">{{ fmtShort((run.total_tax_minor || 0) + (run.total_eobi_minor || 0) + (run.total_pf_employee_minor || 0)) }}</td>
-                                        <td class="number">{{ fmtShort(run.total_loan_deduction_minor) }}</td>
-                                        <td class="number"><strong>{{ fmtShort(run.total_net_payable_minor) }}</strong></td>
-                                        <td class="number" @click.stop>
-                                            <div class="row-actions" style="justify-content: flex-end">
-                                                <button v-if="run.stage === 'GENERATED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="approveHr(run)">HR Approve →</button>
-                                                <button v-if="run.stage === 'HR_APPROVED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="approveFinance(run)">Finance Approve (GL) →</button>
-                                                <button v-if="run.stage === 'FINANCE_APPROVED' && run.status === 'POSTED'" type="button" class="hrd-btn-primary" style="padding: 4px 9px; font-size: 12px" :disabled="busy" @click="openDistribute(run)">Distribute (GL)</button>
-                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" title="Download Bank Transfer Advice CSV" @click="downloadBankAdvice(run)"><AppIcon name="download" :size="12" /> Bank CSV</button>
-                                                <button v-if="['GENERATED', 'HR_APPROVED'].includes(run.stage)" type="button" class="secondary icon-only danger-button" title="Delete draft" @click="deleteDraft(run)"><AppIcon name="trash" :size="12" /></button>
-                                                <button v-if="run.status === 'POSTED'" type="button" class="hrd-btn-ghost danger-button" style="padding: 4px 8px; font-size: 12px" @click="reversePostedRun(run)">Reverse</button>
+                    <div class="row-actions" style="flex-wrap: wrap">
+                        <select v-if="currentStageRuns.length > 1" v-model="selectedStageRunId" class="ps-bar__select" style="min-width: 190px">
+                            <option v-for="r in currentStageRuns" :key="r.id" :value="r.id">
+                                {{ r.run_number }} · {{ fmtMonth(r.period_year, r.period_month) }} ({{ r.items?.length || 0 }})
+                            </option>
+                        </select>
+                        <input v-model="stageSearch" type="search" placeholder="Search employee / code / dept..." style="width: 220px" />
+                        <template v-if="activeStageRun">
+                            <button type="button" class="hrd-btn-ghost" :disabled="busy" @click="revertStageRun(activeStageRun, 'gen', 'Step 1 (Salary Generation)')">
+                                ← Back to Generation
+                            </button>
+                            <button type="button" class="hrd-btn-primary" :disabled="busy" @click="approveHr(activeStageRun)">
+                                Proceed to Finance Approval →
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div v-if="activeStageRun" class="hrd-card__body" style="padding-bottom: 0">
+                    <div class="ep-salary-tiles">
+                        <div class="ep-sal-tile indigo"><span>Awaiting HR Approval</span><strong>{{ activeStageRun.run_number }} · {{ stageSummary.staff }} staff</strong></div>
+                        <div class="ep-sal-tile"><span>Ready / On Hold</span><strong>{{ stageSummary.ready }} Ready · {{ stageSummary.held }} Hold</strong></div>
+                        <div class="ep-sal-tile red"><span>Att. Deductions</span><strong>{{ fmtMoney(stageSummary.deductions) }}</strong></div>
+                        <div class="ep-sal-tile green"><span>Total Payable</span><strong>{{ fmtMoney(stageSummary.net) }}</strong></div>
+                    </div>
+                </div>
+
+                <div class="hrd-card__body hrd-card__body--flush">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Emp. Code &amp; Status</th>
+                                    <th>Employee Name</th>
+                                    <th>Session</th>
+                                    <th class="number">Ded. Days</th>
+                                    <th class="number">O.T (min)</th>
+                                    <th class="number">Basic Salary</th>
+                                    <th class="number">Ded. Amt.</th>
+                                    <th class="number">OT Amt.</th>
+                                    <th class="number">Total Payable</th>
+                                    <th class="number">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!currentStageItems.length">
+                                    <td colspan="10" class="empty-state">
+                                        <strong>No salaries awaiting HR Approval</strong>
+                                        <span>
+                                            Proceed a generated batch from
+                                            <a href="#" style="color: var(--hr-primary); font-weight: 700" @click.prevent="selectStage('gen')">Step 1 (Salary Generation)</a>,
+                                            or review approved staff in
+                                            <a href="#" style="color: var(--hr-primary); font-weight: 700" @click.prevent="selectStage('fin')">Step 3 (Finance Approval)</a>.
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-for="item in currentStageItems" :key="item.id">
+                                    <td>
+                                        <strong>{{ item.employee?.employee_code }}</strong>
+                                        <span class="status" :class="item.payout_status === 'HELD' ? 'danger' : 'success'" style="margin-top: 2px">
+                                            {{ item.payout_status === 'HELD' ? 'Hold' : 'Ready' }}
+                                        </span>
+                                        <small v-if="item.hold_reason">{{ item.hold_reason }}</small>
+                                    </td>
+                                    <td>
+                                        <strong>{{ item.employee?.name }}</strong>
+                                        <small>{{ item.employee?.department?.name || '—' }} · {{ item.employee?.designation_ref?.title || item.employee?.designation || '—' }}</small>
+                                    </td>
+                                    <td>
+                                        <strong>{{ activeStageRun.payroll_session?.name || fmtMonth(activeStageRun.period_year, activeStageRun.period_month) }}</strong>
+                                        <small>{{ activeStageRun.run_number }}</small>
+                                    </td>
+                                    <td class="number">
+                                        <strong>{{ fmtDedDays(item) }}</strong>
+                                        <small v-if="item.absent_days || item.late_days">{{ item.absent_days }}A / {{ item.late_days }}L</small>
+                                    </td>
+                                    <td class="number">{{ item.overtime_minutes || 0 }}</td>
+                                    <td class="number">{{ fmtShort((item.base_salary_minor || 0) + (item.stipend_minor || 0)) }}</td>
+                                    <td class="number" style="color: #dc2626">{{ item.attendance_deduction_minor ? '-' + fmtShort(item.attendance_deduction_minor) : '—' }}</td>
+                                    <td class="number" style="color: #16a34a">{{ item.overtime_pay_minor ? '+' + fmtShort(item.overtime_pay_minor) : '—' }}</td>
+                                    <td class="number"><strong>{{ fmtMoney(item.net_salary_minor) }}</strong></td>
+                                    <td class="number">
+                                        <div class="row-actions" style="justify-content: flex-end">
+                                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openPayslip(item)">
+                                                <AppIcon name="print" :size="12" /> Slip
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="hrd-btn-ghost"
+                                                :class="item.payout_status === 'HELD' ? '' : 'danger-button'"
+                                                style="padding: 4px 8px; font-size: 12px"
+                                                @click="openHold(item)"
+                                            >
+                                                {{ item.payout_status === 'HELD' ? 'Set Ready' : 'Hold' }}
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== STEP 3: FINANCE APPROVAL (stage === 'HR_APPROVED') ==================== -->
+            <section v-else-if="activeStage === 'fin'" class="hrd-card">
+                <div class="hrd-card__head" style="flex-wrap: wrap; gap: 12px">
+                    <div>
+                        <h2 class="hrd-card__title"><AppIcon name="ledger" :size="16" /> Step 3: Finance Approval</h2>
+                        <p class="hrd-card__sub">
+                            Verify Loans, Advances, FBR Tax, EOBI, PF, Allowances &amp; Arrears, sync any newly approved components, then click
+                            <strong>Proceed for Distribution (Post GL)</strong> to post the balanced GL accrual and move to Step 4.
+                        </p>
+                    </div>
+                    <div class="row-actions" style="flex-wrap: wrap">
+                        <select v-if="currentStageRuns.length > 1" v-model="selectedStageRunId" class="ps-bar__select" style="min-width: 190px">
+                            <option v-for="r in currentStageRuns" :key="r.id" :value="r.id">
+                                {{ r.run_number }} · {{ fmtMonth(r.period_year, r.period_month) }} ({{ r.items?.length || 0 }})
+                            </option>
+                        </select>
+                        <input v-model="stageSearch" type="search" placeholder="Search employee / code / dept..." style="width: 210px" />
+                        <template v-if="activeStageRun">
+                            <button type="button" class="hrd-btn-ghost" :disabled="busy" @click="revertStageRun(activeStageRun, 'hr', 'Step 2 (HR Approval)')">
+                                ← Back to HR
+                            </button>
+                            <button type="button" class="hrd-btn-ghost" :disabled="busy" title="Re-sync approved allowances, bonuses, fines & active loan installments" @click="syncFinanceAdjustments(activeStageRun)">
+                                <AppIcon name="refresh" :size="13" /> Sync Inst., Fines &amp; Allowances
+                            </button>
+                            <button type="button" class="hrd-btn-primary" :disabled="busy" @click="approveFinance(activeStageRun)">
+                                Proceed for Distribution (Post GL) →
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div v-if="activeStageRun" class="hrd-card__body" style="padding-bottom: 0">
+                    <div class="ep-salary-tiles">
+                        <div class="ep-sal-tile indigo"><span>HR Approved · Ready for GL</span><strong>{{ activeStageRun.run_number }} · {{ stageSummary.staff }} staff</strong></div>
+                        <div class="ep-sal-tile"><span>Allowances, Fuel, Bonus &amp; OT</span><strong>+{{ fmtMoney(stageSummary.allowances + stageSummary.overtime) }}</strong></div>
+                        <div class="ep-sal-tile red"><span>Loans + Tax + EOBI + PF + Fines</span><strong>-{{ fmtMoney(stageSummary.dues) }}</strong></div>
+                        <div class="ep-sal-tile green"><span>Final Net Payable</span><strong>{{ fmtMoney(stageSummary.net) }}</strong></div>
+                    </div>
+                </div>
+
+                <div class="hrd-card__body hrd-card__body--flush">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Emp. Code &amp; Status</th>
+                                    <th>Employee Detail</th>
+                                    <th>Att. Detail</th>
+                                    <th>Pending Dues (Loans / Tax / Stat / Fines)</th>
+                                    <th>Arrears &amp; Allowances</th>
+                                    <th class="number">Payable Salary</th>
+                                    <th class="number">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!currentStageItems.length">
+                                    <td colspan="7" class="empty-state">
+                                        <strong>No salaries awaiting Finance Approval</strong>
+                                        <span>
+                                            Complete HR Approval in
+                                            <a href="#" style="color: var(--hr-primary); font-weight: 700" @click.prevent="selectStage('hr')">Step 2 (HR Approval)</a>,
+                                            or disburse Finance-approved batches in
+                                            <a href="#" style="color: var(--hr-primary); font-weight: 700" @click.prevent="selectStage('dis')">Step 4 (Salary Distribution)</a>.
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-for="item in currentStageItems" :key="item.id">
+                                    <td>
+                                        <strong>{{ item.employee?.employee_code }}</strong>
+                                        <span class="status" :class="item.payout_status === 'HELD' ? 'danger' : 'success'" style="margin-top: 2px">
+                                            {{ item.payout_status === 'HELD' ? 'Hold' : 'Ready' }}
+                                        </span>
+                                        <small v-if="item.hold_reason">{{ item.hold_reason }}</small>
+                                    </td>
+                                    <td>
+                                        <strong>{{ item.employee?.name }}</strong>
+                                        <small>{{ item.employee?.department?.name || '—' }} · Basic {{ fmtShort(item.base_salary_minor) }}<template v-if="item.stipend_minor"> + Stipend {{ fmtShort(item.stipend_minor) }}</template></small>
+                                    </td>
+                                    <td>
+                                        <div style="font-size: 12.5px">
+                                            <span style="color: #dc2626">Ded: {{ item.attendance_deduction_minor ? '-' + fmtShort(item.attendance_deduction_minor) : '0' }}</span>
+                                            <span style="margin-left: 8px; color: #16a34a">OT: {{ item.overtime_pay_minor ? '+' + fmtShort(item.overtime_pay_minor) : '0' }}</span>
+                                        </div>
+                                        <small>{{ fmtDedDays(item) }}d ded · {{ item.overtime_minutes || 0 }}m OT</small>
+                                    </td>
+                                    <td>
+                                        <div style="font-size: 12.5px; line-height: 1.45">
+                                            <div v-if="item.loan_deduction_minor" style="color: #d97706"><strong>Loan/Adv: -{{ fmtShort(item.loan_deduction_minor) }}</strong></div>
+                                            <div v-if="item.tax_deduction_minor" style="color: #dc2626">FBR Tax: -{{ fmtShort(item.tax_deduction_minor) }}</div>
+                                            <div v-if="item.eobi_deduction_minor || item.pf_employee_minor" style="color: #dc2626">
+                                                EOBI/PF: -{{ fmtShort((item.eobi_deduction_minor || 0) + (item.pf_employee_minor || 0)) }}
                                             </div>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                                            <div v-if="item.other_deductions_minor" style="color: #dc2626">Fines/Dues: -{{ fmtShort(item.other_deductions_minor) }}</div>
+                                            <span v-if="!(item.loan_deduction_minor || item.tax_deduction_minor || item.eobi_deduction_minor || item.pf_employee_minor || item.other_deductions_minor)" style="color: var(--hr-muted)">—</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div style="font-size: 12.5px; line-height: 1.45; color: #16a34a">
+                                            <div v-if="item.allowances_minor">Allowance: +{{ fmtShort(item.allowances_minor) }}</div>
+                                            <div v-if="item.fuel_welfare_minor">Fuel/Welfare: +{{ fmtShort(item.fuel_welfare_minor) }}</div>
+                                            <div v-if="item.bonus_arrears_minor">Bonus/Arrears: +{{ fmtShort(item.bonus_arrears_minor) }}</div>
+                                            <span v-if="!(item.allowances_minor || item.fuel_welfare_minor || item.bonus_arrears_minor)" style="color: var(--hr-muted)">—</span>
+                                        </div>
+                                    </td>
+                                    <td class="number">
+                                        <strong>{{ fmtMoney(item.net_salary_minor) }}</strong>
+                                        <small>{{ item.payment_mode }}</small>
+                                    </td>
+                                    <td class="number">
+                                        <div class="row-actions" style="justify-content: flex-end">
+                                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openPayslip(item)">
+                                                <AppIcon name="print" :size="12" /> Slip
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="hrd-btn-ghost"
+                                                :class="item.payout_status === 'HELD' ? '' : 'danger-button'"
+                                                style="padding: 4px 8px; font-size: 12px"
+                                                @click="openHold(item)"
+                                            >
+                                                {{ item.payout_status === 'HELD' ? 'Set Ready' : 'Hold' }}
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== STEP 4: SALARY DISTRIBUTION (stage IN FINANCE_APPROVED, DISTRIBUTED) ==================== -->
+            <section v-else-if="activeStage === 'dis'" class="hrd-card">
+                <div class="hrd-card__head" style="flex-wrap: wrap; gap: 12px">
+                    <div>
+                        <h2 class="hrd-card__title"><AppIcon name="payment" :size="16" /> Step 4: Salary Distribution</h2>
+                        <p class="hrd-card__sub">
+                            Generate payslips and disburse Finance-approved salaries via <strong>Bank Distribution</strong> or <strong>Cash Distribution</strong> (atomic GL payout).
+                            Held salaries are routed to <strong>Step 5 (Pending Salaries)</strong>.
+                        </p>
+                    </div>
+                    <div class="row-actions" style="flex-wrap: wrap">
+                        <select v-if="currentStageRuns.length > 1" v-model="selectedStageRunId" class="ps-bar__select" style="min-width: 190px">
+                            <option v-for="r in currentStageRuns" :key="r.id" :value="r.id">
+                                {{ r.run_number }} · {{ fmtMonth(r.period_year, r.period_month) }} ({{ r.stage }})
+                            </option>
+                        </select>
+                        <input v-model="stageSearch" type="search" placeholder="Search employee / code / dept..." style="width: 210px" />
+                        <template v-if="activeStageRun">
+                            <button type="button" class="hrd-btn-ghost" @click="downloadBankAdvice(activeStageRun)">
+                                <AppIcon name="download" :size="13" /> Bank Advice CSV
+                            </button>
+                            <button
+                                v-if="disSubTab === 'bank' && disChannelStats.bankPending > 0"
+                                type="button"
+                                class="hrd-btn-primary"
+                                :disabled="busy"
+                                @click="openDistribute(activeStageRun, 'BANK')"
+                            >
+                                Disburse Bank ({{ disChannelStats.bankPending }}) →
+                            </button>
+                            <button
+                                v-else-if="disSubTab === 'cash' && disChannelStats.cashPending > 0"
+                                type="button"
+                                class="hrd-btn-primary"
+                                :disabled="busy"
+                                @click="openDistribute(activeStageRun, 'CASH')"
+                            >
+                                Disburse Cash ({{ disChannelStats.cashPending }}) →
+                            </button>
+                            <button
+                                v-else-if="disChannelStats.allPending > 0"
+                                type="button"
+                                class="hrd-btn-primary"
+                                :disabled="busy"
+                                @click="openDistribute(activeStageRun, 'ALL')"
+                            >
+                                Disburse All Pending ({{ disChannelStats.allPending }}) →
+                            </button>
+                            <button
+                                v-if="activeStageRun.status === 'POSTED' && !disChannelStats.anyDistributed"
+                                type="button"
+                                class="hrd-btn-ghost danger-button"
+                                :disabled="busy"
+                                @click="reversePostedRun(activeStageRun)"
+                            >
+                                Reverse Run
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- SAG-ERP Sub-Tabs: All / Bank Distribution / Cash Distribution -->
+                <div v-if="activeStageRun" class="hrd-card__body" style="padding-bottom: 0">
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px">
+                        <div class="ep-pills" style="margin-bottom: 0">
+                            <button type="button" :class="{ active: disSubTab === 'all' }" @click="disSubTab = 'all'">
+                                All / Generate Slips ({{ disChannelStats.allCount }})
+                            </button>
+                            <button type="button" :class="{ active: disSubTab === 'bank' }" @click="disSubTab = 'bank'">
+                                Bank Distribution ({{ disChannelStats.bankCount }})
+                            </button>
+                            <button type="button" :class="{ active: disSubTab === 'cash' }" @click="disSubTab = 'cash'">
+                                Cash Distribution ({{ disChannelStats.cashCount }})
+                            </button>
+                        </div>
+                        <div style="font-size: 12.5px; color: var(--hr-muted)">
+                            <strong>{{ activeStageRun.run_number }}</strong>
+                            · Accrual GL #{{ activeStageRun.gl_transaction_id }}
+                            <template v-if="activeStageRun.payment_gl_transaction_id"> · Payout GL #{{ activeStageRun.payment_gl_transaction_id }}</template>
+                            · <span class="status" :class="stageBadge(activeStageRun.stage)">{{ activeStageRun.stage.replace('_', ' ') }}</span>
                         </div>
                     </div>
-                </section>
 
-                <!-- Selected Run Itemized Salary Sheet -->
-                <section v-if="selectedRun" class="hrd-card">
-                    <div class="hrd-card__head">
-                        <div>
-                            <h2 class="hrd-card__title">Salary Sheet Breakdown — {{ selectedRun.run_number }} ({{ fmtMonth(selectedRun.period_year, selectedRun.period_month) }})</h2>
-                            <p class="hrd-card__sub">
-                                Stage: <strong>{{ selectedRun.stage }}</strong>
-                                <span v-if="selectedRun.hr_approver"> · HR: {{ selectedRun.hr_approver.name }}</span>
-                                <span v-if="selectedRun.finance_approver"> · Finance: {{ selectedRun.finance_approver.name }}</span>
-                                <span v-if="selectedRun.distributor"> · Distributed: {{ selectedRun.distributor.name }}</span>
-                            </p>
-                        </div>
-                        <button type="button" class="hrd-btn-ghost" @click="downloadBankAdvice(selectedRun)">
-                            <AppIcon name="download" :size="13" /> Export Bank Advice CSV
-                        </button>
+                    <div class="ep-salary-tiles">
+                        <div class="ep-sal-tile indigo"><span>Filtered Staff</span><strong>{{ stageSummary.staff }} employees</strong></div>
+                        <div class="ep-sal-tile"><span>Bank Pending</span><strong>{{ fmtMoney(disChannelStats.bankPendingMinor) }}</strong></div>
+                        <div class="ep-sal-tile"><span>Cash Pending</span><strong>{{ fmtMoney(disChannelStats.cashPendingMinor) }}</strong></div>
+                        <div class="ep-sal-tile green"><span>Tab Total Payable</span><strong>{{ fmtMoney(stageSummary.net) }}</strong></div>
                     </div>
-                    <div class="hrd-card__body">
-                        <div class="ep-salary-tiles">
-                            <div class="ep-sal-tile indigo"><span>Total Gross Earned</span><strong>{{ fmtMoney(selectedRun.total_gross_minor) }}</strong></div>
-                            <div class="ep-sal-tile"><span>Allowances, Fuel &amp; OT</span><strong>{{ fmtMoney((selectedRun.total_allowances_minor || 0) + (selectedRun.total_overtime_minor || 0) + (selectedRun.total_bonuses_arrears_minor || 0)) }}</strong></div>
-                            <div class="ep-sal-tile red"><span>Tax + EOBI + PF + Loans</span><strong>{{ fmtMoney((selectedRun.total_tax_minor || 0) + (selectedRun.total_eobi_minor || 0) + (selectedRun.total_pf_employee_minor || 0) + (selectedRun.total_loan_deduction_minor || 0) + (selectedRun.total_other_deductions_minor || 0)) }}</strong></div>
-                            <div class="ep-sal-tile green"><span>Net Salary Payable</span><strong>{{ fmtMoney(selectedRun.total_net_payable_minor) }}</strong></div>
-                        </div>
+                </div>
 
+                <div class="hrd-card__body hrd-card__body--flush">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Emp. Code &amp; Status</th>
+                                    <th>Employee Name</th>
+                                    <th>{{ disSubTab === 'bank' ? 'Bank & IBAN' : 'Mode & Session' }}</th>
+                                    <th class="number">Basic</th>
+                                    <th class="number">Att. Ded.</th>
+                                    <th class="number">OT</th>
+                                    <th class="number">Loan Inst.</th>
+                                    <th class="number">Tax / Stat / Fines</th>
+                                    <th class="number">Allow. &amp; Bonus</th>
+                                    <th class="number">Net Payable</th>
+                                    <th class="number">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-if="!currentStageItems.length">
+                                    <td colspan="11" class="empty-state">
+                                        <strong>No salaries in this distribution view</strong>
+                                        <span>
+                                            Complete Finance Approval in
+                                            <a href="#" style="color: var(--hr-primary); font-weight: 700" @click.prevent="selectStage('fin')">Step 3 (Finance Approval)</a>
+                                            to release approved salaries for distribution.
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-for="item in currentStageItems" :key="item.id">
+                                    <td>
+                                        <strong>{{ item.employee?.employee_code }}</strong>
+                                        <span
+                                            class="status"
+                                            :class="item.payout_status === 'DISTRIBUTED' ? 'success' : item.payout_status === 'HELD' ? 'danger' : 'warning'"
+                                            style="margin-top: 2px"
+                                        >
+                                            {{ item.payout_status }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <strong>{{ item.employee?.name }}</strong>
+                                        <small>{{ item.employee?.department?.name || '—' }} · {{ item.employee?.designation_ref?.title || item.employee?.designation || '—' }}</small>
+                                    </td>
+                                    <td>
+                                        <template v-if="disSubTab === 'bank'">
+                                            <strong>{{ item.employee?.bank_name || 'Bank Not Set' }}</strong>
+                                            <small>{{ item.employee?.iban || item.employee?.bank_account_number || '—' }}</small>
+                                        </template>
+                                        <template v-else>
+                                            <strong>{{ item.payment_mode }}</strong>
+                                            <small>{{ activeStageRun.payroll_session?.name || fmtMonth(activeStageRun.period_year, activeStageRun.period_month) }}</small>
+                                        </template>
+                                    </td>
+                                    <td class="number">{{ fmtShort((item.base_salary_minor || 0) + (item.stipend_minor || 0)) }}</td>
+                                    <td class="number" style="color: #dc2626">{{ item.attendance_deduction_minor ? '-' + fmtShort(item.attendance_deduction_minor) : '—' }}</td>
+                                    <td class="number" style="color: #16a34a">{{ item.overtime_pay_minor ? '+' + fmtShort(item.overtime_pay_minor) : '—' }}</td>
+                                    <td class="number" style="color: #d97706">{{ item.loan_deduction_minor ? '-' + fmtShort(item.loan_deduction_minor) : '—' }}</td>
+                                    <td class="number" style="color: #dc2626">
+                                        {{ (item.tax_deduction_minor + item.eobi_deduction_minor + item.pf_employee_minor + item.other_deductions_minor) ? '-' + fmtShort(item.tax_deduction_minor + item.eobi_deduction_minor + item.pf_employee_minor + item.other_deductions_minor) : '—' }}
+                                    </td>
+                                    <td class="number" style="color: #16a34a">
+                                        {{ (item.allowances_minor + item.fuel_welfare_minor + item.bonus_arrears_minor) ? '+' + fmtShort(item.allowances_minor + item.fuel_welfare_minor + item.bonus_arrears_minor) : '—' }}
+                                    </td>
+                                    <td class="number"><strong>{{ fmtMoney(item.net_salary_minor) }}</strong></td>
+                                    <td class="number">
+                                        <div class="row-actions" style="justify-content: flex-end">
+                                            <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openPayslip(item)">
+                                                <AppIcon name="print" :size="12" /> Slip
+                                            </button>
+                                            <button
+                                                v-if="item.payout_status === 'PENDING'"
+                                                type="button"
+                                                class="hrd-btn-ghost danger-button"
+                                                style="padding: 4px 8px; font-size: 12px"
+                                                @click="openHold(item)"
+                                            >
+                                                Hold
+                                            </button>
+                                            <button
+                                                v-else-if="item.payout_status === 'HELD'"
+                                                type="button"
+                                                class="hrd-btn-primary"
+                                                style="padding: 4px 8px; font-size: 12px"
+                                                @click="openRelease(item)"
+                                            >
+                                                Release
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== STEP 5: PENDING / HELD SALARIES (GROUPED BY SESSION) ==================== -->
+            <section v-else-if="activeStage === 'pending'" class="hrd-card">
+                <div class="hrd-card__head" style="flex-wrap: wrap; gap: 12px">
+                    <div>
+                        <h2 class="hrd-card__title"><AppIcon name="alert" :size="16" /> Step 5: Pending &amp; Held Salaries Queue</h2>
+                        <p class="hrd-card__sub">Grouped by Payroll Session — release deferred employee salaries individually with an atomic GL bank/cash payout</p>
+                    </div>
+                    <div class="row-actions">
+                        <input v-model="stageSearch" type="search" placeholder="Search held employee..." style="width: 220px" />
+                        <span class="status warning">{{ pipeline.held_items.length }} held</span>
+                    </div>
+                </div>
+                <div class="hrd-card__body" v-if="!pendingSessionGroups.length">
+                    <div class="empty-state">
+                        <strong>No salaries on hold</strong>
+                        <span>Any employee placed on Hold during Steps 1–4 appears here grouped by Payroll Session.</span>
+                    </div>
+                </div>
+                <div v-else class="hrd-card__body" style="display: flex; flex-direction: column; gap: 16px">
+                    <div
+                        v-for="grp in pendingSessionGroups"
+                        :key="grp.key"
+                        style="border: 1px solid var(--hr-border); border-radius: 12px; overflow: hidden"
+                    >
+                        <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--hr-surface-alt); border-bottom: 1px solid var(--hr-border)">
+                            <div>
+                                <strong>{{ grp.sessionName }}</strong>
+                                <span style="margin-left: 8px; font-size: 12.5px; color: var(--hr-muted)">{{ grp.sessionCode }} · {{ grp.runNumber }} · {{ grp.items.length }} employee(s)</span>
+                            </div>
+                            <strong style="color: #d97706">Remaining Held: {{ fmtMoney(grp.totalHeldMinor) }}</strong>
+                        </div>
                         <div class="table-wrap">
                             <table>
                                 <thead>
                                     <tr>
                                         <th>Employee</th>
-                                        <th class="number">Base + Stipend</th>
-                                        <th class="number">Allow. / Bonus / OT</th>
-                                        <th class="number">Att. Ded.</th>
-                                        <th class="number">FBR Tax</th>
-                                        <th class="number">EOBI / PF / Other</th>
-                                        <th class="number">Loan Ded.</th>
-                                        <th class="number">Net Payable</th>
-                                        <th>Payout</th>
+                                        <th>Run Stage</th>
+                                        <th>Hold Reason</th>
+                                        <th class="number">Basic</th>
+                                        <th class="number">Net Held</th>
                                         <th class="number">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr v-for="item in selectedRun.items" :key="item.id">
+                                    <tr v-for="item in grp.items" :key="item.id">
                                         <td>
                                             <strong>{{ item.employee?.name }}</strong>
                                             <small>{{ item.employee?.employee_code }} · {{ item.employee?.department?.name || '—' }} · {{ item.payment_mode }}</small>
                                         </td>
-                                        <td class="number">{{ fmtShort((item.base_salary_minor || item.gross_salary_minor) + (item.stipend_minor || 0)) }}</td>
-                                        <td class="number" style="color: #16a34a">
-                                            +{{ fmtShort((item.allowances_minor || 0) + (item.fuel_welfare_minor || 0) + (item.bonus_arrears_minor || 0) + (item.overtime_pay_minor || 0)) }}
-                                            <small v-if="item.overtime_minutes">OT {{ item.overtime_minutes }}m</small>
-                                        </td>
-                                        <td class="number" style="color: #dc2626">
-                                            {{ item.attendance_deduction_minor ? '-' + fmtShort(item.attendance_deduction_minor) : '—' }}
-                                            <small v-if="item.absent_days || item.late_days">{{ item.absent_days }}A / {{ item.late_days }}L</small>
-                                        </td>
-                                        <td class="number" style="color: #dc2626">{{ item.tax_deduction_minor ? '-' + fmtShort(item.tax_deduction_minor) : '—' }}</td>
-                                        <td class="number" style="color: #dc2626">{{ (item.eobi_deduction_minor + item.pf_employee_minor + item.other_deductions_minor) ? '-' + fmtShort(item.eobi_deduction_minor + item.pf_employee_minor + item.other_deductions_minor) : '—' }}</td>
-                                        <td class="number" style="color: #d97706">{{ item.loan_deduction_minor ? '-' + fmtShort(item.loan_deduction_minor) : '—' }}</td>
-                                        <td class="number"><strong>{{ fmtMoney(item.net_salary_minor) }}</strong></td>
                                         <td>
-                                            <span class="status" :class="item.payout_status === 'DISTRIBUTED' ? 'success' : item.payout_status === 'HELD' ? 'danger' : 'warning'">
-                                                {{ item.payout_status }}
-                                            </span>
-                                            <small v-if="item.hold_reason">{{ item.hold_reason }}</small>
+                                            <span class="status" :class="stageBadge(item.payroll_run?.stage)">{{ String(item.payroll_run?.stage || '').replace('_', ' ') }}</span>
                                         </td>
+                                        <td>{{ item.hold_reason || 'Held pending clearance' }}</td>
+                                        <td class="number">{{ fmtShort((item.base_salary_minor || 0) + (item.stipend_minor || 0)) }}</td>
+                                        <td class="number"><strong>{{ fmtMoney(item.net_salary_minor) }}</strong></td>
                                         <td class="number">
                                             <div class="row-actions" style="justify-content: flex-end">
-                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 8px; font-size: 12px" @click="openPayslip(item)">
-                                                    <AppIcon name="print" :size="12" /> Slip
+                                                <button type="button" class="hrd-btn-ghost" style="padding: 4px 9px; font-size: 12px" @click="openPayslip(item)">Payslip PDF</button>
+                                                <button
+                                                    v-if="['POSTED', 'PAID'].includes(item.payroll_run?.status)"
+                                                    type="button"
+                                                    class="hrd-btn-primary"
+                                                    style="padding: 5px 10px; font-size: 12px"
+                                                    :disabled="busy"
+                                                    @click="openRelease(item)"
+                                                >
+                                                    Release &amp; Pay (GL)
                                                 </button>
                                                 <button
-                                                    v-if="item.payout_status !== 'DISTRIBUTED' && selectedRun.status !== 'REVERSED'"
+                                                    v-else
                                                     type="button"
                                                     class="hrd-btn-ghost"
-                                                    :class="item.payout_status === 'HELD' ? '' : 'danger-button'"
-                                                    style="padding: 4px 8px; font-size: 12px"
+                                                    style="padding: 4px 9px; font-size: 12px"
+                                                    :disabled="busy"
                                                     @click="openHold(item)"
                                                 >
-                                                    {{ item.payout_status === 'HELD' ? 'Unhold' : 'Hold' }}
+                                                    Unhold (Ready)
                                                 </button>
                                             </div>
                                         </td>
@@ -812,8 +1422,8 @@ onMounted(async () => {
                             </table>
                         </div>
                     </div>
-                </section>
-            </template>
+                </div>
+            </section>
         </template>
 
         <!-- ==================== TAB 2: PAY COMPONENTS ==================== -->
@@ -1068,14 +1678,81 @@ onMounted(async () => {
             </div>
         </div>
 
+        <!-- Stage 1 Edit Deduction / Overtime Modal -->
+        <div v-if="showEditItemModal && editTargetItem" class="modal-backdrop" @click.self="showEditItemModal = false">
+            <div class="detail-modal" style="max-width: 480px">
+                <div class="modal-toolbar">
+                    <div>
+                        <span class="eyebrow">Step 1 · Salary Adjustment</span>
+                        <strong>{{ editTargetItem.employee?.name }} ({{ editTargetItem.employee?.employee_code }})</strong>
+                    </div>
+                    <button class="secondary icon-only" @click="showEditItemModal = false"><AppIcon name="close" :size="14" /></button>
+                </div>
+                <form class="hr-modal-body" @submit.prevent="submitEditStageOneItem">
+                    <div class="ep-salary-tiles" style="grid-template-columns: 1fr 1fr; margin-bottom: 14px">
+                        <div class="ep-sal-tile"><span>Basic Salary</span><strong>{{ fmtMoney(editTargetItem.base_salary_minor) }}</strong></div>
+                        <div class="ep-sal-tile green"><span>Current Payable</span><strong>{{ fmtMoney(editTargetItem.net_salary_minor) }}</strong></div>
+                    </div>
+                    <div class="form-grid" style="grid-template-columns: 1fr 1fr">
+                        <div class="field">
+                            <label>Deductible Days</label>
+                            <input v-model.number="editItemForm.deductible_days" type="number" min="0" max="31" step="0.5" required />
+                        </div>
+                        <div class="field">
+                            <label>Approved Overtime (minutes)</label>
+                            <input v-model.number="editItemForm.overtime_minutes" type="number" min="0" max="10000" step="15" required />
+                        </div>
+                        <div class="field" style="grid-column: span 2">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer">
+                                <input v-model="editItemForm.hold" type="checkbox" style="width: auto" />
+                                Place this employee's salary on Hold (routes to Step 5 Pending Salaries)
+                            </label>
+                        </div>
+                        <div v-if="editItemForm.hold" class="field" style="grid-column: span 2">
+                            <label>Hold Reason</label>
+                            <input v-model="editItemForm.hold_reason" placeholder="Reason for holding salary" />
+                        </div>
+                    </div>
+                    <div class="form-actions" style="justify-content: flex-end">
+                        <button type="button" class="hrd-btn-ghost" @click="showEditItemModal = false">Cancel</button>
+                        <button type="submit" :disabled="busy" class="hrd-btn-primary">Recalculate &amp; Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- Distribute Modal -->
         <div v-if="showDistributeModal" class="modal-backdrop" @click.self="showDistributeModal = false">
-            <div class="detail-modal" style="max-width: 440px">
-                <div class="modal-toolbar"><div><span class="eyebrow">Step 4 · Bank/Cash GL Payout</span><strong>Distribute {{ distributeTargetRun?.run_number }}</strong></div><button class="secondary icon-only" @click="showDistributeModal = false"><AppIcon name="close" :size="14" /></button></div>
+            <div class="detail-modal" style="max-width: 460px">
+                <div class="modal-toolbar">
+                    <div>
+                        <span class="eyebrow">Step 4 · {{ distForm.payment_mode_filter === 'BANK' ? 'Bank Distribution' : distForm.payment_mode_filter === 'CASH' ? 'Cash Distribution' : 'Full Batch Distribution' }} (GL)</span>
+                        <strong>Distribute {{ distributeTargetRun?.run_number }}</strong>
+                    </div>
+                    <button class="secondary icon-only" @click="showDistributeModal = false"><AppIcon name="close" :size="14" /></button>
+                </div>
                 <form class="hr-modal-body" @submit.prevent="submitDistribute">
-                    <p style="font-size: 13px; color: #6c7589; margin: 0 0 12px">Disburses all non-held salaries and posts DR Net Salary Payable / CR Bank or Cash. Held salaries stay safely queued in Step 5.</p>
+                    <p style="font-size: 13px; color: var(--hr-muted); margin: 0 0 12px">
+                        <template v-if="distForm.payment_mode_filter === 'BANK'">
+                            Disburses all pending <strong>BANK</strong> employees and posts DR Net Salary Payable / CR Bank. Cash and Held employees remain untouched.
+                        </template>
+                        <template v-else-if="distForm.payment_mode_filter === 'CASH'">
+                            Disburses all pending <strong>CASH</strong> employees and posts DR Net Salary Payable / CR Cash. Bank and Held employees remain untouched.
+                        </template>
+                        <template v-else>
+                            Disburses all remaining non-held pending salaries and posts DR Net Salary Payable / CR Bank or Cash. Held salaries stay safely queued in Step 5.
+                        </template>
+                    </p>
                     <div class="field" style="margin-bottom: 10px">
-                        <label>Payment Method *</label>
+                        <label>Distribution Channel</label>
+                        <select v-model="distForm.payment_mode_filter" @change="distForm.payment_method = distForm.payment_mode_filter === 'CASH' ? 'cash' : 'bank_transfer'">
+                            <option value="ALL">All Pending Employees (Bank + Cash)</option>
+                            <option value="BANK">Bank Mode Employees Only</option>
+                            <option value="CASH">Cash Mode Employees Only</option>
+                        </select>
+                    </div>
+                    <div class="field" style="margin-bottom: 10px">
+                        <label>GL Payment Account *</label>
                         <select v-model="distForm.payment_method">
                             <option value="bank_transfer">Bank Transfer</option>
                             <option value="cash">Cash</option>

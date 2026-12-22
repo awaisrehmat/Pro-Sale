@@ -20,7 +20,7 @@ This document is the living architectural blueprint of the **Enterprise ERP** pl
 | **HRMS** | Leave Management | **Done** | `/hr/leaves`, `/hr/leaves?tab=balances` | Working-day calculation (excludes holidays & weekly offs, supports 0.5 half-day), Gender Guard (Maternity/Paternity), Date-Overlap Guard, HOD → HR approval chain, automatic Attendance `LE` synchronization, Annual Quota Allocation & Carry-Forward Cap |
 | **Payroll** | Payroll Processing Sessions & HR Policies | **Done** | `/payroll/sessions`, `/hr/settings?tab=policies` + Global Payroll Session Bar | **Strictly One Active Working Session at a time** per company (`PS-YYYY-MM`), custom attendance cut-off window (`start_date → end_date`), Session Closing modal with **4 Attendance Deduction Methods** (`ALL`, `NO`, `ONLY`, `EXCEPT` + searchable employee selector) and optional auto-generation of Stage 1 Payroll, automatic next-month rollover, plus Organization-Wide **HR Policies & Rules** (`hr_configurations`: Gratuity start days, Max loan multiplier, Max installments, Minutes/Late-days per deduction, Default Annual/Sick/Casual leaves) |
 | **Payroll** | Employee Salaries & Increments | **Done** | `/payroll/salaries`, `/payroll/salaries?tab=revisions` | Employee Salary Directory (Base + Stipend + Per-Day/Hour rates), 3-mode Salary Revision & Increment Calculator (`%`, `Fixed PKR`, `New Base`), Pending Approval/Reject workflow, Bulk Increment Cost Simulator & Atomic Execution, FPDF Official Increment Letter, 360° Profile Salary History |
-| **Payroll** | Enterprise 5-Stage Payroll, Loans & Salary Advances | **Done** | `/payroll`, `/payroll/dashboard`, `/payroll?tab=loans` | `GENERATED → HR_APPROVED → FINANCE_APPROVED [GL] → DISTRIBUTED [GL] → HELD/RELEASED [GL]`, progressive FBR tax slabs, Pay Components, Employee Loans & Salary Advances (`SALARY` / `MANUAL` / `BOTH` repayment modes), Manual Cash/Bank Repayments (`DR Cash/Bank / CR Employee Receivable`) + Reversals, Unified Repayment Ledger, FPDF Monthly Payslips, Bank Advice CSV |
+| **Payroll** | Enterprise 5-Stage Payroll, Loans & Salary Advances | **Done** | `/payroll`, `/payroll/dashboard`, `/payroll?tab=loans` | Strictly exclusive 5-stage employee-level pipeline (`GENERATED → HR_PENDING → HR_APPROVED → FINANCE_APPROVED [GL] → DISTRIBUTED [GL]` + `HELD` grouped by session), Stage 1 inline Deduction/OT editor, Stage 3 Finance Sync (Loans/Fines/Allowances), Stage 4 All/Bank/Cash split distribution, progressive FBR tax slabs, Pay Components, Employee Loans & Salary Advances (`SALARY` / `MANUAL` / `BOTH`), Manual Cash/Bank Repayments, FPDF Monthly Payslips, Bank Advice CSV |
 | **Procurement** | 3-Way Match Procurement & Purchases | **Done** | `/procurement`, `/purchases`, `/purchases/new`, `/suppliers` | PO (non-posting memo) → GRN (`DR Inventory / CR GRNI`) → Vendor Invoice (`DR GRNI / CR AP + Purchase Price Variance`) → Vendor Payment (`DR AP / CR Bank/Cash`), direct purchases & supplier ledgers |
 | **Sales & Stock** | Sales, Inventory, Vouchers & Expenses | **Done** | `/sales`, `/sales/new`, `/customers`, `/products`, `/stock-movements`, `/payment-vouchers`, `/receipt-vouchers`, `/expenses`, `/reports` | Weighted-average costing, negative-stock row-locking, customer/supplier ledgers, receipt/payment/expense FPDF vouchers, 8 operational + consolidated reports |
 | **HRMS (Next)** | Warnings & Performance Evaluations | **Planned** | `/hr/warnings`, `/hr/evaluations` | Escalating disciplinary warnings (`First → Second → Terminated`) + FPDF Warning Letter; Dynamic KPI Evaluation Form Builder & Appraisal Cycles |
@@ -122,14 +122,17 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    S1["1. Generate Run<br/>(DRAFT / GENERATED)<br/>Attendance + Components + Tax + Loans"]
-    S2["2. HR Approval<br/>(HR_APPROVED)<br/>Hold/Release individual staff"]
-    S3["3. Finance Approval<br/>(FINANCE_APPROVED / POSTED)<br/>Posts Accrual GL + Tax/EOBI/PF + Loans"]
-    S4["4. Distribute Batch<br/>(DISTRIBUTED / PAID)<br/>Pays Non-Held via Bank/Cash GL + Bank CSV"]
-    S5["5. Held / Pending Release<br/>(RELEASED)<br/>Individual GL Payout for Held Staff"]
+    S1["1. Salary Generation<br/>(GENERATED)<br/>Edit Ded/OT & Hold/Ready"]
+    S2["2. HR Approval<br/>(HR_PENDING)<br/>Verify & Proceed to Finance"]
+    S3["3. Finance Approval<br/>(HR_APPROVED)<br/>Sync Loans/Fines/Allowances & Post GL"]
+    S4["4. Salary Distribution<br/>(FINANCE_APPROVED / DISTRIBUTED)<br/>All / Bank / Cash GL Payout + Bank CSV"]
+    S5["5. Pending Salaries<br/>(HELD grouped by Session)<br/>Individual Release & GL Payout"]
 
-    S1 --> S2 --> S3 --> S4 --> S5
+    S1 -->|"proceed-hr"| S2 -->|"hr-approve"| S3 -->|"finance-approve"| S4 -->|"HELD items"| S5
 ```
+
+- **Strict Stage Exclusivity:** Each of the 5 pipeline tabs shows exclusively its own phase's employee rows. Clicking **Proceed** transitions the batch out of the current tab and into the next tab (`GENERATED → HR_PENDING → HR_APPROVED → FINANCE_APPROVED → DISTRIBUTED`), with reversible back-steps (`revert-stage`) prior to Finance GL posting.
+- **Channel-Split Distribution:** Stage 4 supports disbursing **Bank Distribution** and **Cash Distribution** independently (or all pending together) with distinct idempotency keys (`pay:bank:v1`, `pay:cash:v1`) so zero double-posting ever occurs.
 
 - **Pay Components (`hr_payroll_adjustments`):** Recurring or one-off `ALLOWANCE`, `FUEL`, `WELFARE`, `BONUS`, `ARREAR`, `FINE`, `EOBI`, `PF`, `OTHER_DEDUCTION` (linked by company, employee, and payroll month).
 - **Progressive Tax Calculator (`TaxCalculatorService`):** Computes annualized taxable income against active `hr_tax_slabs` and deducts monthly withholding tax automatically.

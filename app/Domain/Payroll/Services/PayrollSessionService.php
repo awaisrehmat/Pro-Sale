@@ -310,7 +310,7 @@ class PayrollSessionService
             }
 
             $pendingDrafts = PayrollRun::where('payroll_session_id', $locked->id)
-                ->whereIn('stage', ['GENERATED', 'HR_APPROVED'])
+                ->whereIn('stage', ['GENERATED', 'HR_PENDING', 'HR_APPROVED'])
                 ->where('status', '!=', 'REVERSED')
                 ->count();
 

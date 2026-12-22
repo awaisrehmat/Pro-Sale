@@ -517,11 +517,15 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
         Route::get('payroll/pipeline', [PayrollController::class, 'pipeline']);
         Route::post('payroll/runs/generate', [PayrollController::class, 'generateRun']);
         Route::get('payroll/runs/{payrollRun}', [PayrollController::class, 'showRun']);
+        Route::post('payroll/runs/{payrollRun}/proceed-hr', [PayrollController::class, 'proceedToHr']);
+        Route::post('payroll/runs/{payrollRun}/revert-stage', [PayrollController::class, 'revertStage']);
+        Route::post('payroll/runs/{payrollRun}/sync-adjustments', [PayrollController::class, 'syncAdjustments']);
         Route::post('payroll/runs/{payrollRun}/hr-approve', [PayrollController::class, 'hrApproveRun']);
         Route::post('payroll/runs/{payrollRun}/finance-approve', [PayrollController::class, 'financeApproveRun']);
         Route::post('payroll/runs/{payrollRun}/distribute', [PayrollController::class, 'distributeRun']);
         Route::delete('payroll/runs/{payrollRun}', [PayrollController::class, 'destroyRun']);
         Route::get('payroll/runs/{payrollRun}/bank-advice', [PayrollController::class, 'bankAdviceCsv']);
+        Route::put('payroll/items/{item}', [PayrollController::class, 'updateItem']);
         Route::post('payroll/items/{item}/hold', [PayrollController::class, 'toggleHold']);
         Route::post('payroll/items/{item}/release', [PayrollController::class, 'releaseHeld']);
         Route::get('payroll/items/{item}/payslip/pdf', [PayrollController::class, 'payslipPdf']);

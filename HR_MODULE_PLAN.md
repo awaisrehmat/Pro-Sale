@@ -51,12 +51,17 @@ Complete commercial-grade Human Resources & Payroll Suite integrated with the im
   - Bulk Increment Studio with `dry_run` monthly/annual cost simulation & atomic department/designation/location batch execution (`BULK-YYYY-NNN`).
   - Official FPDF **Salary Revision & Increment Letter** + full Revision History synced into Employee 360° Profile Compensation tab.
 - **5-Stage Payroll Engines (`PayrollService`, `TaxCalculatorService`, `EmployeeLoanService`, `PayslipPdfService`):**
-  - 5-stage stepper: `1. Generate → 2. HR Approve → 3. Finance Approve [GL] → 4. Distribute Batch [GL] → 5. Held/Pending Release [GL]`.
+  - Strictly mutually-exclusive 5-stage pipeline aligned with commercial enterprise workflows:
+    1. **Salary Generation (`GENERATED`):** Shows exclusively generated employee rows with attendance (`T. Days`, `P`, `A`, `Late`, `Ded. Days`, `OT`), inline **Edit Ded/OT** modal (`PUT /api/payroll/items/{id}`), Hold/Ready toggle, and **Proceed for HR Approval →** (`POST /api/payroll/runs/{id}/proceed-hr`) which clears Step 1 and moves staff into Step 2.
+    2. **HR Approval (`HR_PENDING`):** Shows exclusively HR-review employees with Hold/Ready controls, **← Back to Generation** (`revert-stage`), and **Proceed to Finance Approval →** (`hr-approve`) which clears Step 2 and moves staff into Step 3.
+    3. **Finance Approval (`HR_APPROVED`):** Shows exclusively Finance-review employees with full breakdown (Basic, Att. Ded/OT, Loans/Tax/EOBI/PF/Fines, Allowances/Fuel/Bonus), **Sync Inst., Fines & Allowances** (`sync-adjustments`), and **Proceed for Distribution (Post GL) →** (`finance-approve`) which clears Step 3, deducts loans, posts immutable GL accrual, and moves staff into Step 4.
+    4. **Salary Distribution (`FINANCE_APPROVED` / `DISTRIBUTED`):** Features **All / Generate Slips**, **Bank Distribution** (with IBAN & Bank Advice CSV + Bank-only GL disbursement), and **Cash Distribution** (Cash-only GL disbursement) sub-tabs without double-posting GL.
+    5. **Pending / Held Salaries (`HELD`):** Grouped by Payroll Session with Remaining Held totals and individual **Release & Pay (GL)** payouts.
   - Pay Components (`hr_payroll_adjustments`): Allowances, Fuel, Welfare, Bonus, Arrears, Fines, EOBI, PF, Other Deductions.
   - Progressive FBR tax slabs, statutory withholdings credited to `TAX_PAYABLE`, employee loan recovery credited to `EMPLOYEE_LOANS_RECEIVABLE`, held items safely skipped on batch payout and individually releasable with GL posting.
   - Server-generated FPDF Monthly Payslip & Bank Transfer Advice CSV.
-- **UI (`/payroll/dashboard`, `/payroll/salaries`, `/payroll`):** Executive Payroll Dashboard, Employee Salaries & Increments Studio, interactive 5-stage `PayrollFlowSteps` pipeline, Pay Components tab, Employee Loans tab, cascading dropdowns.
-- **Tests:** `tests/Feature/EnterprisePayrollPipelineTest.php` (2/2), `tests/Feature/PayrollSalariesAndIncrementsTest.php` (2/2), `tests/Feature/PayrollLoansGlTest.php` (100% GL reconciled).
+- **UI (`/payroll/dashboard`, `/payroll/salaries`, `/payroll`):** Executive Payroll Dashboard, Employee Salaries & Increments Studio, interactive 5-stage `PayrollFlowSteps` pipeline with live employee counts, Pay Components tab, Employee Loans tab, cascading dropdowns.
+- **Tests:** `tests/Feature/EnterprisePayrollPipelineTest.php` (3/3), `tests/Feature/PayrollSalariesAndIncrementsTest.php` (2/2), `tests/Feature/PayrollLoansGlTest.php` (100% GL reconciled).
 
 ---
 

@@ -207,7 +207,7 @@ class OperationalAccountingSubscriber
         $run = $event->payrollRun->loadMissing('items');
         $paymentTag = SystemAccountTag::forPaymentMethod($event->paymentMethod);
 
-        $payableItems = $run->items->filter(fn ($i) => $i->payout_status !== 'HELD' && $i->net_salary_minor > 0);
+        $payableItems = $run->items->filter(fn ($i) => $i->payout_status === 'PENDING' && $i->net_salary_minor > 0);
         $disburseMinor = (int) $payableItems->sum('net_salary_minor');
         if ($disburseMinor <= 0) {
             return;

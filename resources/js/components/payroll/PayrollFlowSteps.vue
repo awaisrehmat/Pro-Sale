@@ -13,11 +13,11 @@ const props = defineProps({
 const emit = defineEmits(['select']);
 
 const baseSteps = [
-    { key: 'gen', no: 1, title: 'Generated Salaries', icon: 'file', hint: 'Auto-calculated draft' },
-    { key: 'hr', no: 2, title: 'HR Approval', icon: 'shield', hint: 'Verify staff & attendance' },
-    { key: 'fin', no: 3, title: 'Finance Approval', icon: 'ledger', hint: 'Posts GL accrual' },
-    { key: 'dis', no: 4, title: 'Distribution', icon: 'payment', hint: 'Bank / Cash GL payout' },
-    { key: 'pending', no: 5, title: 'Held / Pending', icon: 'alert', hint: 'Deferred salary release' },
+    { key: 'gen', no: 1, title: 'Salary Generation', icon: 'file', hint: 'Review ded/OT & proceed' },
+    { key: 'hr', no: 2, title: 'HR Approval', icon: 'shield', hint: 'Verify & send to Finance' },
+    { key: 'fin', no: 3, title: 'Finance Approval', icon: 'ledger', hint: 'Sync dues & post GL' },
+    { key: 'dis', no: 4, title: 'Salary Distribution', icon: 'payment', hint: 'All / Bank / Cash payout' },
+    { key: 'pending', no: 5, title: 'Pending Salaries', icon: 'alert', hint: 'Held salary release' },
 ];
 
 const activeIndex = computed(() => {
@@ -29,14 +29,14 @@ const steps = computed(() =>
     baseSteps.map((s, idx) => {
         const isActive = s.key === props.active;
         const isCurrent = Boolean(props.state?.[s.key]);
-        const count = props.counts?.[s.key] ?? null;
+        const count = Number(props.counts?.[s.key] ?? 0);
         return {
             ...s,
             idx,
             isActive,
             isCurrent,
             count,
-            statusLabel: isCurrent ? 'Action waiting' : isActive ? 'Viewing stage' : s.hint,
+            statusLabel: count > 0 ? `${count} employee${count === 1 ? '' : 's'}` : isActive ? 'No pending rows' : s.hint,
         };
     })
 );
@@ -54,7 +54,7 @@ const steps = computed(() =>
                 <span v-if="step.idx !== 0" class="pf-line" :class="{ filled: step.idx <= activeIndex }" aria-hidden="true"></span>
                 <button type="button" class="pf-node" @click="emit('select', step.key)">
                     <span v-if="step.isCurrent" class="pf-badge">
-                        <span class="pf-badge-dot"></span>Action
+                        <span class="pf-badge-dot"></span>{{ step.count || 'Action' }}
                     </span>
                     <span v-else-if="step.count > 0" class="pf-count-tag">{{ step.count }}</span>
 

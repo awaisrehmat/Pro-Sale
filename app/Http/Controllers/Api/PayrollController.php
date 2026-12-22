@@ -97,12 +97,14 @@ class PayrollController extends Controller
         $sessionId = $request->filled('payroll_session_id') ? $request->integer('payroll_session_id') : null;
 
         $runs = PayrollRun::currentFinancialYear()
+            ->where('status', '!=', 'REVERSED')
             ->when($sessionId, fn ($q) => $q->where('payroll_session_id', $sessionId))
             ->with([
                 'payrollSession:id,code,name,status,is_active',
-                'items.employee:id,employee_code,name,department_id,designation_id,designation,bank_name,iban,payment_mode',
+                'items.employee:id,employee_code,name,department_id,designation_id,designation,bank_name,bank_account_number,iban,payment_mode',
                 'items.employee.department:id,code,name',
                 'items.employee.designationRef:id,title',
+                'items.employeeLoan:id,loan_number,loan_type,remaining_minor',
                 'hrApprover:id,name',
                 'financeApprover:id,name',
                 'distributor:id,name',
@@ -113,26 +115,43 @@ class PayrollController extends Controller
             ->get();
 
         $heldItems = PayrollItem::with([
-            'employee:id,employee_code,name,department_id,designation_id,designation,bank_name,iban',
+            'employee:id,employee_code,name,department_id,designation_id,designation,bank_name,iban,payment_mode',
             'employee.department:id,code,name',
+            'employee.designationRef:id,title',
             'payrollRun:id,run_number,period_year,period_month,status,stage,payroll_session_id',
+            'payrollRun.payrollSession:id,code,name,status',
         ])
             ->where('payout_status', 'HELD')
+            ->whereHas('payrollRun', fn ($r) => $r->where('status', '!=', 'REVERSED'))
             ->when($sessionId, fn ($q) => $q->whereHas('payrollRun', fn ($r) => $r->where('payroll_session_id', $sessionId)))
             ->latest('id')
             ->get();
 
+        $genRuns = $runs->where('stage', 'GENERATED')->values();
+        $hrRuns = $runs->where('stage', 'HR_PENDING')->values();
+        $finRuns = $runs->where('stage', 'HR_APPROVED')->values();
+        $disRuns = $runs->filter(fn ($r) => in_array($r->stage, ['FINANCE_APPROVED', 'DISTRIBUTED'], true))->values();
+
         $state = [
-            'gen' => $runs->contains(fn ($r) => $r->stage === 'GENERATED'),
-            'hr' => $runs->contains(fn ($r) => $r->stage === 'GENERATED'),
-            'fin' => $runs->contains(fn ($r) => $r->stage === 'HR_APPROVED'),
-            'dis' => $runs->contains(fn ($r) => $r->stage === 'FINANCE_APPROVED' && $r->status === 'POSTED'),
+            'gen' => $genRuns->isNotEmpty(),
+            'hr' => $hrRuns->isNotEmpty(),
+            'fin' => $finRuns->isNotEmpty(),
+            'dis' => $disRuns->contains(fn ($r) => $r->items->contains(fn ($i) => $i->payout_status === 'PENDING' && $i->net_salary_minor > 0)),
             'pending' => $heldItems->isNotEmpty(),
+        ];
+
+        $counts = [
+            'gen' => (int) $genRuns->sum(fn ($r) => $r->items->count()),
+            'hr' => (int) $hrRuns->sum(fn ($r) => $r->items->count()),
+            'fin' => (int) $finRuns->sum(fn ($r) => $r->items->count()),
+            'dis' => (int) $disRuns->sum(fn ($r) => $r->items->count()),
+            'pending' => $heldItems->count(),
         ];
 
         return $this->ok([
             'active_session' => $activeSession,
             'state' => $state,
+            'counts' => $counts,
             'runs' => $runs,
             'held_items' => $heldItems,
         ]);
@@ -168,14 +187,51 @@ class PayrollController extends Controller
 
         $run = $service->generateMonthlyRun($data, $request->user()->id);
 
-        return $this->ok($run, "Monthly payroll {$run->run_number} generated (Stage 1: Awaiting HR Approval).", 201);
+        return $this->ok($run, "Monthly payroll {$run->run_number} generated in Stage 1 (Salary Generation). Review deductions/OT and click Proceed for HR Approval.", 201);
+    }
+
+    public function proceedToHr(Request $request, PayrollRun $payrollRun, PayrollService $service): JsonResponse
+    {
+        $run = $service->proceedToHrReview($payrollRun, $request->user()->id);
+
+        return $this->ok($run, "Payroll {$run->run_number} moved to Stage 2 (HR Approval).");
+    }
+
+    public function revertStage(PayrollRun $payrollRun, PayrollService $service): JsonResponse
+    {
+        $run = $service->revertStage($payrollRun);
+
+        return $this->ok($run, "Payroll {$run->run_number} returned to {$run->stage}.");
+    }
+
+    public function updateItem(Request $request, PayrollItem $item, PayrollService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'deductible_days' => ['nullable', 'numeric', 'min:0', 'max:31'],
+            'overtime_minutes' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'attendance_deduction_minor' => ['nullable', 'integer', 'min:0'],
+            'overtime_pay_minor' => ['nullable', 'integer', 'min:0'],
+            'hold' => ['nullable', 'boolean'],
+            'hold_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $updated = $service->updateStageOneItem($item, $data);
+
+        return $this->ok($updated, 'Salary item recalculated cleanly.');
+    }
+
+    public function syncAdjustments(PayrollRun $payrollRun, PayrollService $service): JsonResponse
+    {
+        $run = $service->syncFinanceAdjustments($payrollRun);
+
+        return $this->ok($run, "Synced approved allowances, bonuses, fines, and loan installments for {$run->run_number}.");
     }
 
     public function hrApproveRun(Request $request, PayrollRun $payrollRun, PayrollService $service): JsonResponse
     {
         $run = $service->hrApproveRun($payrollRun, $request->user()->id);
 
-        return $this->ok($run, "Payroll {$run->run_number} HR-approved (Stage 2 complete → ready for Finance Approval).");
+        return $this->ok($run, "Payroll {$run->run_number} HR-approved → moved to Stage 3 (Finance Approval).");
     }
 
     public function financeApproveRun(Request $request, PayrollRun $payrollRun, PayrollService $service, ChartOfAccountsService $coa): JsonResponse
@@ -183,7 +239,7 @@ class PayrollController extends Controller
         $coa->ensureSeededForActiveCompany();
         $run = $service->financeApproveRun($payrollRun, $request->user()->id);
 
-        return $this->ok($run, "Payroll {$run->run_number} Finance-approved and posted to General Ledger (Stage 3 complete → ready for Distribution).");
+        return $this->ok($run, "Payroll {$run->run_number} Finance-approved and posted to General Ledger → moved to Stage 4 (Salary Distribution).");
     }
 
     public function distributeRun(Request $request, PayrollRun $payrollRun, PayrollService $service): JsonResponse
@@ -191,11 +247,18 @@ class PayrollController extends Controller
         $data = $request->validate([
             'payment_method' => ['required', 'in:cash,bank_transfer,card,other'],
             'payment_date' => ['required', 'date', FinancialYearRule::date()],
+            'payment_mode_filter' => ['nullable', 'in:ALL,BANK,CASH'],
         ]);
 
-        $run = $service->distributeRun($payrollRun, $data['payment_method'], $data['payment_date'], $request->user()->id);
+        $run = $service->distributeRun(
+            $payrollRun,
+            $data['payment_method'],
+            $data['payment_date'],
+            $request->user()->id,
+            $data['payment_mode_filter'] ?? null,
+        );
 
-        return $this->ok($run, "Payroll {$run->run_number} distributed and GL payout posted.");
+        return $this->ok($run, "Payroll {$run->run_number} salaries distributed and GL payout posted.");
     }
 
     public function destroyRun(PayrollRun $payrollRun, PayrollService $service): JsonResponse
