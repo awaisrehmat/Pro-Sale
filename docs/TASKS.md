@@ -76,6 +76,6 @@
 ## Phase 6: Documentation, Pre-Launch Hardening & Verification
 
 - [x] Master Architecture & Design Catalogue ([`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md))
-- [x] Updated [`README.md`](./README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
+- [x] Updated [`README.md`](../README.md), [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md), and [`TASKS.md`](./TASKS.md)
 - [x] **Pre-Launch Full-System Remediation (Fixes 1–4):** Eliminated all 11 P0 launch blockers & 30 P1 defects (3 crash fixes, 4 tenant-isolation/RBAC fixes, private signed HR document storage, BioTime SSRF protection, `config/cors.php`, `ProductionInitSeeder`, atomic `Numbers::nextSequential()`, Year-End Closing GL journal into `RETAINED_EARNINGS`, landed direct-purchase moving-average cost, unified `AP_CONTROL`/`AR_CONTROL` Party Ledgers & Opening Balance GL postings, `SalesOrder` cancel revert, `PayrollService` Stage-3 loan-clamping sync & partial-disbursement reversal guard, `LWP` unpaid leave payroll deductions, `Procurement.vue` server-side pagination, 8 `Event`-as-`page` fixes, RBAC button guards, Dark Mode parity, and `localDateString()` PKT date alignment)
 - [x] Full PHPUnit Verification: **89/89 tests passing (1,473 assertions)** across 29 Feature test suites + Production Vite build (`168 modules`) + Live MySQL 8.4 `HEALTHY` verification

@@ -10,18 +10,18 @@ Keep track of everything designed, built, and planned across these side-by-side 
 
 | Document | Purpose |
 |---|---|
-| [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) | **Master Architecture & Design Catalogue** — live module matrix, Mermaid architecture & payroll flowcharts, GL posting rules, database schema inventory, REST API summary, UI standards, and test coverage |
-| [`HR_MODULE_PLAN.md`](./HR_MODULE_PLAN.md) | **HRMS, Payroll & Fuel Delivery Tracker** — 6/6 chunks + Fuel Management complete |
-| [`PROCUREMENT_MODULE_PLAN.md`](./PROCUREMENT_MODULE_PLAN.md) | **Procurement & Store Management Plan** — 4/4 chunks complete (Requisitions, L1 Quotations, 3-Way Match, Returns, Store Issuances, 12 Reports) |
-| [`SALES_MODULE_PLAN.md`](./SALES_MODULE_PLAN.md) | **Sales, Receivables & CRM Plan** — 3/3 chunks complete (Dashboard, Quotations, Orders & Challans, Returns / Credit Notes, 10 Reports) |
-| [`ACCOUNTING_MODULE_PLAN.md`](./ACCOUNTING_MODULE_PLAN.md) | **Accounts, Financial Statements & Governance Plan** — 2/2 chunks complete (Finance Dashboard, Statutory PDFs/CSVs, Cash Flow, 5 Sub-Ledgers, Bank Reconciliation, Activity Audit Logs) |
-| [`ERP_V2_ARCHITECTURE_PLAN.md`](./ERP_V2_ARCHITECTURE_PLAN.md) | **Double-Entry Accounting Blueprint** — COA hierarchy, posting engine invariants, triggers, reversals, and 3-way procurement design |
-| [`TASKS.md`](./TASKS.md) | **Master Engineering Checklist** — phase-by-phase build log across all modules |
-| [`MULTI_TENANCY.md`](./MULTI_TENANCY.md) | **Multi-Company Tenancy Guide** — company scoping, switching, and consolidated reporting |
-| [`APPLICATION_FLOWS.md`](./APPLICATION_FLOWS.md) | **Core Operational Workflows** — sales, purchases, vouchers, stock ledger, and cancellations |
-| [`USER_MANUAL.md`](./USER_MANUAL.md) | **End-User Operations Guide** |
-| [`DEVELOPMENT_GUIDE.md`](./DEVELOPMENT_GUIDE.md) | **Local Developer Setup & Conventions** |
-| [`PRODUCTION_READINESS_REPORT.md`](./PRODUCTION_READINESS_REPORT.md) | **Production Audit & Hardening Report** |
+| [`docs/SYSTEM_DESIGN.md`](./docs/SYSTEM_DESIGN.md) | **Master Architecture & Design Catalogue** — live module matrix, Mermaid architecture & payroll flowcharts, GL posting rules, database schema inventory, REST API summary, UI standards, and test coverage |
+| [`docs/HR_MODULE_PLAN.md`](./docs/HR_MODULE_PLAN.md) | **HRMS, Recruitment, Payroll & Fuel Delivery Tracker** — Recruitment ATS, 360° HRMS, Payroll Pipeline & Fuel Management |
+| [`docs/PROCUREMENT_MODULE_PLAN.md`](./docs/PROCUREMENT_MODULE_PLAN.md) | **Procurement & Store Management Plan** — Requisitions, L1 Quotations, 3-Way Match, Returns, Store Issuances, 12 Reports |
+| [`docs/SALES_MODULE_PLAN.md`](./docs/SALES_MODULE_PLAN.md) | **Sales, Receivables & CRM Plan** — Dashboard, Quotations, Orders & Challans, Returns / Credit Notes, 10 Reports |
+| [`docs/ACCOUNTING_MODULE_PLAN.md`](./docs/ACCOUNTING_MODULE_PLAN.md) | **Accounts, Financial Statements & Governance Plan** — Finance Dashboard, Statutory PDFs/CSVs, Cash Flow, 5 Sub-Ledgers, Bank Reconciliation, Fixed Assets, Projects & Activity Audit Logs |
+| [`docs/ERP_V2_ARCHITECTURE_PLAN.md`](./docs/ERP_V2_ARCHITECTURE_PLAN.md) | **Double-Entry Accounting Blueprint** — COA hierarchy, posting engine invariants, triggers, reversals, and 3-way procurement design |
+| [`docs/TASKS.md`](./docs/TASKS.md) | **Master Engineering Checklist** — phase-by-phase build log & pre-launch verification across all modules |
+| [`docs/MULTI_TENANCY.md`](./docs/MULTI_TENANCY.md) | **Multi-Company Tenancy Guide** — company scoping, switching, and consolidated reporting |
+| [`docs/APPLICATION_FLOWS.md`](./docs/APPLICATION_FLOWS.md) | **Core Operational Workflows** — sales, purchases, vouchers, stock ledger, and cancellations |
+| [`docs/USER_MANUAL.md`](./docs/USER_MANUAL.md) | **End-User Operations Guide** |
+| [`docs/DEVELOPMENT_GUIDE.md`](./docs/DEVELOPMENT_GUIDE.md) | **Local Developer Setup & Conventions** |
+| [`docs/PRODUCTION_READINESS_REPORT.md`](./docs/PRODUCTION_READINESS_REPORT.md) | **Production Audit & Hardening Report** |
 
 ---
 
