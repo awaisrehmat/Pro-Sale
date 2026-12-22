@@ -42,6 +42,7 @@
 - [x] **Resignation, Exit Clearance & Final Settlement:** 4-department clearance checklist (`HOD`, `IT`, `ADMIN`, `FINANCE`) with asset-deduction sync, policy-driven Tenure Gratuity + Leave Encashment + FIFO Loan Recovery + Split Bank/Cash GL Payout, FPDF Final Settlement Statement & Experience Certificate, 360° Profile & ESS (`/my-hr`) integration
 - [x] **HR & Payroll Reports Hub:** 14 filterable executive reports (Workforce, Attendance, Leaves, Payroll, Bank Advice, Cash Distribution & Loans) with print view, server-side formula-safe CSV export, and multi-company Consolidated Group Rollup
 - [x] **Fuel Management & Vehicle Allowances:** Live Petrol/Diesel/HOBC market rates, single & bulk employee monthly liter quotas, active Payroll Session sync, multi-slip pump bills with over-quota check, Payroll/Bank/Cash GL settlement, FPDF Fuel Voucher, and ESS self-service claims
+- [x] **Recruitment & Applicant Tracking System (ATS):** Job Openings with vacancy fill progress & auto-`FILLED` closure, Candidate Pipeline with 1st/2nd/3rd Round Interview Scheduling & Scorecards, Branded FPDF Job Offer Letters, and One-Click Hire → Employee 360° Onboarding (`/hr/recruitment`)
 
 ## Phase 4B: Enterprise Procurement & Store Management Suite (See [`PROCUREMENT_MODULE_PLAN.md`](./PROCUREMENT_MODULE_PLAN.md))
 

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\{
     HrFinalSettlementController,
     HrFuelController,
     HrLeaveController,
+    HrRecruitmentController,
     HrReportController,
     HrRosterController,
     HrSettingsController,
@@ -438,6 +439,21 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('overview', [HrFuelController::class, 'overview']);
             Route::get('employees/{employee}/quota', [HrFuelController::class, 'employeeQuota']);
             Route::get('bills/{bill}/pdf', [HrFuelController::class, 'billVoucherPdf']);
+        });
+
+        // Recruitment & Applicant Tracking System (ATS)
+        Route::middleware('permission:hr.view|hr.manage')->prefix('recruitment')->group(function () {
+            Route::get('overview', [HrRecruitmentController::class, 'overview']);
+            Route::get('candidates/{candidate}/offer/pdf', [HrRecruitmentController::class, 'offerLetterPdf']);
+        });
+        Route::middleware('permission:hr.manage')->prefix('recruitment')->group(function () {
+            Route::post('jobs', [HrRecruitmentController::class, 'storeJob']);
+            Route::put('jobs/{job}', [HrRecruitmentController::class, 'updateJob']);
+            Route::post('candidates', [HrRecruitmentController::class, 'storeCandidate']);
+            Route::post('candidates/{candidate}/stage', [HrRecruitmentController::class, 'updateCandidateStage']);
+            Route::post('candidates/{candidate}/interviews', [HrRecruitmentController::class, 'upsertInterview']);
+            Route::post('candidates/{candidate}/offer', [HrRecruitmentController::class, 'issueOffer']);
+            Route::post('candidates/{candidate}/hire', [HrRecruitmentController::class, 'hireCandidate']);
         });
         Route::middleware('permission:hr.manage|payroll.manage')->prefix('fuel')->group(function () {
             Route::post('rates', [HrFuelController::class, 'updateRates']);

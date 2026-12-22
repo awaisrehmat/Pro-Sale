@@ -108,3 +108,13 @@ Complete commercial-grade Human Resources & Payroll Suite integrated with the im
   - Single & Bulk Employee Fuel Entitlements (Liters/month, vehicle registration & model, fuel card #, settlement mode, session usage meter, and idempotent **Sync to Active Payroll Session**).
   - Multi-slip Fuel Bill entry with live quota check (`EXCEEDS QUOTA` badge), FPDF **Fuel Claim & Reimbursement Voucher** (`HrFuelPdfService`), ESS Self-Service `My Fuel` portal, and settlement via **Payroll Session**, **Direct Bank GL**, or **Direct Cash GL**.
 - **Tests:** `tests/Feature/HrFuelManagementTest.php` (1/1 passing).
+
+---
+
+### [x] Bonus Module — Recruitment & Applicant Tracking System (`DONE`)
+- **Migration:** `2026_12_22_001700_create_hr_recruitment_tables.php` (`hr_job_openings`, `hr_candidates`, `hr_interviews`)
+- **ATS Workspace (`/hr/recruitment`, `/hr/recruitment?tab=candidates`, `/hr/recruitment?tab=interviews`):**
+  - **Job Openings & Requisitions:** Department/Designation/Location/Hiring Manager links, vacancy fill progress bars (`filled_count / vacancies`), salary bands, closing dates, and auto-`FILLED` status when all vacancies are hired.
+  - **Candidates & 3-Round Interview Pipeline (`RecruitmentService`):** Star ratings (1–5), cascading filters including 1st/2nd/3rd interview status filters, structured Round 1 (HR) / Round 2 (Technical/HOD) / Round 3 (Executive) scorecards (Technical, Communication, Culture `/10`), and automatic stage & rating synchronization.
+  - **Branded Offer Letter PDF & One-Click Hire Onboarding (`HrRecruitmentPdfService`):** Issue formal Job Offers, print official FPDF **Offer of Employment**, and click **Hire & Onboard** to atomically create the live `Employee`, `HrEmployeeStatusLog`, and `INITIAL` `HrSalaryRevision` inside a DB transaction.
+- **Tests:** `tests/Feature/HrRecruitmentTest.php` (1/1 passing, 25 assertions).

@@ -41,6 +41,7 @@ import HrEvaluations from '../pages/hr/HrEvaluations.vue';
 import HrFinalSettlements from '../pages/hr/HrFinalSettlements.vue';
 import HrReports from '../pages/hr/HrReports.vue';
 import HrFuel from '../pages/hr/HrFuel.vue';
+import HrRecruitment from '../pages/hr/HrRecruitment.vue';
 import HrSelfService from '../pages/hr/HrSelfService.vue';
 const resources={products:'products.view',suppliers:'suppliers.view',customers:'customers.view',purchases:'purchases.view',sales:'sales.view','stock-movements':'stock.view'};
 const routes=[
@@ -77,6 +78,7 @@ const routes=[
  {path:'/payroll/salaries',component:PayrollSalaries,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/payroll',component:Payroll,meta:{auth:true,permission:'payroll.manage'}},
  {path:'/hr',component:HrDashboard,meta:{auth:true,permission:'hr.view'}},
+ {path:'/hr/recruitment',component:HrRecruitment,meta:{auth:true,permission:'hr.view'}},
  {path:'/hr/employees',component:HrEmployees,meta:{auth:true,permission:'hr.view'}},
  {path:'/hr/employees/:id',component:HrEmployeeProfile,meta:{auth:true,permission:'hr.view'}},
  {path:'/hr/warnings',component:HrWarnings,meta:{auth:true,permission:'hr.view'}},

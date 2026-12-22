@@ -62,6 +62,16 @@ const menuSections = [
         section: 'Human Resource',
         items: [
             {
+                key: 'recruitment',
+                label: 'Recruitment',
+                icon: 'briefcase',
+                children: [
+                    { key: 'rec-jobs', label: 'Job Openings', to: '/hr/recruitment', permission: 'hr.view' },
+                    { key: 'rec-candidates', label: 'Candidates & Pipeline', to: '/hr/recruitment?tab=candidates', permission: 'hr.view' },
+                    { key: 'rec-interviews', label: '3-Round Interviews', to: '/hr/recruitment?tab=interviews', permission: 'hr.view' },
+                ],
+            },
+            {
                 key: 'hrms',
                 label: 'HRMS',
                 icon: 'customer',
@@ -326,6 +336,7 @@ const quickCreateItems = computed(() =>
         { label: 'Purchase Order / GRN', sub: '3-Way Match workspace', to: '/procurement', permission: 'procurement.manage' },
         { label: 'Record Expense', sub: 'Post operating expense to GL', to: '/expenses', permission: 'expenses.view' },
         { label: 'Manual GL Journal', sub: 'Double-entry journal voucher', to: '/general-ledger', permission: 'gl.view' },
+        { label: 'Post Job Opening', sub: 'Open recruitment vacancy in ATS', to: '/hr/recruitment', permission: 'hr.manage' },
         { label: 'Add Employee', sub: 'Onboard staff in HRMS', to: '/hr/employees', permission: 'hr.view' },
     ].filter((i) => !i.permission || permissionList.value.includes(i.permission))
 );
