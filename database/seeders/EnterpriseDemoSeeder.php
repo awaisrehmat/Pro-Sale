@@ -66,6 +66,7 @@ class EnterpriseDemoSeeder extends Seeder
         }
         app(FinancialYearContext::class)->set($fy);
         app(ChartOfAccountsService::class)->ensureSeededForActiveCompany();
+        HrFoundationSeeder::seedExtendedDemoEmployees($user);
 
         $supplier = Supplier::where('is_active', true)->first();
         $customer = Customer::where('is_active', true)->where('is_walk_in', false)->first()
