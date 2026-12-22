@@ -235,6 +235,16 @@ const menuSections = [
                 permission: 'gl.view',
             },
             {
+                key: 'acc-fixed-assets',
+                label: 'Fixed Assets & Dep.',
+                icon: 'product',
+                children: [
+                    { key: 'fa-register', label: 'Asset Register & Book', to: '/accounting/fixed-assets', permission: 'gl.view' },
+                    { key: 'fa-depreciation', label: 'Monthly Depreciation', to: '/accounting/fixed-assets?tab=depreciation', permission: 'gl.view' },
+                    { key: 'fa-disposals', label: 'Disposals & Retirements', to: '/accounting/fixed-assets?tab=disposals', permission: 'gl.view' },
+                ],
+            },
+            {
                 key: 'period-control',
                 label: 'Period Control',
                 icon: 'calendar',

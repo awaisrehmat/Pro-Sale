@@ -59,6 +59,7 @@ class ChartOfAccountsSeeder extends Seeder
             '1100' => ['Receivables', '1000', AccountClass::ASSET, NormalBalance::DEBIT],
             '1150' => ['Employee Advances & Loans', '1000', AccountClass::ASSET, NormalBalance::DEBIT],
             '1200' => ['Inventory', '1000', AccountClass::ASSET, NormalBalance::DEBIT],
+            '1500' => ['Property, Plant & Equipment', '1000', AccountClass::ASSET, NormalBalance::DEBIT],
             '2010' => ['Trade Payables', '2000', AccountClass::LIABILITY, NormalBalance::CREDIT],
             '2020' => ['Clearing & Accrued Purchases', '2000', AccountClass::LIABILITY, NormalBalance::CREDIT],
             '2030' => ['Tax Liabilities', '2000', AccountClass::LIABILITY, NormalBalance::CREDIT],
@@ -68,11 +69,13 @@ class ChartOfAccountsSeeder extends Seeder
             '3900' => ['Migration & Suspense Accounts', '3000', AccountClass::EQUITY, NormalBalance::CREDIT],
             '4010' => ['Product Sales Revenue', '4000', AccountClass::REVENUE, NormalBalance::CREDIT],
             '4090' => ['Contra Revenue & Discounts', '4000', AccountClass::REVENUE, NormalBalance::DEBIT],
+            '4100' => ['Other Income & Asset Disposal Gains', '4000', AccountClass::REVENUE, NormalBalance::CREDIT],
             '5010' => ['Direct Cost of Sales', '5000', AccountClass::COGS, NormalBalance::DEBIT],
             '5100' => ['Procurement Variances', '5000', AccountClass::COGS, NormalBalance::DEBIT],
             '5200' => ['Inventory Adjustments', '5000', AccountClass::COGS, NormalBalance::DEBIT],
             '6010' => ['Payroll & Staff Costs', '6000', AccountClass::EXPENSE, NormalBalance::DEBIT],
             '6020' => ['General & Administrative Expenses', '6000', AccountClass::EXPENSE, NormalBalance::DEBIT],
+            '6030' => ['Depreciation & Asset Losses', '6000', AccountClass::EXPENSE, NormalBalance::DEBIT],
         ];
 
         foreach ($groups as $code => [$name, $parentCode, $class, $normal]) {
@@ -96,6 +99,8 @@ class ChartOfAccountsSeeder extends Seeder
             ['1100-01-001', 'Accounts Receivable Control', '1100', AccountClass::ASSET, NormalBalance::DEBIT, true, SubledgerType::CUSTOMER, SystemAccountTag::AR_CONTROL, '1100'],
             ['1150-01-001', 'Employee Advances & Loans Receivable', '1150', AccountClass::ASSET, NormalBalance::DEBIT, true, SubledgerType::EMPLOYEE, SystemAccountTag::EMPLOYEE_LOANS_RECEIVABLE, '1150'],
             ['1200-01-001', 'Inventory Asset', '1200', AccountClass::ASSET, NormalBalance::DEBIT, true, null, SystemAccountTag::INVENTORY_ASSET, '1200'],
+            ['1500-01-001', 'Fixed Assets Cost (PP&E)', '1500', AccountClass::ASSET, NormalBalance::DEBIT, false, null, SystemAccountTag::FIXED_ASSET_COST, '1500'],
+            ['1500-02-001', 'Accumulated Depreciation (Contra-Asset)', '1500', AccountClass::ASSET, NormalBalance::CREDIT, false, null, SystemAccountTag::ACCUMULATED_DEPRECIATION, '1510'],
 
             // Liabilities
             ['2010-01-001', 'Accounts Payable Control', '2010', AccountClass::LIABILITY, NormalBalance::CREDIT, true, SubledgerType::VENDOR, SystemAccountTag::AP_CONTROL, '2010'],
@@ -111,6 +116,7 @@ class ChartOfAccountsSeeder extends Seeder
             // Revenue
             ['4010-01-001', 'Sales Revenue', '4010', AccountClass::REVENUE, NormalBalance::CREDIT, false, null, SystemAccountTag::SALES_REVENUE, '4010'],
             ['4090-01-001', 'Sales Discounts', '4090', AccountClass::REVENUE, NormalBalance::DEBIT, false, null, SystemAccountTag::SALES_DISCOUNT, '4090'],
+            ['4100-01-001', 'Gain on Disposal of Fixed Assets', '4100', AccountClass::REVENUE, NormalBalance::CREDIT, false, null, SystemAccountTag::ASSET_DISPOSAL_GAIN, '4100'],
 
             // COGS & Variances
             ['5010-01-001', 'Cost of Goods Sold', '5010', AccountClass::COGS, NormalBalance::DEBIT, false, null, SystemAccountTag::COGS_EXPENSE, '5010'],
@@ -120,6 +126,8 @@ class ChartOfAccountsSeeder extends Seeder
             // Operating Expenses
             ['6010-01-001', 'Salaries & Wages Expense', '6010', AccountClass::EXPENSE, NormalBalance::DEBIT, false, null, SystemAccountTag::SALARIES_EXPENSE, '6010'],
             ['6020-01-001', 'General Operating Expenses', '6020', AccountClass::EXPENSE, NormalBalance::DEBIT, false, null, SystemAccountTag::OPERATING_EXPENSE_DEFAULT, '6020'],
+            ['6030-01-001', 'Depreciation Expense', '6030', AccountClass::EXPENSE, NormalBalance::DEBIT, false, null, SystemAccountTag::DEPRECIATION_EXPENSE, '6030'],
+            ['6030-02-001', 'Loss on Disposal of Fixed Assets', '6030', AccountClass::EXPENSE, NormalBalance::DEBIT, false, null, SystemAccountTag::ASSET_DISPOSAL_LOSS, '6035'],
         ];
 
         foreach ($leaves as [$code, $name, $parentCode, $class, $normal, $isControl, $subledger, $tag, $legacyCode]) {

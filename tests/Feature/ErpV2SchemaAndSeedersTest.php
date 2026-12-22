@@ -48,8 +48,8 @@ class ErpV2SchemaAndSeedersTest extends TestCase
         PostingRulesSeeder::seedForActiveCompany();
         PostingRulesSeeder::seedForActiveCompany(); // Idempotent rerun
 
-        // 6 roots + 18 groups + 21 leaf accounts = 45 accounts
-        $this->assertSame(45, ChartOfAccount::count());
+        // 6 roots + 21 groups + 26 leaf accounts = 53 accounts
+        $this->assertSame(53, ChartOfAccount::count());
         $this->assertSame(6, ChartOfAccount::whereNull('parent_id')->count());
 
         $ap = ChartOfAccount::byTag(SystemAccountTag::AP_CONTROL);

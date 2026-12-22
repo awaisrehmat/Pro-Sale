@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\{
     CompanySettingsController,
     ExpenseController,
     FinancialYearController,
+    FixedAssetController,
     FiscalPeriodController,
     GeneralLedgerController,
     HrAttendanceController,
@@ -252,7 +253,15 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('bank-reconciliations/accounts', [BankReconciliationController::class, 'accounts']);
             Route::get('bank-reconciliations/workspace', [BankReconciliationController::class, 'workspace']);
             Route::get('bank-reconciliations/{bankReconciliation}/pdf', [BankReconciliationController::class, 'pdf']);
+            Route::get('fixed-assets/overview', [FixedAssetController::class, 'overview']);
+            Route::get('fixed-assets/register/pdf', [FixedAssetController::class, 'registerPdf']);
+            Route::get('fixed-assets/depreciation/preview', [FixedAssetController::class, 'previewDepreciation']);
+            Route::get('fixed-assets/{fixedAsset}', [FixedAssetController::class, 'show']);
         });
+        Route::post('fixed-assets', [FixedAssetController::class, 'store'])->middleware('permission:gl.manual_journal');
+        Route::post('fixed-assets/depreciation/run', [FixedAssetController::class, 'runDepreciation'])->middleware('permission:gl.manual_journal');
+        Route::post('fixed-assets/depreciation/{run}/reverse', [FixedAssetController::class, 'reverseDepreciation'])->middleware('permission:gl.reverse');
+        Route::post('fixed-assets/{fixedAsset}/dispose', [FixedAssetController::class, 'dispose'])->middleware('permission:gl.manual_journal');
         Route::post('bank-reconciliations/draft', [BankReconciliationController::class, 'saveDraft'])->middleware('permission:gl.manual_journal');
         Route::post('bank-reconciliations/{bankReconciliation}/finalize', [BankReconciliationController::class, 'finalize'])->middleware('permission:gl.manual_journal');
         Route::post('journals', [GeneralLedgerController::class, 'postManualJournal'])->middleware('permission:gl.manual_journal');
