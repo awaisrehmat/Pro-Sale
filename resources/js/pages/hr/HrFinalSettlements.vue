@@ -5,6 +5,8 @@ import api from '../../services/api';
 import { can } from '../../services/auth';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(true);
 const busy = ref(false);
@@ -19,6 +21,7 @@ const lookups = ref({
 const allEmployees = ref([]);
 const eligibleEmployees = ref([]);
 const settlements = ref([]);
+const settlementsPager = useClientPagination(settlements, 15);
 const summary = ref({
     total_count: 0,
     initiated_count: 0,
@@ -662,7 +665,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="s in settlements" :key="s.id">
+                            <tr v-for="s in settlementsPager.pagedItems.value" :key="s.id">
                                 <td>
                                     <strong>{{ s.settlement_number }}</strong>
                                     <small>{{ Math.round((s.tenure_days || 0) / 365 * 10) / 10 }} yrs tenure</small>
@@ -744,6 +747,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="settlementsPager.page.value" :last-page="settlementsPager.lastPage.value" :total="settlementsPager.total.value" :per-page="settlementsPager.perPage.value" :loading="loading" @page-change="settlementsPager.setPage" @per-page-change="settlementsPager.setPerPage" />
             </div>
         </section>
 

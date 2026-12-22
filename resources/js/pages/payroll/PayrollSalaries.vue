@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 import PayrollSessionBar from '../../components/payroll/PayrollSessionBar.vue';
 
 const route = useRoute();
@@ -27,6 +29,8 @@ const summary = ref({
 });
 const salaryRows = ref([]);
 const revisions = ref([]);
+const salaryPager = useClientPagination(salaryRows, 15);
+const revisionsPager = useClientPagination(revisions, 15);
 
 const departments = ref([]);
 const designations = ref([]);
@@ -664,7 +668,7 @@ onMounted(async () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="row in salaryRows" :key="row.id">
+                                <tr v-for="row in salaryPager.pagedItems.value" :key="row.id">
                                     <td><strong>{{ row.employee_code }}</strong></td>
                                     <td>
                                         <div class="hr-emp-cell">
@@ -722,6 +726,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="salaryPager.page.value" :last-page="salaryPager.lastPage.value" :total="salaryPager.total.value" :per-page="salaryPager.perPage.value" :loading="loading" @page-change="salaryPager.setPage" @per-page-change="salaryPager.setPerPage" />
                 </div>
             </section>
         </template>
@@ -804,7 +809,7 @@ onMounted(async () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="r in revisions" :key="r.id">
+                                <tr v-for="r in revisionsPager.pagedItems.value" :key="r.id">
                                     <td>
                                         <strong>{{ r.revision_number }}</strong>
                                         <small v-if="r.batch_code">Batch {{ r.batch_code }}</small>
@@ -846,6 +851,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="revisionsPager.page.value" :last-page="revisionsPager.lastPage.value" :total="revisionsPager.total.value" :per-page="revisionsPager.perPage.value" :loading="loading" @page-change="revisionsPager.setPage" @per-page-change="revisionsPager.setPerPage" />
                 </div>
             </section>
         </template>

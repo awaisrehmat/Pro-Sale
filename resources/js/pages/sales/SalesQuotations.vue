@@ -87,7 +87,7 @@
             <tr v-else-if="!quotations.length">
               <td colspan="8" style="text-align: center; padding: 28px; color: var(--hr-muted);">No sales quotations created yet.</td>
             </tr>
-            <tr v-for="q in quotations" :key="q.id">
+            <tr v-for="q in quotesPager.pagedItems.value" :key="q.id">
               <td><strong>{{ q.quotation_number }}</strong></td>
               <td>
                 <div>{{ fmtDate(q.quotation_date) }}</div>
@@ -141,6 +141,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="quotesPager.page.value" :last-page="quotesPager.lastPage.value" :total="quotesPager.total.value" :per-page="quotesPager.perPage.value" :loading="loading" @page-change="quotesPager.setPage" @per-page-change="quotesPager.setPerPage" />
     </div>
 
     <!-- Create Quotation Modal -->
@@ -260,12 +261,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(false);
 const saving = ref(false);
 const notice = ref('');
 const error = ref('');
 const quotations = ref([]);
+const quotesPager = useClientPagination(quotations, 15);
 const kpis = ref({ total_count: 0, active_count: 0, converted_count: 0, pipeline_value_minor: 0 });
 const lookups = ref({ customers: [], salespeople: [], products: [] });
 const filters = reactive({ customer_id: '', status: '', search: '' });

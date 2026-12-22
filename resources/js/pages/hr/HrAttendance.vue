@@ -4,6 +4,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import { localDateString, localMonthStartString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const route = useRoute();
 const router = useRouter();
@@ -66,10 +68,12 @@ const adjForm = reactive({ employee_id: '', attendance_date: localDateString(), 
 const now = new Date();
 const otFilter = reactive({ year: now.getFullYear(), month: now.getMonth() + 1, department_id: '', overtime_status: '' });
 const overtimeData = ref({ summary: { records_count: 0, pending_count: 0, total_logged_minutes: 0, total_approved_minutes: 0 }, records: [] });
+const overtimePager = useClientPagination(() => overtimeData.value.records || [], 15);
 
 // Tab 4: Grace Periods
 const gpFilter = reactive({ year: now.getFullYear(), month: now.getMonth() + 1, department_id: '', location_id: '', designation_id: '', search: '' });
 const graceRows = ref([]);
+const gracePager = useClientPagination(graceRows, 15);
 const showBulkGpModal = ref(false);
 const bulkGpForm = reactive({ year: now.getFullYear(), month: now.getMonth() + 1, total_minutes: 60, department_id: '', location_id: '', designation_id: '' });
 const editingGp = ref(null);
@@ -214,10 +218,10 @@ async function loadRegister(page = 1) {
     }
 }
 
-async function loadAdjustments() {
+async function loadAdjustments(page = 1) {
     loading.value = true;
     try {
-        const res = await api.get('/hr/time-adjustments', { params: adjFilter });
+        const res = await api.get('/hr/time-adjustments', { params: { ...adjFilter, page } });
         adjustments.value = res.data.data;
     } catch (e) {
         error.value = e.response?.data?.message || 'Unable to load time adjustments.';
@@ -739,6 +743,15 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination
+                    :page="adjustments.current_page || 1"
+                    :last-page="adjustments.last_page || 1"
+                    :total="adjustments.total || adjustments.data.length"
+                    :per-page="adjustments.per_page || 25"
+                    :show-per-page="false"
+                    :loading="loading"
+                    @page-change="(p) => loadAdjustments(p)"
+                />
             </div>
         </section>
 
@@ -783,7 +796,7 @@ onMounted(async () => {
                         <thead><tr><th>Employee</th><th>Date</th><th>Shift vs Actual</th><th>Logged OT</th><th>Approved OT</th><th>Status</th><th class="number">Decision</th></tr></thead>
                         <tbody>
                             <tr v-if="!overtimeData.records.length"><td colspan="7" class="empty-state">No overtime records for this month.</td></tr>
-                            <tr v-for="r in overtimeData.records" :key="r.id">
+                            <tr v-for="r in overtimePager.pagedItems.value" :key="r.id">
                                 <td><strong>{{ r.employee?.name }}</strong><small>{{ r.employee?.employee_code }} · {{ r.employee?.department?.name }}</small></td>
                                 <td>{{ String(r.attendance_date).slice(0, 10) }}</td>
                                 <td>{{ r.scheduled_in }}–{{ r.scheduled_out }} <small>Actual: {{ fmtTime(r.check_in) }}–{{ fmtTime(r.check_out) }}</small></td>
@@ -799,6 +812,7 @@ onMounted(async () => {
                             </tr>
                         </tbody>
                     </table>
+                    <DataPagination :page="overtimePager.page.value" :last-page="overtimePager.lastPage.value" :total="overtimePager.total.value" :per-page="overtimePager.perPage.value" :loading="loading" @page-change="overtimePager.setPage" @per-page-change="overtimePager.setPerPage" />
                 </div>
             </section>
         </template>
@@ -847,7 +861,7 @@ onMounted(async () => {
                     <table>
                         <thead><tr><th>Employee</th><th>Department</th><th>Location</th><th class="number">Total GP (mins)</th><th class="number">Used GP</th><th class="number">Remaining GP</th><th class="number">Action</th></tr></thead>
                         <tbody>
-                            <tr v-for="row in graceRows" :key="row.id">
+                            <tr v-for="row in gracePager.pagedItems.value" :key="row.id">
                                 <td><strong>{{ row.name }}</strong><small>{{ row.employee_code }} · {{ row.designation }}</small></td>
                                 <td>{{ row.department }}</td>
                                 <td>{{ row.location }}</td>
@@ -867,6 +881,7 @@ onMounted(async () => {
                             </tr>
                         </tbody>
                     </table>
+                    <DataPagination :page="gracePager.page.value" :last-page="gracePager.lastPage.value" :total="gracePager.total.value" :per-page="gracePager.perPage.value" :loading="loading" @page-change="gracePager.setPage" @per-page-change="gracePager.setPerPage" />
                 </div>
             </section>
         </template>

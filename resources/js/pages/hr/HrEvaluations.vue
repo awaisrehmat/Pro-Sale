@@ -5,6 +5,8 @@ import api from '../../services/api';
 import { can } from '../../services/auth';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const route = useRoute();
 const router = useRouter();
@@ -23,6 +25,8 @@ const lookups = ref({
 });
 const templates = ref([]);
 const evaluations = ref([]);
+const templatesPager = useClientPagination(templates, 15);
+const evaluationsPager = useClientPagination(evaluations, 15);
 const summary = ref({
     total_count: 0,
     avg_score_percent: 0,
@@ -684,7 +688,7 @@ onMounted(async () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="ev in evaluations" :key="ev.id">
+                                <tr v-for="ev in evaluationsPager.pagedItems.value" :key="ev.id">
                                     <td>
                                         <strong>{{ ev.evaluation_number }}</strong>
                                         <small>{{ fmtDate(ev.evaluation_date) }}</small>
@@ -753,6 +757,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="evaluationsPager.page.value" :last-page="evaluationsPager.lastPage.value" :total="evaluationsPager.total.value" :per-page="evaluationsPager.perPage.value" :loading="loading" @page-change="evaluationsPager.setPage" @per-page-change="evaluationsPager.setPerPage" />
                 </div>
             </section>
         </template>
@@ -786,7 +791,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="tpl in templates" :key="tpl.id">
+                            <tr v-for="tpl in templatesPager.pagedItems.value" :key="tpl.id">
                                 <td><strong>{{ tpl.code }}</strong></td>
                                 <td>
                                     <strong>{{ tpl.name }}</strong>
@@ -829,6 +834,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="templatesPager.page.value" :last-page="templatesPager.lastPage.value" :total="templatesPager.total.value" :per-page="templatesPager.perPage.value" @page-change="templatesPager.setPage" @per-page-change="templatesPager.setPerPage" />
             </div>
         </section>
 

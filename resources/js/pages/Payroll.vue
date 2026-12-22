@@ -4,6 +4,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../services/api';
 import { localDateString } from '../services/format';
 import AppIcon from '../components/common/AppIcon.vue';
+import DataPagination from '../components/common/DataPagination.vue';
+import { useClientPagination } from '../composables/usePagination';
 import PayrollFlowSteps from '../components/payroll/PayrollFlowSteps.vue';
 import PayrollSessionBar from '../components/payroll/PayrollSessionBar.vue';
 
@@ -204,6 +206,7 @@ const currentStageItems = computed(() => {
     }
     return items;
 });
+const stageItemsPager = useClientPagination(currentStageItems, 20);
 
 const disChannelStats = computed(() => {
     const items = activeStageRun.value?.items || [];
@@ -320,11 +323,11 @@ async function loadPipeline() {
     }
 }
 
-async function loadAdjustments() {
+async function loadAdjustments(page = 1) {
     loading.value = true;
     error.value = '';
     try {
-        const params = { ...adjFilter };
+        const params = { ...adjFilter, page };
         if (selectedSessionId.value) {
             params.payroll_session_id = selectedSessionId.value;
             delete params.period_year;
@@ -342,11 +345,11 @@ async function loadAdjustments() {
     }
 }
 
-async function loadLoans() {
+async function loadLoans(page = 1, perPage = 25) {
     loading.value = true;
     error.value = '';
     try {
-        const params = { per_page: 50, ...loanFilter };
+        const params = { page, per_page: perPage, ...loanFilter };
         if (selectedSessionId.value) params.payroll_session_id = selectedSessionId.value;
         Object.keys(params).forEach((k) => {
             if (!params[k]) delete params[k];
@@ -858,7 +861,7 @@ onMounted(async () => {
                                         </span>
                                     </td>
                                 </tr>
-                                <tr v-for="item in currentStageItems" :key="item.id">
+                                <tr v-for="item in stageItemsPager.pagedItems.value" :key="item.id">
                                     <td>
                                         <strong>{{ item.employee?.employee_code }}</strong>
                                         <span class="status" :class="item.payout_status === 'HELD' ? 'danger' : 'success'" style="margin-top: 2px">
@@ -901,6 +904,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="stageItemsPager.page.value" :last-page="stageItemsPager.lastPage.value" :total="stageItemsPager.total.value" :per-page="stageItemsPager.perPage.value" :loading="loading" @page-change="stageItemsPager.setPage" @per-page-change="stageItemsPager.setPerPage" />
                 </div>
             </section>
 
@@ -970,7 +974,7 @@ onMounted(async () => {
                                         </span>
                                     </td>
                                 </tr>
-                                <tr v-for="item in currentStageItems" :key="item.id">
+                                <tr v-for="item in stageItemsPager.pagedItems.value" :key="item.id">
                                     <td>
                                         <strong>{{ item.employee?.employee_code }}</strong>
                                         <span class="status" :class="item.payout_status === 'HELD' ? 'danger' : 'success'" style="margin-top: 2px">
@@ -1015,6 +1019,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="stageItemsPager.page.value" :last-page="stageItemsPager.lastPage.value" :total="stageItemsPager.total.value" :per-page="stageItemsPager.perPage.value" :loading="loading" @page-change="stageItemsPager.setPage" @per-page-change="stageItemsPager.setPerPage" />
                 </div>
             </section>
 
@@ -1084,7 +1089,7 @@ onMounted(async () => {
                                         </span>
                                     </td>
                                 </tr>
-                                <tr v-for="item in currentStageItems" :key="item.id">
+                                <tr v-for="item in stageItemsPager.pagedItems.value" :key="item.id">
                                     <td>
                                         <strong>{{ item.employee?.employee_code }}</strong>
                                         <span class="status" :class="item.payout_status === 'HELD' ? 'danger' : 'success'" style="margin-top: 2px">
@@ -1146,6 +1151,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="stageItemsPager.page.value" :last-page="stageItemsPager.lastPage.value" :total="stageItemsPager.total.value" :per-page="stageItemsPager.perPage.value" :loading="loading" @page-change="stageItemsPager.setPage" @per-page-change="stageItemsPager.setPerPage" />
                 </div>
             </section>
 
@@ -1269,7 +1275,7 @@ onMounted(async () => {
                                         </span>
                                     </td>
                                 </tr>
-                                <tr v-for="item in currentStageItems" :key="item.id">
+                                <tr v-for="item in stageItemsPager.pagedItems.value" :key="item.id">
                                     <td>
                                         <strong>{{ item.employee?.employee_code }}</strong>
                                         <span
@@ -1334,6 +1340,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="stageItemsPager.page.value" :last-page="stageItemsPager.lastPage.value" :total="stageItemsPager.total.value" :per-page="stageItemsPager.perPage.value" :loading="loading" @page-change="stageItemsPager.setPage" @per-page-change="stageItemsPager.setPerPage" />
                 </div>
             </section>
 
@@ -1489,6 +1496,15 @@ onMounted(async () => {
                             </tr>
                         </tbody>
                     </table>
+                    <DataPagination
+                        :page="adjustments.current_page || 1"
+                        :last-page="adjustments.last_page || 1"
+                        :total="adjustments.total || adjustments.data.length"
+                        :per-page="adjustments.per_page || 30"
+                        :show-per-page="false"
+                        :loading="loading"
+                        @page-change="(p) => loadAdjustments(p)"
+                    />
                 </div>
             </section>
         </template>
@@ -1644,6 +1660,15 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination
+                        :page="loans.current_page || 1"
+                        :last-page="loans.last_page || 1"
+                        :total="loans.total || loans.data.length"
+                        :per-page="loans.per_page || 25"
+                        :loading="loading"
+                        @page-change="(p) => loadLoans(p, loans.per_page || 25)"
+                        @per-page-change="(s) => loadLoans(1, s)"
+                    />
                 </div>
             </section>
         </template>

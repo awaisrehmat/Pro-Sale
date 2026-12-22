@@ -96,7 +96,7 @@
             <tr v-else-if="!returns.length">
               <td colspan="11" style="text-align: center; padding: 28px; color: var(--hr-muted);">No sales returns recorded yet.</td>
             </tr>
-            <tr v-for="r in returns" :key="r.id">
+            <tr v-for="r in returnsPager.pagedItems.value" :key="r.id">
               <td><strong>{{ r.return_number }}</strong></td>
               <td>{{ fmtDate(r.return_date) }}</td>
               <td>{{ r.sale?.sale_number || '-' }}</td>
@@ -129,6 +129,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="returnsPager.page.value" :last-page="returnsPager.lastPage.value" :total="returnsPager.total.value" :per-page="returnsPager.perPage.value" :loading="loading" @page-change="returnsPager.setPage" @per-page-change="returnsPager.setPerPage" />
     </div>
 
     <!-- Create Sales Return Modal -->
@@ -310,12 +311,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(false);
 const saving = ref(false);
 const notice = ref('');
 const error = ref('');
 const returns = ref([]);
+const returnsPager = useClientPagination(returns, 15);
 const kpis = ref({ posted_count: 0, total_credit_minor: 0, ar_credit_minor: 0, cash_bank_refund_minor: 0 });
 const lookups = ref({ customers: [] });
 const sources = ref([]);

@@ -4,6 +4,8 @@ import { RouterLink, useRoute } from 'vue-router';
 import api from '../../services/api';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const route = useRoute();
 
@@ -23,6 +25,7 @@ const summary = ref({
     awarded_value_minor: 0,
 });
 const quotations = ref([]);
+const quotesPager = useClientPagination(quotations, 15);
 
 // Side-by-side Comparative Matrix State
 const selectedPrId = ref(route.query.pr_id ? String(route.query.pr_id) : '');
@@ -434,7 +437,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="q in quotations" :key="q.id">
+                            <tr v-for="q in quotesPager.pagedItems.value" :key="q.id">
                                 <td><strong>{{ q.quotation_number }}</strong><small>{{ fmtDate(q.quotation_date) }}</small></td>
                                 <td><strong>{{ q.requisition?.requisition_number }}</strong><small>{{ q.requisition?.department?.name || 'General' }}</small></td>
                                 <td><strong>{{ q.supplier?.name }}</strong><small v-if="q.supplier_quote_ref">Ref: {{ q.supplier_quote_ref }}</small></td>
@@ -462,6 +465,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="quotesPager.page.value" :last-page="quotesPager.lastPage.value" :total="quotesPager.total.value" :per-page="quotesPager.perPage.value" :loading="loading" @page-change="quotesPager.setPage" @per-page-change="quotesPager.setPerPage" />
             </div>
         </section>
 

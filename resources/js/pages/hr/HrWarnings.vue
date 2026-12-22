@@ -5,6 +5,8 @@ import api from '../../services/api';
 import { can } from '../../services/auth';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(true);
 const busy = ref(false);
@@ -26,6 +28,7 @@ const summary = ref({
     acknowledged_count: 0,
 });
 const warnings = ref([]);
+const warningsPager = useClientPagination(warnings, 15);
 
 const filters = reactive({
     department_id: '',
@@ -510,7 +513,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="w in warnings" :key="w.id">
+                            <tr v-for="w in warningsPager.pagedItems.value" :key="w.id">
                                 <td>
                                     <strong>{{ w.warning_number }}</strong>
                                     <small v-if="w.issuer">By {{ w.issuer.name }}</small>
@@ -583,6 +586,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="warningsPager.page.value" :last-page="warningsPager.lastPage.value" :total="warningsPager.total.value" :per-page="warningsPager.perPage.value" :loading="loading" @page-change="warningsPager.setPage" @per-page-change="warningsPager.setPerPage" />
             </div>
         </section>
 

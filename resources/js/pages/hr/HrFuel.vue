@@ -5,6 +5,8 @@ import api from '../../services/api';
 import { can } from '../../services/auth';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const route = useRoute();
 const router = useRouter();
@@ -28,6 +30,7 @@ const currentRate = ref({
     effective_date: localDateString(),
 });
 const rateHistory = ref([]);
+const ratesPager = useClientPagination(rateHistory, 15);
 const activeSession = ref(null);
 const summary = ref({
     entitled_staff_count: 0,
@@ -41,6 +44,8 @@ const summary = ref({
 });
 const allowances = ref([]);
 const bills = ref([]);
+const allowancesPager = useClientPagination(allowances, 15);
+const billsPager = useClientPagination(bills, 15);
 
 const filters = reactive({
     department_id: '',
@@ -739,7 +744,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="al in allowances" :key="al.id">
+                            <tr v-for="al in allowancesPager.pagedItems.value" :key="al.id">
                                 <td>
                                     <RouterLink
                                         v-if="al.employee"
@@ -811,6 +816,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="allowancesPager.page.value" :last-page="allowancesPager.lastPage.value" :total="allowancesPager.total.value" :per-page="allowancesPager.perPage.value" :loading="loading" @page-change="allowancesPager.setPage" @per-page-change="allowancesPager.setPerPage" />
             </div>
         </section>
 
@@ -842,7 +848,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="b in bills" :key="b.id">
+                            <tr v-for="b in billsPager.pagedItems.value" :key="b.id">
                                 <td>
                                     <strong>{{ b.bill_number }}</strong>
                                     <small>{{ fmtDate(b.bill_date) }} {{ b.payroll_session ? `· ${b.payroll_session.code}` : '' }}</small>
@@ -905,6 +911,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="billsPager.page.value" :last-page="billsPager.lastPage.value" :total="billsPager.total.value" :per-page="billsPager.perPage.value" :loading="loading" @page-change="billsPager.setPage" @per-page-change="billsPager.setPerPage" />
             </div>
         </section>
 
@@ -934,7 +941,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="r in rateHistory" :key="r.id">
+                            <tr v-for="r in ratesPager.pagedItems.value" :key="r.id">
                                 <td><strong>{{ fmtDate(r.effective_date) }}</strong></td>
                                 <td class="number"><strong>{{ fmtMoney(r.petrol_rate_minor) }}</strong></td>
                                 <td class="number"><strong>{{ fmtMoney(r.diesel_rate_minor) }}</strong></td>
@@ -946,6 +953,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="ratesPager.page.value" :last-page="ratesPager.lastPage.value" :total="ratesPager.total.value" :per-page="ratesPager.perPage.value" @page-change="ratesPager.setPage" @per-page-change="ratesPager.setPerPage" />
             </div>
         </section>
 

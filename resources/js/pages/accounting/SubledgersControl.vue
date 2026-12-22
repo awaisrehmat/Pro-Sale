@@ -95,7 +95,7 @@
             <tr v-else-if="!summary.rows.length">
               <td colspan="8" style="text-align: center; padding: 24px; color: var(--hr-muted);">No sub-ledger postings recorded on this control account yet.</td>
             </tr>
-            <tr v-for="r in summary.rows" :key="r.party_id">
+            <tr v-for="r in rowsPager.pagedItems.value" :key="r.party_id">
               <td><strong>{{ r.party_code }}</strong></td>
               <td>{{ r.party_name }}</td>
               <td style="text-align: right;">{{ r.entry_count }}</td>
@@ -110,6 +110,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="rowsPager.page.value" :last-page="rowsPager.lastPage.value" :total="rowsPager.total.value" :per-page="rowsPager.perPage.value" :loading="loading" @page-change="rowsPager.setPage" @per-page-change="rowsPager.setPerPage" />
     </div>
 
     <!-- Party Running Ledger Modal -->
@@ -136,7 +137,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="e in partyLedger.entries" :key="e.id">
+              <tr v-for="e in ledgerPager.pagedItems.value" :key="e.id">
                 <td>{{ e.posting_date }}</td>
                 <td><strong>{{ e.journal_number }}</strong></td>
                 <td>
@@ -150,6 +151,7 @@
             </tbody>
           </table>
         </div>
+        <DataPagination :page="ledgerPager.page.value" :last-page="ledgerPager.lastPage.value" :total="ledgerPager.total.value" :per-page="ledgerPager.perPage.value" @page-change="ledgerPager.setPage" @per-page-change="ledgerPager.setPerPage" />
         <div class="hr-modal-foot">
           <button class="hr-btn hr-btn-primary" @click="partyLedger = null">Close</button>
         </div>
@@ -162,6 +164,8 @@
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const route = useRoute();
 const router = useRouter();
@@ -180,6 +184,8 @@ const error = ref('');
 const recon = ref(null);
 const summary = ref(null);
 const partyLedger = ref(null);
+const rowsPager = useClientPagination(() => summary.value?.rows || [], 15);
+const ledgerPager = useClientPagination(() => partyLedger.value?.entries || [], 15);
 
 function fmtMoney(minor) {
   return 'PKR ' + (Number(minor || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

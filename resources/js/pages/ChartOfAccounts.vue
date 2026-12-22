@@ -2,6 +2,8 @@
 import {computed,onMounted,ref} from 'vue';
 import api from '../services/api';
 import AppIcon from '../components/common/AppIcon.vue';
+import DataPagination from '../components/common/DataPagination.vue';
+import {useClientPagination} from '../composables/usePagination';
 import {can} from '../services/auth';
 
 const tab=ref('coa'),accounts=ref([]),rules=ref([]),loading=ref(false),saving=ref(false),showForm=ref(false),editing=ref(null),error=ref(''),notice=ref('');
@@ -21,6 +23,8 @@ const filteredAccounts=computed(()=>accounts.value.filter(a=>{
  }
  return true;
 }));
+const coaPager=useClientPagination(filteredAccounts,25);
+const rulesPager=useClientPagination(rules,10);
 
 const parentCandidates=computed(()=>accounts.value.filter(a=>!a.is_postable||a.level<3));
 const stats=computed(()=>({
@@ -136,7 +140,7 @@ onMounted(()=>{defaults();load()});
    <table>
     <thead><tr><th>Code</th><th>Account</th><th>Class</th><th>Normal</th><th>Control / Sub-ledger</th><th>System tag</th><th>Status</th><th v-if="can('gl.manage_coa')">Actions</th></tr></thead>
     <tbody>
-     <tr v-for="acc in filteredAccounts" :key="acc.id" :style="!acc.is_postable?'background:#f9fafb':''">
+     <tr v-for="acc in coaPager.pagedItems.value" :key="acc.id" :style="!acc.is_postable?'background:#f9fafb':''">
       <td><strong :style="!acc.is_postable?'color:#175cd3':''">{{acc.account_code}}</strong></td>
       <td><span :style="{paddingLeft:((acc.level-1)*18)+'px',fontWeight:acc.is_postable?'500':'700',color:acc.is_postable?'#344054':'#101828'}">{{acc.name}}</span><small v-if="acc.legacy_account_code" :style="{paddingLeft:((acc.level-1)*18)+'px'}">Legacy: {{acc.legacy_account_code}}</small></td>
       <td><span class="status neutral">{{acc.account_class}}</span></td>
@@ -150,12 +154,13 @@ onMounted(()=>{defaults();load()});
     </tbody>
    </table>
   </div>
+  <DataPagination :page="coaPager.page.value" :last-page="coaPager.lastPage.value" :total="coaPager.total.value" :per-page="coaPager.perPage.value" :loading="loading" @page-change="coaPager.setPage" @per-page-change="coaPager.setPerPage" />
  </section>
 </template>
 
 <template v-else>
  <div style="display:grid;gap:14px">
-  <section v-for="rule in rules" :key="rule.id" class="panel list-panel">
+  <section v-for="rule in rulesPager.pagedItems.value" :key="rule.id" class="panel list-panel">
    <div class="panel-head" style="padding:14px 16px 10px">
     <div><h2>{{rule.name}} <code style="font-size:12px;color:#175cd3;margin-left:6px">{{rule.rule_code}}</code></h2><p>{{rule.description}} · Event: <strong>{{rule.event_type}}</strong> · v{{rule.version}}</p></div>
     <span class="status" :class="rule.is_active?'success':'neutral'">{{rule.is_active?'Active':'Inactive'}}</span>
@@ -177,6 +182,7 @@ onMounted(()=>{defaults();load()});
     </table>
    </div>
   </section>
+  <DataPagination :page="rulesPager.page.value" :last-page="rulesPager.lastPage.value" :total="rulesPager.total.value" :per-page="rulesPager.perPage.value" @page-change="rulesPager.setPage" @per-page-change="rulesPager.setPerPage" />
  </div>
 </template>
 </template>

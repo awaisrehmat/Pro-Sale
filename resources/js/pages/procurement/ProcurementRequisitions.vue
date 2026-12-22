@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router';
 import api from '../../services/api';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(true);
 const busy = ref(false);
@@ -23,6 +25,7 @@ const summary = ref({
     total_estimated_minor: 0,
 });
 const requisitions = ref([]);
+const reqPager = useClientPagination(requisitions, 15);
 const selectedMergeIds = ref([]);
 
 const filters = reactive({
@@ -413,7 +416,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="pr in requisitions" :key="pr.id">
+                            <tr v-for="pr in reqPager.pagedItems.value" :key="pr.id">
                                 <td>
                                     <input
                                         v-if="pr.status === 'APPROVED'"
@@ -502,6 +505,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="reqPager.page.value" :last-page="reqPager.lastPage.value" :total="reqPager.total.value" :per-page="reqPager.perPage.value" :loading="loading" @page-change="reqPager.setPage" @per-page-change="reqPager.setPerPage" />
             </div>
         </section>
 

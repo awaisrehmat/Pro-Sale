@@ -98,7 +98,7 @@
                 No purchase returns recorded yet. Click <strong>+ New Purchase Return</strong> to issue a Vendor Debit Note.
               </td>
             </tr>
-            <tr v-for="r in returns" :key="r.id">
+            <tr v-for="r in returnsPager.pagedItems.value" :key="r.id">
               <td><strong>{{ r.return_number }}</strong></td>
               <td>{{ fmtDate(r.return_date) }}</td>
               <td>
@@ -140,6 +140,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="returnsPager.page.value" :last-page="returnsPager.lastPage.value" :total="returnsPager.total.value" :per-page="returnsPager.perPage.value" :loading="loading" @page-change="returnsPager.setPage" @per-page-change="returnsPager.setPerPage" />
     </div>
 
     <!-- Create Purchase Return Modal -->
@@ -337,12 +338,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(false);
 const saving = ref(false);
 const notice = ref('');
 const error = ref('');
 const returns = ref([]);
+const returnsPager = useClientPagination(returns, 15);
 const kpis = ref({ posted_count: 0, total_debit_note_minor: 0, grn_returns_minor: 0, invoice_returns_minor: 0 });
 const lookups = ref({ suppliers: [] });
 const sources = ref({ grns: [], invoices: [] });

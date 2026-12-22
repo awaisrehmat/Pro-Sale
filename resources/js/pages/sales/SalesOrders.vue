@@ -85,7 +85,7 @@
             <tr v-else-if="!orders.length">
               <td colspan="8" style="text-align: center; padding: 28px; color: var(--hr-muted);">No sales orders yet.</td>
             </tr>
-            <tr v-for="o in orders" :key="o.id">
+            <tr v-for="o in ordersPager.pagedItems.value" :key="o.id">
               <td><strong>{{ o.order_number }}</strong></td>
               <td>
                 <div>{{ fmtDate(o.order_date) }}</div>
@@ -133,6 +133,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="ordersPager.page.value" :last-page="ordersPager.lastPage.value" :total="ordersPager.total.value" :per-page="ordersPager.perPage.value" :loading="loading" @page-change="ordersPager.setPage" @per-page-change="ordersPager.setPerPage" />
     </div>
 
     <!-- Create Sales Order Modal -->
@@ -316,12 +317,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(false);
 const saving = ref(false);
 const notice = ref('');
 const error = ref('');
 const orders = ref([]);
+const ordersPager = useClientPagination(orders, 15);
 const kpis = ref({ total_orders: 0, open_orders: 0, invoiced_orders: 0, open_order_value_minor: 0 });
 const lookups = ref({ customers: [], salespeople: [], products: [] });
 const filters = reactive({ customer_id: '', status: '', search: '' });

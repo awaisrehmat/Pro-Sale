@@ -4,6 +4,8 @@ import api from '../../services/api';
 import { can } from '../../services/auth';
 import { csvCell, localDateString, localMonthStartString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const now = new Date();
 const today = localDateString();
@@ -32,6 +34,7 @@ const report = ref({
     columns: [],
     rows: [],
 });
+const rowsPager = useClientPagination(() => report.value.rows || [], 25);
 
 const filters = reactive({
     date_from: monthStart,
@@ -536,8 +539,8 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="(row, idx) in report.rows" :key="idx">
-                                <td style="color: var(--hr-muted)">{{ idx + 1 }}</td>
+                            <tr v-for="(row, idx) in rowsPager.pagedItems.value" :key="idx">
+                                <td style="color: var(--hr-muted)">{{ (rowsPager.page.value - 1) * rowsPager.perPage.value + idx + 1 }}</td>
                                 <td
                                     v-for="col in report.columns"
                                     :key="col.key"
@@ -553,6 +556,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="rowsPager.page.value" :last-page="rowsPager.lastPage.value" :total="rowsPager.total.value" :per-page="rowsPager.perPage.value" :loading="loading" @page-change="rowsPager.setPage" @per-page-change="rowsPager.setPerPage" />
             </div>
         </section>
     </div>

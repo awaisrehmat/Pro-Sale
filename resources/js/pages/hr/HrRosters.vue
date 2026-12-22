@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router';
 import api from '../../services/api';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const activeTab = ref('rosters'); // rosters | enrollment
 const loading = ref(true);
@@ -12,6 +14,7 @@ const error = ref('');
 const success = ref('');
 
 const rosters = ref([]);
+const rostersPager = useClientPagination(rosters, 15);
 const lookups = ref({ departments: [], locations: [], shifts: [] });
 
 // Roster Modal
@@ -52,6 +55,11 @@ const enrollTab = ref('current'); // current | unassigned | other
 const enrollFilter = reactive({ roster_id: '', department_id: '', location_id: '', search: '' });
 const effectiveFrom = ref(localDateString());
 const workspace = ref({ roster_id: null, rosters: [], current_assigned: [], unassigned: [], other_assigned: [] });
+const currentAssignedPager = useClientPagination(() => workspace.value.current_assigned || [], 15);
+const enrollListPager = useClientPagination(
+    () => (enrollTab.value === 'unassigned' ? workspace.value.unassigned : workspace.value.other_assigned) || [],
+    15
+);
 const selectedIds = ref([]);
 
 const formatSlot = (slot) => {
@@ -307,7 +315,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="r in rosters" :key="r.id">
+                            <tr v-for="r in rostersPager.pagedItems.value" :key="r.id">
                                 <td>
                                     <strong>{{ r.name }}</strong>
                                     <small>{{ r.code }} · Grace {{ r.grace_in_minutes }}m / {{ r.grace_out_minutes }}m</small>
@@ -333,6 +341,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="rostersPager.page.value" :last-page="rostersPager.lastPage.value" :total="rostersPager.total.value" :per-page="rostersPager.perPage.value" :loading="loading" @page-change="rostersPager.setPage" @per-page-change="rostersPager.setPerPage" />
             </div>
         </section>
 
@@ -402,7 +411,7 @@ onMounted(async () => {
                         <thead><tr><th>Employee</th><th>Department &amp; Role</th><th>Location</th><th>Effective From</th><th class="number">Action</th></tr></thead>
                         <tbody>
                             <tr v-if="!workspace.current_assigned.length"><td colspan="5" class="empty-state">No employees enrolled in this roster yet.</td></tr>
-                            <tr v-for="row in workspace.current_assigned" :key="row.employee_id">
+                            <tr v-for="row in currentAssignedPager.pagedItems.value" :key="row.employee_id">
                                 <td><strong>{{ row.name }}</strong><small>{{ row.employee_code }}</small></td>
                                 <td><strong>{{ row.designation }}</strong><small>{{ row.department }}</small></td>
                                 <td>{{ row.location }}</td>
@@ -436,7 +445,7 @@ onMounted(async () => {
                                 <td colspan="5" class="empty-state">No employees in this list.</td>
                             </tr>
                             <tr
-                                v-for="row in (enrollTab === 'unassigned' ? workspace.unassigned : workspace.other_assigned)"
+                                v-for="row in enrollListPager.pagedItems.value"
                                 :key="row.employee_id"
                                 class="hrd-row-click"
                                 @click="toggleOne(row.employee_id)"
@@ -455,6 +464,24 @@ onMounted(async () => {
                             </tr>
                         </tbody>
                     </table>
+                    <DataPagination
+                        v-if="enrollTab === 'current'"
+                        :page="currentAssignedPager.page.value"
+                        :last-page="currentAssignedPager.lastPage.value"
+                        :total="currentAssignedPager.total.value"
+                        :per-page="currentAssignedPager.perPage.value"
+                        @page-change="currentAssignedPager.setPage"
+                        @per-page-change="currentAssignedPager.setPerPage"
+                    />
+                    <DataPagination
+                        v-else
+                        :page="enrollListPager.page.value"
+                        :last-page="enrollListPager.lastPage.value"
+                        :total="enrollListPager.total.value"
+                        :per-page="enrollListPager.perPage.value"
+                        @page-change="enrollListPager.setPage"
+                        @per-page-change="enrollListPager.setPerPage"
+                    />
                 </div>
             </section>
         </template>

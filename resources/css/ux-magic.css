@@ -690,6 +690,91 @@ html.dark-layout .ux-status-pill {
     border-bottom: 0;
 }
 
+/* Unified Enterprise Data Pagination Bar */
+.dp-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--hr-border);
+    background: var(--hr-surface-alt);
+    font-size: 13px;
+    color: var(--hr-muted);
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+}
+.dp-info strong {
+    color: var(--hr-text);
+    font-weight: 700;
+}
+.dp-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+.dp-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--hr-muted);
+    margin: 0;
+}
+.dp-size select {
+    width: auto;
+    min-width: 66px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--hr-border);
+    background: var(--hr-surface);
+    color: var(--hr-text);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.dp-pages {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.dp-btn {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--hr-border);
+    background: var(--hr-surface);
+    color: var(--hr-text);
+    font-size: 12.5px;
+    font-weight: 650;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.dp-btn:hover:not(:disabled) {
+    border-color: var(--hr-primary);
+    color: var(--hr-primary);
+    background: var(--hr-primary-soft);
+}
+.dp-btn.active {
+    background: linear-gradient(135deg, var(--hr-primary) 0%, var(--hr-primary-dark) 100%);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(115, 103, 240, 0.28);
+}
+.dp-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.dp-ellipsis {
+    padding: 0 4px;
+    color: var(--hr-muted);
+    font-weight: 700;
+}
+
 /* Buttons */
 .hr-btn {
     display: inline-flex;

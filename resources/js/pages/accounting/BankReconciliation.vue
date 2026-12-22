@@ -104,7 +104,7 @@
                 All ledger entries up to {{ workspace.statement_date }} are already reconciled!
               </td>
             </tr>
-            <tr v-for="e in entries" :key="e.ledger_entry_id">
+            <tr v-for="e in entriesPager.pagedItems.value" :key="e.ledger_entry_id">
               <td style="text-align: center;">
                 <input v-model="e.is_cleared" type="checkbox" style="width: auto;" />
               </td>
@@ -118,6 +118,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="entriesPager.page.value" :last-page="entriesPager.lastPage.value" :total="entriesPager.total.value" :per-page="entriesPager.perPage.value" @page-change="entriesPager.setPage" @per-page-change="entriesPager.setPerPage" />
     </div>
 
     <!-- Reconciliation History -->
@@ -140,7 +141,7 @@
             <tr v-if="!workspace.history.length">
               <td colspan="7" style="text-align: center; padding: 20px; color: var(--hr-muted);">No reconciliation statements saved yet.</td>
             </tr>
-            <tr v-for="h in workspace.history" :key="h.id">
+            <tr v-for="h in historyPager.pagedItems.value" :key="h.id">
               <td><strong>{{ h.reconciliation_number }}</strong></td>
               <td>{{ String(h.statement_date || '').slice(0, 10) }}</td>
               <td style="text-align: right;">{{ fmtMoney(h.book_balance_minor) }}</td>
@@ -154,6 +155,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="historyPager.page.value" :last-page="historyPager.lastPage.value" :total="historyPager.total.value" :per-page="historyPager.perPage.value" @page-change="historyPager.setPage" @per-page-change="historyPager.setPerPage" />
     </div>
   </div>
 </template>
@@ -161,6 +163,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const today = new Date().toISOString().slice(0, 10);
 const accounts = ref([]);
@@ -171,6 +175,8 @@ const notes = ref('');
 
 const workspace = ref(null);
 const entries = ref([]);
+const entriesPager = useClientPagination(entries, 15);
+const historyPager = useClientPagination(() => workspace.value?.history || [], 10);
 const saving = ref(false);
 const notice = ref('');
 const error = ref('');

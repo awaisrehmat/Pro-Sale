@@ -101,7 +101,7 @@
                 No store material issuances recorded yet.
               </td>
             </tr>
-            <tr v-for="m in issuances" :key="m.id">
+            <tr v-for="m in issuancesPager.pagedItems.value" :key="m.id">
               <td><strong>{{ m.issuance_number }}</strong></td>
               <td>{{ fmtDate(m.issuance_date) }}</td>
               <td>
@@ -146,6 +146,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="issuancesPager.page.value" :last-page="issuancesPager.lastPage.value" :total="issuancesPager.total.value" :per-page="issuancesPager.perPage.value" :loading="loading" @page-change="issuancesPager.setPage" @per-page-change="issuancesPager.setPerPage" />
     </div>
 
     <!-- Issuance Returns Table -->
@@ -170,7 +171,7 @@
                 No store material issuance returns recorded yet.
               </td>
             </tr>
-            <tr v-for="ret in issuanceReturns" :key="ret.id">
+            <tr v-for="ret in returnsPager.pagedItems.value" :key="ret.id">
               <td><strong>{{ ret.return_number }}</strong></td>
               <td>{{ fmtDate(ret.return_date) }}</td>
               <td>{{ ret.issuance?.issuance_number || '-' }}</td>
@@ -188,6 +189,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination :page="returnsPager.page.value" :last-page="returnsPager.lastPage.value" :total="returnsPager.total.value" :per-page="returnsPager.perPage.value" :loading="loading" @page-change="returnsPager.setPage" @per-page-change="returnsPager.setPerPage" />
     </div>
 
     <!-- New Material Issuance Modal -->
@@ -439,6 +441,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const route = useRoute();
 const router = useRouter();
@@ -451,6 +455,8 @@ const error = ref('');
 
 const issuances = ref([]);
 const issuanceReturns = ref([]);
+const issuancesPager = useClientPagination(issuances, 15);
+const returnsPager = useClientPagination(issuanceReturns, 15);
 const approvedRequisitions = ref([]);
 const kpis = ref({ total_issuances: 0, total_issued_minor: 0, total_returned_minor: 0, net_consumption_minor: 0 });
 const lookups = ref({ departments: [], employees: [], products: [] });

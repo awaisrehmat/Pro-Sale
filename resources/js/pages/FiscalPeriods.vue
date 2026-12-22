@@ -2,9 +2,11 @@
 import {onMounted,ref} from 'vue';
 import api from '../services/api';
 import AppIcon from '../components/common/AppIcon.vue';
+import DataPagination from '../components/common/DataPagination.vue';
+import {useClientPagination} from '../composables/usePagination';
 import {can} from '../services/auth';
 
-const periods=ref([]),loading=ref(false),acting=ref(null),error=ref(''),notice=ref('');
+const periods=ref([]),pager=useClientPagination(periods,12),loading=ref(false),acting=ref(null),error=ref(''),notice=ref('');
 const monthNames=['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtDate=v=>v?new Date(v).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'—';
 
@@ -45,7 +47,7 @@ onMounted(load);
   <table>
    <thead><tr><th>Period</th><th>Fiscal year</th><th>Date range</th><th>Status</th><th>Audit trail</th><th v-if="can('fiscal_periods.manage')">Controls</th></tr></thead>
    <tbody>
-    <tr v-for="p in periods" :key="p.id">
+    <tr v-for="p in pager.pagedItems.value" :key="p.id">
      <td><strong>{{monthNames[p.month]}} {{p.year}}</strong></td>
      <td>{{p.financial_year?.name||'—'}}</td>
      <td>{{fmtDate(p.start_date)}} — {{fmtDate(p.end_date)}}</td>
@@ -68,5 +70,6 @@ onMounted(load);
    </tbody>
   </table>
  </div>
+ <DataPagination :page="pager.page.value" :last-page="pager.lastPage.value" :total="pager.total.value" :per-page="pager.perPage.value" :loading="loading" @page-change="pager.setPage" @per-page-change="pager.setPerPage" />
 </section>
 </template>

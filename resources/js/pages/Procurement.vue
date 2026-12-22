@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../services/api';
 import AppIcon from '../components/common/AppIcon.vue';
+import DataPagination from '../components/common/DataPagination.vue';
+import { useClientPagination } from '../composables/usePagination';
 import { companyProfile } from '../services/auth';
 import { localDateString } from '../services/format';
 
@@ -24,6 +26,9 @@ const fmtDate = (v) => (v ? String(v).slice(0, 10) : '—');
 const pos = ref([]);
 const grns = ref([]);
 const invoices = ref([]);
+const poPager = useClientPagination(pos, 15);
+const grnPager = useClientPagination(grns, 15);
+const invPager = useClientPagination(invoices, 15);
 const suppliers = ref([]);
 const products = ref([]);
 const approvedPrs = ref([]);
@@ -603,7 +608,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="po in pos" :key="po.id">
+                            <tr v-for="po in poPager.pagedItems.value" :key="po.id">
                                 <td><strong>{{ po.po_number }}</strong><small>{{ (po.items || []).length }} item(s)</small></td>
                                 <td>
                                     <span v-if="po.requisition" class="status info">{{ po.requisition.requisition_number }}</span>
@@ -643,6 +648,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="poPager.page.value" :last-page="poPager.lastPage.value" :total="poPager.total.value" :per-page="poPager.perPage.value" :loading="loading" @page-change="poPager.setPage" @per-page-change="poPager.setPerPage" />
             </div>
         </section>
 
@@ -671,7 +677,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="g in grns" :key="g.id">
+                            <tr v-for="g in grnPager.pagedItems.value" :key="g.id">
                                 <td><strong>{{ g.grn_number }}</strong><small>{{ (g.items || []).length }} item(s)</small></td>
                                 <td><strong>{{ g.purchase_order?.po_number || '—' }}</strong></td>
                                 <td><strong>{{ g.supplier?.name || '—' }}</strong></td>
@@ -713,6 +719,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="grnPager.page.value" :last-page="grnPager.lastPage.value" :total="grnPager.total.value" :per-page="grnPager.perPage.value" :loading="loading" @page-change="grnPager.setPage" @per-page-change="grnPager.setPerPage" />
             </div>
         </section>
 
@@ -742,7 +749,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="inv in invoices" :key="inv.id">
+                            <tr v-for="inv in invPager.pagedItems.value" :key="inv.id">
                                 <td>
                                     <strong>{{ inv.document_number }}</strong>
                                     <small>Bill: {{ inv.supplier_invoice_number }} · {{ fmtDate(inv.invoice_date) }}</small>
@@ -800,6 +807,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
+                <DataPagination :page="invPager.page.value" :last-page="invPager.lastPage.value" :total="invPager.total.value" :per-page="invPager.perPage.value" :loading="loading" @page-change="invPager.setPage" @per-page-change="invPager.setPerPage" />
             </div>
         </section>
 

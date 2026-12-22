@@ -3,6 +3,8 @@ import { onMounted, reactive, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import api from '../../services/api';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 import CloseSessionModal from '../../components/payroll/CloseSessionModal.vue';
 
 const loading = ref(true);
@@ -10,6 +12,7 @@ const busy = ref(false);
 const error = ref('');
 const notice = ref('');
 const sessions = ref([]);
+const sessionsPager = useClientPagination(sessions, 12);
 const activeSession = ref(null);
 const closingSession = ref(null);
 const closingDefaultOpenNext = ref(true);
@@ -187,7 +190,7 @@ onMounted(load);
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="s in sessions" :key="s.id">
+                                <tr v-for="s in sessionsPager.pagedItems.value" :key="s.id">
                                     <td>
                                         <strong>{{ s.name }}</strong>
                                         <small>{{ s.code }} <span v-if="s.is_active" class="status info" style="margin-left: 4px">ACTIVE</span></small>
@@ -220,6 +223,7 @@ onMounted(load);
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="sessionsPager.page.value" :last-page="sessionsPager.lastPage.value" :total="sessionsPager.total.value" :per-page="sessionsPager.perPage.value" :loading="loading" @page-change="sessionsPager.setPage" @per-page-change="sessionsPager.setPerPage" />
                 </div>
             </section>
         </div>

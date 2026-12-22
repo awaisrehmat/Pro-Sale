@@ -133,7 +133,7 @@
                 No records match the current filters.
               </td>
             </tr>
-            <tr v-for="(row, rIdx) in report.rows" :key="rIdx">
+            <tr v-for="(row, rIdx) in rowsPager.pagedItems.value" :key="rIdx">
               <td
                 v-for="col in report.columns"
                 :key="col.key"
@@ -147,6 +147,7 @@
           </tbody>
         </table>
       </div>
+      <DataPagination class="no-print" :page="rowsPager.page.value" :last-page="rowsPager.lastPage.value" :total="rowsPager.total.value" :per-page="rowsPager.perPage.value" :loading="loading" @page-change="rowsPager.setPage" @per-page-change="rowsPager.setPerPage" />
     </div>
   </div>
 </template>
@@ -154,6 +155,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const categories = ['Revenue', 'Receivables', 'Pipeline'];
 const activeCategory = ref('Revenue');
@@ -181,6 +184,7 @@ const report = ref({
   columns: [],
   rows: [],
 });
+const rowsPager = useClientPagination(() => report.value.rows || [], 25);
 
 const categoryReports = computed(() => catalog.value.filter((r) => r.category === activeCategory.value));
 const activeDef = computed(() => catalog.value.find((r) => r.key === activeKey.value) || null);

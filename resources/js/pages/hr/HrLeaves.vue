@@ -5,6 +5,8 @@ import api from '../../services/api';
 import { can } from '../../services/auth';
 import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const route = useRoute();
 const router = useRouter();
@@ -67,6 +69,7 @@ const balFilter = reactive({
     search: '',
 });
 const matrix = ref({ year: now.getFullYear(), leave_types: [], rows: [] });
+const matrixPager = useClientPagination(() => matrix.value.rows || [], 15);
 
 // Allocate Annual Balances Modal
 const showAllocateModal = ref(false);
@@ -536,7 +539,7 @@ onMounted(async () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="row in matrix.rows" :key="row.employee_id">
+                                <tr v-for="row in matrixPager.pagedItems.value" :key="row.employee_id">
                                     <td><strong>{{ row.name }}</strong><small>{{ row.employee_code }} · {{ row.designation }}</small></td>
                                     <td>{{ row.department }}</td>
                                     <td v-for="lt in matrix.leave_types" :key="`${row.employee_id}-${lt.code}`" class="number">
@@ -555,6 +558,7 @@ onMounted(async () => {
                             </tbody>
                         </table>
                     </div>
+                    <DataPagination :page="matrixPager.page.value" :last-page="matrixPager.lastPage.value" :total="matrixPager.total.value" :per-page="matrixPager.perPage.value" :loading="loading" @page-change="matrixPager.setPage" @per-page-change="matrixPager.setPerPage" />
                 </div>
             </section>
         </template>

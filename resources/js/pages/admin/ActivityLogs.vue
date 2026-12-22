@@ -106,7 +106,7 @@
             <tr v-else-if="!events.length">
               <td colspan="8" style="text-align: center; padding: 28px; color: var(--hr-muted);">No matching audit events found.</td>
             </tr>
-            <tr v-for="(ev, idx) in events" :key="ev.id || idx">
+            <tr v-for="(ev, idx) in eventsPager.pagedItems.value" :key="ev.id || idx">
               <td style="white-space: nowrap; font-size: 12.5px;">{{ ev.timestamp }}</td>
               <td style="white-space: nowrap;"><span :class="badgeFor(ev.module)">{{ ev.module }}</span></td>
               <td style="min-width: 190px; white-space: normal;">
@@ -140,6 +140,15 @@
           </tbody>
         </table>
       </div>
+      <DataPagination
+        :page="eventsPager.page.value"
+        :last-page="eventsPager.lastPage.value"
+        :total="eventsPager.total.value"
+        :per-page="eventsPager.perPage.value"
+        :loading="loading"
+        @page-change="eventsPager.setPage"
+        @per-page-change="eventsPager.setPerPage"
+      />
     </div>
 
     <!-- Audit Detail / Payload Inspector Modal -->
@@ -180,10 +189,13 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import DataPagination from '../../components/common/DataPagination.vue';
+import { useClientPagination } from '../../composables/usePagination';
 
 const loading = ref(false);
 const error = ref('');
 const events = ref([]);
+const eventsPager = useClientPagination(events, 20);
 const users = ref([]);
 const inspectedEvent = ref(null);
 const summary = ref({ total_events: 0, accounting_events: 0, procurement_events: 0, sales_events: 0, hrms_events: 0, failed_events: 0 });
@@ -205,6 +217,7 @@ async function load() {
     const res = await api.get('/activity-logs', { params: filters });
     const d = res.data?.data || {};
     events.value = d.events || [];
+    eventsPager.reset();
     users.value = d.users || [];
     summary.value = d.summary || summary.value;
   } catch (e) {
