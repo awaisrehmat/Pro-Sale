@@ -21,9 +21,15 @@ const paymentClass=status=>status==='paid'?'success':status==='partial'?'warning
 </script>
 
 <template>
+<div class="hrms-page">
 <div class="dashboard-hero">
- <div><span class="eyebrow">Business command center</span><h1>Good {{new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}}</h1><p>A focused view of revenue, inventory, balances, and today’s activity.</p></div>
- <div class="page-actions"><RouterLink v-if="can('purchases.create')" class="btn secondary with-icon" to="/purchases/new"><AppIcon name="purchase"/>New purchase</RouterLink><RouterLink v-if="can('sales.create')" class="btn with-icon" to="/sales/new"><AppIcon name="sale"/>New sale</RouterLink></div>
+ <div><span class="eyebrow">Executive Business Command Center</span><h1>Good {{new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening'}}</h1><p>Live overview of revenue, procurement, inventory valuation, receivables, and daily cash flow.</p></div>
+ <div class="page-actions">
+  <RouterLink v-if="can('hr.view')" class="btn secondary with-icon" to="/hr"><AppIcon name="customer"/>HR Dashboard</RouterLink>
+  <RouterLink v-if="can('payroll.manage')" class="btn secondary with-icon" to="/payroll/dashboard"><AppIcon name="payment"/>Payroll</RouterLink>
+  <RouterLink v-if="can('purchases.create')" class="btn secondary with-icon" to="/purchases/new"><AppIcon name="purchase"/>New Purchase</RouterLink>
+  <RouterLink v-if="can('sales.create')" class="btn with-icon" to="/sales/new"><AppIcon name="sale"/>New Sale</RouterLink>
+ </div>
 </div>
 
 <div v-if="loading" class="dashboard-loading"><span class="spinner dark"></span><strong>Preparing your dashboard…</strong></div>
@@ -55,4 +61,5 @@ const paymentClass=status=>status==='paid'?'success':status==='partial'?'warning
   <section class="panel low-stock-panel"><div class="panel-head"><div><h2>Inventory watchlist</h2><p>Products at or below their reorder level</p></div><RouterLink to="/reports" class="text-link">Stock report →</RouterLink></div><div class="dashboard-stock-list"><div v-for="p in d.low_stock.slice(0,5)" :key="p.id"><div class="product-avatar">{{p.name.slice(0,2).toUpperCase()}}</div><div><strong>{{p.name}}</strong><span>{{p.sku}} · Minimum {{Number(p.minimum_stock_level).toLocaleString()}}</span></div><div class="stock-level"><strong>{{Number(p.current_stock).toLocaleString()}}</strong><small>{{p.unit}}</small></div></div><div v-if="!d.low_stock.length" class="healthy-stock"><span>✓</span><div><strong>Inventory looks healthy</strong><small>All products are above their minimum level.</small></div></div></div></section>
  </div>
 </template>
+</div>
 </template>

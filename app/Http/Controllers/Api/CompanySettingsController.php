@@ -14,12 +14,18 @@ class CompanySettingsController extends Controller
 {
     public function publicProfile()
     {
+        $configuredName = trim((string) config('app.name', 'Enterprise ERP'));
+        if ($configuredName === '' || strcasecmp($configuredName, 'Laravel') === 0 || strcasecmp($configuredName, 'Stock Manager') === 0) {
+            $configuredName = 'Enterprise ERP';
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Group profile retrieved.',
+            'message' => 'Workspace profile retrieved.',
             'data' => [
-                'company_name' => config('app.name', 'Pro Sale Group'),
-                'company_tagline' => 'Multi-company procurement, sales and inventory',
+                'company_name' => $configuredName,
+                'company_tagline' => 'Unified HRMS, Payroll, Supply Chain & Finance',
+                'company_address' => '',
                 'company_logo_url' => null,
             ],
         ]);

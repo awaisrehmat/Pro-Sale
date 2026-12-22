@@ -1,60 +1,72 @@
-# Stock Manager
+# Enterprise ERP
 
-A multi-company, role-based procurement, sales, payment, and inventory application. Laravel 13 provides a Sanctum-protected REST API with Spatie permissions; Vue 3, Vite, Axios, and Tailwind CSS provide the responsive interface. Companies inside one main group have isolated operational data and authorized group administrators can run consolidated reports.
+A multi-company, role-based **Enterprise Resource Planning** platform unifying **HRMS**, **Attendance & Shift Rosters**, **Leave Management**, **5-Stage Enterprise Payroll**, **3-Way Procurement**, **Sales & Inventory**, and an **Immutable Double-Entry General Ledger**.
 
-Project behavior and implementation progress are defined in `APPLICATION_FLOWS.md`. Operational instructions are in `USER_MANUAL.md`, tenancy architecture is in `MULTI_TENANCY.md`, and individual development tasks are tracked in `TASKS.md`.
+---
 
-## Features
+## Documentation Hub
 
-- Products, suppliers, customers, purchases, sales, expenses, payment/receipt vouchers, and stock ledger
-- Transactional inventory updates with row locking and negative-stock prevention
-- Weighted-average costing, saved sale cost, gross-profit reporting
-- Company-specific July-to-June fiscal years with date validation, closing locks, opening snapshots, and balance carry-forward
-- Safe purchase and sale cancellation with reversing movements and payments
-- Dashboard plus financial, expense, stock-ledger, stock/low-stock, purchase, sales, and profit reports with current/historical fiscal-year selection
-- Server-generated FPDF Purchase Vouchers, Sales Invoices, Receipt Vouchers, and Payment Vouchers
-- Administrator-managed users with active/inactive status and Administrator, Manager, and Operator roles
-- Configurable admin seed and walk-in customer
+Keep track of everything designed, built, and planned across these side-by-side documents:
 
-## Installation
+| Document | Purpose |
+|---|---|
+| [`docs/DATABASE_ERD.md`](./docs/DATABASE_ERD.md) | **System Schema-Level ERD** — introspected from live MySQL 8.4 (118 tables, 415 foreign keys, 7 domain Mermaid ER diagrams & full GL linkage matrix) |
+| [`docs/SYSTEM_DESIGN.md`](./docs/SYSTEM_DESIGN.md) | **Master Architecture & Design Catalogue** — live module matrix, Mermaid architecture & payroll flowcharts, GL posting rules, database schema inventory, REST API summary, UI standards, and test coverage |
+| [`docs/HR_MODULE_PLAN.md`](./docs/HR_MODULE_PLAN.md) | **HRMS, Recruitment, Payroll & Fuel Delivery Tracker** — Recruitment ATS, 360° HRMS, Payroll Pipeline & Fuel Management |
+| [`docs/PROCUREMENT_MODULE_PLAN.md`](./docs/PROCUREMENT_MODULE_PLAN.md) | **Procurement & Store Management Plan** — Requisitions, L1 Quotations, 3-Way Match, Returns, Store Issuances, 12 Reports |
+| [`docs/SALES_MODULE_PLAN.md`](./docs/SALES_MODULE_PLAN.md) | **Sales, Receivables & CRM Plan** — Dashboard, Quotations, Orders & Challans, Returns / Credit Notes, 10 Reports |
+| [`docs/ACCOUNTING_MODULE_PLAN.md`](./docs/ACCOUNTING_MODULE_PLAN.md) | **Accounts, Financial Statements & Governance Plan** — Finance Dashboard, Statutory PDFs/CSVs, Cash Flow, 5 Sub-Ledgers, Bank Reconciliation, Fixed Assets, Projects & Activity Audit Logs |
+| [`docs/ERP_V2_ARCHITECTURE_PLAN.md`](./docs/ERP_V2_ARCHITECTURE_PLAN.md) | **Double-Entry Accounting Blueprint** — COA hierarchy, posting engine invariants, triggers, reversals, and 3-way procurement design |
+| [`docs/TASKS.md`](./docs/TASKS.md) | **Master Engineering Checklist** — phase-by-phase build log & pre-launch verification across all modules |
+| [`docs/MULTI_TENANCY.md`](./docs/MULTI_TENANCY.md) | **Multi-Company Tenancy Guide** — company scoping, switching, and consolidated reporting |
+| [`docs/APPLICATION_FLOWS.md`](./docs/APPLICATION_FLOWS.md) | **Core Operational Workflows** — sales, purchases, vouchers, stock ledger, and cancellations |
+| [`docs/USER_MANUAL.md`](./docs/USER_MANUAL.md) | **End-User Operations Guide** |
+| [`docs/DEVELOPMENT_GUIDE.md`](./docs/DEVELOPMENT_GUIDE.md) | **Local Developer Setup & Conventions** |
+| [`docs/PRODUCTION_READINESS_REPORT.md`](./docs/PRODUCTION_READINESS_REPORT.md) | **Production Audit & Hardening Report** |
 
-Requirements: PHP 8.3+, Composer, Node 20+, npm, and MySQL 8+.
+---
+
+## Core Capabilities
+
+- **HRMS, Payroll & Fuel Management:** 360° Employee Profiles, Attendance/Rosters/BioTime, Leave Management, Progressive Disciplinary Warnings & Weighted KPI Appraisals, Strictly-One-Active Payroll Sessions, Employee Salaries & Bulk Increments, 5-Stage Payroll Pipeline, Loans & Salary Advances, 4-Gate Exit Clearance & Final Settlement, Fuel Management, Employee Self-Service (`/my-hr`), and 14 HR Reports + Consolidated Group Rollup.
+- **Procurement & Store Management:** Executive Procurement Dashboard, Demand/Purchase Requisitions (HOD → Procurement + Multi-PR Merge), Competing Vendor Quotations with L1 Lowest-Bid Matrix & One-Click Award → PO, 3-Way Match (`PO → GRN → Vendor Invoice [PPV] → Payment`) + Official FPDFs, Purchase Returns (Vendor Debit Notes), Store Material Issuances & Returns + Gate Passes, and 12 Procurement Reports.
+- **Sales, Receivables & CRM:** Executive Sales Dashboard, Customer Quotations, Sales Orders & Non-Priced Delivery Challans, Partial/Full Invoice Conversion, Sales Returns & Customer Credit Notes (AR Credit / Cash / Bank Refund with Restock vs Damaged control), Customer Ledgers, and 10 Sales Reports.
+- **Immutable Double-Entry Accounting & Governance:** Hierarchical COA (`1000`–`6000`), integer minor-unit zero-sum invariant, 6 DB immutability triggers, SHA-256 tamper-evident hash chain, Fiscal Years & Period Locking, Finance Executive Dashboard, Statutory Financial Statements (`Trial Balance`, `Income Statement`, `Balance Sheet`, `Direct Cash Flow` + official FPDFs & CSVs + Journal Voucher PDFs), 5 Controlled Sub-Ledgers (`AR`, `AP`, `GRNI`, `Employee Loans`, `Net Salary`), Bank & Cash Reconciliation, and Unified Admin Activity & Audit Logs.
+- **Modern Enterprise UX:** Flagship ERP entry portal, custom SVG/ICO favicon, collapsible multi-level white/dark sidebar (6 Executive Dashboards on top), full Light & Dark Mode parity, standardized readable typography (`≥12px`), and cascading dropdowns across modules.
+
+---
+
+## Quick Start
+
+Requirements: **PHP 8.3+**, **Composer**, **Node 20+**, **npm**, and **MySQL 8.4+**.
 
 ```bash
 composer install
-copy .env.example .env
+cp .env.example .env
 php artisan key:generate
+php artisan storage:link
+php artisan migrate
 ```
 
-Create the MySQL database named in `.env`, set its credentials, and set a strong `DEFAULT_USER_PASSWORD`. Then:
+Seed with demo data and your chosen administrator credentials via one-shot environment variables (never store admin credentials in `.env`):
 
 ```bash
-php artisan migrate --seed
+DEFAULT_USER_EMAIL="admin@yourcompany.com" \
+DEFAULT_USER_PASSWORD="YourStrongPassword" \
+SEED_DEMO_DATA=true \
+php artisan db:seed --force
+
+# Optional: populate end-to-end demo records across Procurement, Sales & Bank Reconciliation
+php artisan db:seed --class=EnterpriseDemoSeeder --force
+php artisan erp:reconcile-ledger
+```
+
+Build frontend assets & run the isolated test suite (SQLite `:memory:`):
+
+```bash
 npm install
 npm run build
-php artisan serve
-```
-
-For development, run `npm run dev` and `php artisan serve` in separate terminals. Demo records are created only when `SEED_DEMO_DATA=true`.
-
-To load the complete demonstration dataset:
-
-```powershell
-$env:SEED_DEMO_DATA='true'
-C:\php83\php.exe artisan db:seed
-```
-
-The dataset includes eight products, four suppliers, walk-in plus five named customers, five purchases, six sales, six operating expenses with linked Payment Vouchers, partial balances, and stock adjustments. It is safe to rerun: seeded directory records are reused and demonstration transactions are not duplicated.
-
-## Testing
-
-```bash
 php artisan test
-npm run build
 ```
 
-Tests use an in-memory SQLite database and never touch the configured MySQL database.
-
-## Production
-
-Set `APP_ENV=production`, `APP_DEBUG=false`, a production `APP_URL`, secure credentials, and an HTTPS-aware Sanctum/session configuration. Run `composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`, `php artisan migrate --force`, and `php artisan optimize`. Point the web server document root at `public/`, schedule backups, and protect `.env`.
+> **Note:** Do not run `php artisan config:cache` locally before running `php artisan test`. `tests/TestCase.php` enforces a hard safety guard against cached configs or non-SQLite test connections to protect your live MySQL database.

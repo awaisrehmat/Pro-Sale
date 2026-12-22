@@ -44,7 +44,7 @@ class CompanyAdministrationController extends Controller
 
                 foreach ([
                     'company_name' => $company->name,
-                    'company_tagline' => 'Procurement, Sales and Inventory',
+                    'company_tagline' => 'Unified HRMS, Payroll, Supply Chain & Finance',
                     'company_address' => '',
                     'company_phone' => '',
                     'company_email' => '',
@@ -83,6 +83,10 @@ class CompanyAdministrationController extends Controller
                 foreach (['Rent', 'Utilities', 'Salaries & Wages', 'Transport & Fuel', 'Office Supplies', 'Repairs & Maintenance', 'Marketing', 'Bank Charges', 'Professional Fees', 'Miscellaneous'] as $expenseCategory) {
                     ExpenseCategory::create(['name' => $expenseCategory, 'is_active' => true]);
                 }
+
+                \Database\Seeders\ChartOfAccountsSeeder::seedForActiveCompany();
+                \Database\Seeders\PostingRulesSeeder::seedForActiveCompany();
+                \Database\Seeders\HrFoundationSeeder::seedForActiveCompany();
 
                 return $company;
             });

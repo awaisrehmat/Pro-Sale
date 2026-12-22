@@ -75,6 +75,7 @@ class ProductController extends Controller
                     'adjustment_type' => 'increase',
                     'quantity' => $opening,
                     'reason' => 'Opening stock',
+                    'is_opening_stock' => true,
                 ], $r->user()->id);
             }
 
