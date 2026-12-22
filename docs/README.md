@@ -3,6 +3,7 @@
 All system architecture, module delivery plans, operational manuals, and production audit documents live in this `docs/` directory.
 
 ## Architecture & Engineering
+- [`DATABASE_ERD.md`](./DATABASE_ERD.md) — Complete System Schema-Level ERD (118 Tables, 415 Foreign Keys, 7 Mermaid ER Diagrams & GL Matrix)
 - [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) — Master Architecture & Design Catalogue
 - [`ERP_V2_ARCHITECTURE_PLAN.md`](./ERP_V2_ARCHITECTURE_PLAN.md) — Immutable Double-Entry General Ledger Blueprint
 - [`MULTI_TENANCY.md`](./MULTI_TENANCY.md) — Multi-Company Tenancy & Isolation Guide

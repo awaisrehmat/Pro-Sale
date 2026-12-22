@@ -10,6 +10,7 @@ Keep track of everything designed, built, and planned across these side-by-side 
 
 | Document | Purpose |
 |---|---|
+| [`docs/DATABASE_ERD.md`](./docs/DATABASE_ERD.md) | **System Schema-Level ERD** — introspected from live MySQL 8.4 (118 tables, 415 foreign keys, 7 domain Mermaid ER diagrams & full GL linkage matrix) |
 | [`docs/SYSTEM_DESIGN.md`](./docs/SYSTEM_DESIGN.md) | **Master Architecture & Design Catalogue** — live module matrix, Mermaid architecture & payroll flowcharts, GL posting rules, database schema inventory, REST API summary, UI standards, and test coverage |
 | [`docs/HR_MODULE_PLAN.md`](./docs/HR_MODULE_PLAN.md) | **HRMS, Recruitment, Payroll & Fuel Delivery Tracker** — Recruitment ATS, 360° HRMS, Payroll Pipeline & Fuel Management |
 | [`docs/PROCUREMENT_MODULE_PLAN.md`](./docs/PROCUREMENT_MODULE_PLAN.md) | **Procurement & Store Management Plan** — Requisitions, L1 Quotations, 3-Way Match, Returns, Store Issuances, 12 Reports |
