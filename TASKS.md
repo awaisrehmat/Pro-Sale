@@ -62,6 +62,7 @@
 - [x] **Chunk A1 — Finance Executive Dashboard, Statutory Financial Statements & Sub-Ledger Control Center:** Finance Executive Dashboard (`/accounting/dashboard`), Statutory Statements Suite (`/accounting/statements`: Trial Balance, P&L, Balance Sheet, Direct Cash Flow + official FPDFs & CSVs + Journal Voucher PDF), and 5-Control Sub-Ledger & SHA-256 Audit Center (`/accounting/subledgers`)
 - [x] **Chunk A2 — Bank Reconciliation & Admin Activity Audit Logs:** Bank & Cash statement matching without mutating immutable GL entries, zero-difference finalization & FPDF Reconciliation Statement (`/accounting/bank-reconciliation`), plus unified cross-module Activity & Audit Logs with CSV export (`/admin/activity-logs`)
 - [x] **Chunk A3 — Fixed Asset Register, Monthly Depreciation Engine & Disposal (IAS 16 / GL):** Capitalized Fixed Asset Book (`1500-01-001` / `1500-02-001`), automated Straight-Line (SLM) & Reducing-Balance (WDV) monthly GL batch depreciation & reversals, IFRS Gain/Loss asset disposal derecognition, and FPDF Fixed Asset Register (`/accounting/fixed-assets`)
+- [x] **Chunk A4 — Project Management & Cost Center Profitability (GL):** Client & internal Capex projects, cost budgets, weighted milestones with progress auto-calculation, milestone GL revenue billing (`AR` / `Bank` / `Cash`), cost allocation & mirror reversals (`Material`, `Labor`, `Subcontractor`, `Overhead`, `Equipment`), live margin analytics, and FPDF Project P&L Statement (`/accounting/projects`)
 
 ## Phase 5: Commercial UI/UX, Branding & Polish
 

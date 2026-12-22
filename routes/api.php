@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\{
     ProcurementWorkflowController,
     ProductCategoryController,
     ProductController,
+    ProjectController,
     SalesReportController,
     SalesWorkflowController,
     TransactionController,
@@ -257,11 +258,20 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('fixed-assets/register/pdf', [FixedAssetController::class, 'registerPdf']);
             Route::get('fixed-assets/depreciation/preview', [FixedAssetController::class, 'previewDepreciation']);
             Route::get('fixed-assets/{fixedAsset}', [FixedAssetController::class, 'show']);
+            Route::get('projects/overview', [ProjectController::class, 'overview']);
+            Route::get('projects/{project}/pdf', [ProjectController::class, 'profitabilityPdf']);
         });
         Route::post('fixed-assets', [FixedAssetController::class, 'store'])->middleware('permission:gl.manual_journal');
         Route::post('fixed-assets/depreciation/run', [FixedAssetController::class, 'runDepreciation'])->middleware('permission:gl.manual_journal');
         Route::post('fixed-assets/depreciation/{run}/reverse', [FixedAssetController::class, 'reverseDepreciation'])->middleware('permission:gl.reverse');
         Route::post('fixed-assets/{fixedAsset}/dispose', [FixedAssetController::class, 'dispose'])->middleware('permission:gl.manual_journal');
+        Route::post('projects', [ProjectController::class, 'store'])->middleware('permission:gl.manual_journal');
+        Route::put('projects/{project}', [ProjectController::class, 'update'])->middleware('permission:gl.manual_journal');
+        Route::post('projects/{project}/milestones', [ProjectController::class, 'storeMilestone'])->middleware('permission:gl.manual_journal');
+        Route::post('projects/milestones/{milestone}/status', [ProjectController::class, 'updateMilestoneStatus'])->middleware('permission:gl.manual_journal');
+        Route::post('projects/milestones/{milestone}/bill', [ProjectController::class, 'billMilestone'])->middleware('permission:gl.manual_journal');
+        Route::post('projects/{project}/entries', [ProjectController::class, 'storeEntry'])->middleware('permission:gl.manual_journal');
+        Route::post('projects/entries/{entry}/reverse', [ProjectController::class, 'reverseEntry'])->middleware('permission:gl.reverse');
         Route::post('bank-reconciliations/draft', [BankReconciliationController::class, 'saveDraft'])->middleware('permission:gl.manual_journal');
         Route::post('bank-reconciliations/{bankReconciliation}/finalize', [BankReconciliationController::class, 'finalize'])->middleware('permission:gl.manual_journal');
         Route::post('journals', [GeneralLedgerController::class, 'postManualJournal'])->middleware('permission:gl.manual_journal');

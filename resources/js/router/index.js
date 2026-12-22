@@ -12,6 +12,7 @@ import FinancialStatements from '../pages/accounting/FinancialStatements.vue';
 import SubledgersControl from '../pages/accounting/SubledgersControl.vue';
 import BankReconciliation from '../pages/accounting/BankReconciliation.vue';
 import FixedAssets from '../pages/accounting/FixedAssets.vue';
+import Projects from '../pages/accounting/Projects.vue';
 import ActivityLogs from '../pages/admin/ActivityLogs.vue';
 import Procurement from '../pages/Procurement.vue';
 import ProcurementDashboard from '../pages/procurement/ProcurementDashboard.vue';
@@ -61,6 +62,7 @@ const routes=[
  {path:'/accounting/subledgers',component:SubledgersControl,meta:{auth:true,permission:'gl.view'}},
  {path:'/accounting/bank-reconciliation',component:BankReconciliation,meta:{auth:true,permission:'gl.view'}},
  {path:'/accounting/fixed-assets',component:FixedAssets,meta:{auth:true,permission:'gl.view'}},
+ {path:'/accounting/projects',component:Projects,meta:{auth:true,permission:'gl.view'}},
  {path:'/admin/activity-logs',component:ActivityLogs,meta:{auth:true,permission:'users.manage'}},
  {path:'/fiscal-periods',component:FiscalPeriods,meta:{auth:true,permission:'fiscal_periods.manage'}},
  {path:'/procurement/dashboard',component:ProcurementDashboard,meta:{auth:true,permission:'procurement.manage'}},

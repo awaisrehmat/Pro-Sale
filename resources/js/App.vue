@@ -245,6 +245,16 @@ const menuSections = [
                 ],
             },
             {
+                key: 'acc-projects',
+                label: 'Project Management',
+                icon: 'briefcase',
+                children: [
+                    { key: 'prj-list', label: 'Projects & P&L Book', to: '/accounting/projects', permission: 'gl.view' },
+                    { key: 'prj-ledger', label: 'Cost & Revenue Ledger', to: '/accounting/projects?tab=ledger', permission: 'gl.view' },
+                    { key: 'prj-milestones', label: 'Milestones & Billing', to: '/accounting/projects?tab=milestones', permission: 'gl.view' },
+                ],
+            },
+            {
                 key: 'period-control',
                 label: 'Period Control',
                 icon: 'calendar',
