@@ -28,9 +28,13 @@ class ActivityAuditService
         ?string $subjectLabel = null,
         ?string $ipAddress = null,
         array $metadata = [],
+        ?int $companyId = null,
     ): SystemActivityLog {
-        return SystemActivityLog::create([
-            'company_id' => app(CompanyContext::class)->id(),
+        $resolvedCompanyId = $companyId ?? app(CompanyContext::class)->id();
+        $resolvedIp = $ipAddress ?? (app()->bound('request') ? request()?->ip() : null);
+
+        $log = SystemActivityLog::withoutGlobalScopes()->create([
+            'company_id' => $resolvedCompanyId,
             'user_id' => $userId,
             'module' => strtoupper($module),
             'action' => strtoupper($action),
@@ -38,10 +42,16 @@ class ActivityAuditService
             'subject_id' => $subjectId,
             'subject_label' => $subjectLabel,
             'description' => $description,
-            'ip_address' => $ipAddress,
+            'ip_address' => $resolvedIp,
             'metadata' => empty($metadata) ? null : $metadata,
             'created_at' => now(),
         ]);
+
+        if (app()->bound('request') && request() !== null) {
+            request()->attributes->set('audit_logged', true);
+        }
+
+        return $log;
     }
 
     /**
@@ -50,6 +60,7 @@ class ActivityAuditService
     public function feed(array $filters = []): array
     {
         $moduleFilter = strtoupper(trim((string) ($filters['module'] ?? '')));
+        $outcomeFilter = strtoupper(trim((string) ($filters['outcome'] ?? '')));
         $userId = ! empty($filters['user_id']) ? (int) $filters['user_id'] : null;
         $dateFrom = $filters['date_from'] ?? null;
         $dateTo = $filters['date_to'] ?? null;
@@ -57,25 +68,44 @@ class ActivityAuditService
 
         $events = collect();
 
-        // 1. Explicit System Activity Logs
-        $sysLogs = SystemActivityLog::with('user:id,name,email')
+        // 1. Explicit & Automatic HTTP/Auth System Activity Logs (captures every create/update/delete/approve/export/login)
+        $companyId = app(CompanyContext::class)->id();
+        $sysLogs = SystemActivityLog::withoutGlobalScopes()
+            ->with('user:id,name,email')
+            ->where(function ($q) use ($companyId) {
+                if ($companyId) {
+                    $q->where('company_id', $companyId)->orWhereNull('company_id');
+                }
+            })
             ->when($moduleFilter, fn ($q) => $q->where('module', $moduleFilter))
             ->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
             ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo))
             ->orderByDesc('created_at')
-            ->limit(100)
+            ->orderByDesc('id')
+            ->limit(250)
             ->get();
 
         foreach ($sysLogs as $l) {
+            $meta = is_array($l->metadata) ? $l->metadata : [];
+            $outcome = strtoupper((string) ($meta['outcome'] ?? (str_starts_with((string) $l->action, 'FAILED_') || str_contains((string) $l->action, 'FAILED') ? 'FAILED' : 'SUCCESS')));
             $events->push([
+                'id' => 'sys-'.$l->id,
                 'timestamp' => $l->created_at?->toDateTimeString() ?? '',
                 'module' => $l->module,
                 'action' => $l->action,
                 'reference' => $l->subject_label ?: '-',
                 'description' => $l->description,
-                'actor' => $l->user?->name ?? 'System',
+                'actor' => $l->user?->name ?? ($meta['email'] ?? 'System'),
                 'actor_id' => $l->user_id,
+                'ip_address' => $l->ip_address ?: '-',
+                'http_method' => $meta['method'] ?? null,
+                'path' => $meta['path'] ?? null,
+                'status_code' => $meta['status_code'] ?? null,
+                'outcome' => $outcome,
+                'subject_type' => $l->subject_type,
+                'subject_id' => $l->subject_id,
+                'metadata' => empty($meta) ? null : $meta,
                 'source' => 'SYSTEM_LOG',
             ]);
         }
@@ -205,44 +235,65 @@ class ActivityAuditService
         }
 
         // 5. HRMS & Payroll Activity
-        if (! $moduleFilter || $moduleFilter === 'HRMS') {
-            foreach (PayrollRun::when($userId, fn ($q) => $q->where('created_by', $userId))
-                ->orderByDesc('id')->limit(30)->get() as $pr) {
-                $events->push([
-                    'timestamp' => $pr->created_at?->toDateTimeString() ?? now()->toDateTimeString(),
-                    'module' => 'HRMS',
-                    'action' => 'PAYROLL_'.strtoupper((string) ($pr->stage ?: $pr->status)),
-                    'reference' => $pr->run_number,
-                    'description' => "Payroll Run {$pr->run_number} ({$pr->period_year}-{$pr->period_month}) · {$pr->status}",
-                    'actor' => 'User #'.$pr->created_by,
-                    'actor_id' => $pr->created_by,
-                    'source' => 'PAYROLL',
-                ]);
+        if (! $moduleFilter || in_array($moduleFilter, ['HRMS', 'PAYROLL'], true)) {
+            if (! $moduleFilter || $moduleFilter === 'PAYROLL') {
+                foreach (PayrollRun::when($userId, fn ($q) => $q->where('created_by', $userId))
+                    ->orderByDesc('id')->limit(30)->get() as $pr) {
+                    $events->push([
+                        'timestamp' => $pr->created_at?->toDateTimeString() ?? now()->toDateTimeString(),
+                        'module' => 'PAYROLL',
+                        'action' => 'PAYROLL_'.strtoupper((string) ($pr->stage ?: $pr->status)),
+                        'reference' => $pr->run_number,
+                        'description' => "Payroll Run {$pr->run_number} ({$pr->period_year}-{$pr->period_month}) · {$pr->status}",
+                        'actor' => 'User #'.$pr->created_by,
+                        'actor_id' => $pr->created_by,
+                        'source' => 'PAYROLL',
+                    ]);
+                }
             }
 
-            foreach (HrFinalSettlement::with('employee:id,name,employee_code')
-                ->when($userId, fn ($q) => $q->where('created_by', $userId))
-                ->orderByDesc('id')->limit(20)->get() as $fs) {
-                $events->push([
-                    'timestamp' => $fs->created_at?->toDateTimeString() ?? now()->toDateTimeString(),
-                    'module' => 'HRMS',
-                    'action' => 'FINAL_SETTLEMENT_'.$fs->status,
-                    'reference' => $fs->settlement_number,
-                    'description' => "Final Settlement {$fs->settlement_number} for ".($fs->employee?->name ?? 'Employee'),
-                    'actor' => 'User #'.$fs->created_by,
-                    'actor_id' => $fs->created_by,
-                    'source' => 'HRMS',
-                ]);
+            if (! $moduleFilter || $moduleFilter === 'HRMS') {
+                foreach (HrFinalSettlement::with('employee:id,name,employee_code')
+                    ->when($userId, fn ($q) => $q->where('created_by', $userId))
+                    ->orderByDesc('id')->limit(20)->get() as $fs) {
+                    $events->push([
+                        'timestamp' => $fs->created_at?->toDateTimeString() ?? now()->toDateTimeString(),
+                        'module' => 'HRMS',
+                        'action' => 'FINAL_SETTLEMENT_'.$fs->status,
+                        'reference' => $fs->settlement_number,
+                        'description' => "Final Settlement {$fs->settlement_number} for ".($fs->employee?->name ?? 'Employee'),
+                        'actor' => 'User #'.$fs->created_by,
+                        'actor_id' => $fs->created_by,
+                        'source' => 'HRMS',
+                    ]);
+                }
             }
+        }
+
+        if ($outcomeFilter !== '') {
+            $events = $events->filter(fn ($e) => strtoupper((string) ($e['outcome'] ?? 'SUCCESS')) === $outcomeFilter);
         }
 
         if ($search !== '') {
-            $events = $events->filter(fn ($e) => str_contains(strtolower($e['reference'].' '.$e['action'].' '.$e['description'].' '.$e['actor']), $search));
+            $events = $events->filter(fn ($e) => str_contains(
+                strtolower(
+                    ($e['reference'] ?? '').' '.($e['action'] ?? '').' '.($e['description'] ?? '').' '.($e['actor'] ?? '').' '.($e['ip_address'] ?? '').' '.($e['path'] ?? '')
+                ),
+                $search
+            ));
         }
 
-        $sorted = $events->sortByDesc('timestamp')->values()->take(250)->all();
+        $sorted = $events->map(fn ($e) => array_merge([
+            'ip_address' => '-',
+            'http_method' => null,
+            'path' => null,
+            'status_code' => null,
+            'outcome' => 'SUCCESS',
+            'metadata' => null,
+        ], $e))->sortByDesc('timestamp')->values()->take(300)->all();
 
         $byModule = collect($sorted)->groupBy('module')->map->count()->all();
+        $failedCount = collect($sorted)->where('outcome', 'FAILED')->count();
 
         return [
             'summary' => [
@@ -250,7 +301,10 @@ class ActivityAuditService
                 'accounting_events' => $byModule['ACCOUNTING'] ?? 0,
                 'procurement_events' => $byModule['PROCUREMENT'] ?? 0,
                 'sales_events' => $byModule['SALES'] ?? 0,
-                'hrms_events' => $byModule['HRMS'] ?? 0,
+                'hrms_events' => ($byModule['HRMS'] ?? 0) + ($byModule['PAYROLL'] ?? 0),
+                'payroll_events' => $byModule['PAYROLL'] ?? 0,
+                'admin_events' => ($byModule['ADMIN'] ?? 0) + ($byModule['AUTH'] ?? 0),
+                'failed_events' => $failedCount,
             ],
             'events' => $sorted,
         ];
@@ -260,16 +314,19 @@ class ActivityAuditService
     {
         $out = fopen('php://temp', 'r+');
         fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, ['Timestamp', 'Module', 'Action', 'Reference', 'Description', 'Actor', 'Source']);
+        fputcsv($out, ['Timestamp', 'Module', 'Action', 'Outcome', 'Reference', 'Description', 'Actor', 'IP Address', 'HTTP', 'Source']);
 
         foreach ($feed['events'] ?? [] as $e) {
             fputcsv($out, [
                 $this->safeCsv($e['timestamp']),
                 $this->safeCsv($e['module']),
                 $this->safeCsv($e['action']),
+                $this->safeCsv($e['outcome'] ?? 'SUCCESS'),
                 $this->safeCsv($e['reference']),
                 $this->safeCsv($e['description']),
                 $this->safeCsv($e['actor']),
+                $this->safeCsv($e['ip_address'] ?? '-'),
+                $this->safeCsv(! empty($e['http_method']) ? $e['http_method'].' '.($e['path'] ?? '') : '-'),
                 $this->safeCsv($e['source']),
             ]);
         }

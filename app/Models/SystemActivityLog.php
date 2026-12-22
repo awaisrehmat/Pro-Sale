@@ -14,6 +14,17 @@ class SystemActivityLog extends Model
 
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::updating(function (): void {
+            throw new \LogicException('System activity audit logs are immutable and cannot be modified.');
+        });
+
+        static::deleting(function (): void {
+            throw new \LogicException('System activity audit logs are immutable and cannot be deleted.');
+        });
+    }
+
     protected function casts(): array
     {
         return [

@@ -670,12 +670,15 @@ html.dark-layout .ux-status-pill {
     letter-spacing: 0.05em;
     padding: 11px 13px;
     border-bottom: 1px solid var(--hr-border);
+    white-space: nowrap;
 }
 .hr-table td {
     padding: 11px 13px;
     border-bottom: 1px solid var(--hr-border);
     color: var(--hr-text);
     vertical-align: middle;
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 .hr-table tbody tr {
     transition: background-color 0.12s ease;

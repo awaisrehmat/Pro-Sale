@@ -15,7 +15,7 @@ class ActivityLogController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $feed = $this->audit->feed($request->only(['module', 'user_id', 'date_from', 'date_to', 'search']));
+        $feed = $this->audit->feed($request->only(['module', 'outcome', 'user_id', 'date_from', 'date_to', 'search']));
         $feed['users'] = User::orderBy('name')->get(['id', 'name', 'email']);
 
         return response()->json([
@@ -26,7 +26,7 @@ class ActivityLogController extends Controller
 
     public function exportCsv(Request $request): Response
     {
-        $feed = $this->audit->feed($request->only(['module', 'user_id', 'date_from', 'date_to', 'search']));
+        $feed = $this->audit->feed($request->only(['module', 'outcome', 'user_id', 'date_from', 'date_to', 'search']));
         $csv = $this->audit->toCsv($feed);
 
         return response($csv, 200, [

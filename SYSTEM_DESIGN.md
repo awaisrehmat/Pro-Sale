@@ -11,7 +11,7 @@ This document is the living architectural blueprint of the **Enterprise ERP** pl
 
 | Domain | Module | Status | Frontend Route(s) | Key Capabilities |
 |---|---|---|---|---|
-| **Core Platform** | Multi-Company Tenancy & RBAC | **Done** | `/companies`, `/users`, `/company-settings` | Group & company isolation, Spatie permissions, company switcher, uploaded company logo, dynamic tab titles |
+| **Core Platform** | Multi-Company Tenancy, RBAC & Global Audit Trail | **Done** | `/companies`, `/users`, `/company-settings`, `/activity-logs` | Group & company isolation, Spatie permissions, company switcher, uploaded company logo, dynamic tab titles, **automatic immutable Audit Trail** (`AuditActivityMiddleware` + `AuthController` hooks capturing every create/update/delete/approval/export/login/failed attempt with secret redaction & payload inspector) |
 | **Core Platform** | Enterprise UI, Light/Dark Mode & Branding | **Done** | `/login`, Global Shell | Flagship ERP sign-in showcase, custom SVG + multi-size ICO favicon, white/dark collapsible multi-level sidebar, standardized ≥12px typography |
 | **Core Platform** | Dashboards Suite | **Done** | `/hr`, `/payroll/dashboard`, `/` | Executive HR Dashboard (Compliance Gauge + Attendance Pulse + 12-Mo Movement), Payroll Command Center, Business Operations Dashboard |
 | **Accounting** | Immutable Double-Entry General Ledger | **Done** | `/chart-of-accounts`, `/general-ledger`, `/fiscal-periods`, `/fiscal-years` | Hierarchical COA (`1000`–`6000`), zero-sum BCMath/minor-unit enforcement, 6 DB immutability triggers, idempotency keys, mirror reversals, period locking (`OPEN` / `SOFT_CLOSED` / `LOCKED`), Trial Balance, Income Statement, Balance Sheet, Reconciliation |
