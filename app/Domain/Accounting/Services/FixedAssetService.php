@@ -122,6 +122,12 @@ class FixedAssetService
             $acqDate = (string) $data['acquisition_date'];
             $inServiceDate = (string) ($data['in_service_date'] ?? $acqDate);
             $nbvMinor = $costMinor - $openingAccumMinor;
+            if ($openingAccumMinor > 0 && $funding !== 'opening_balance') {
+                throw ValidationException::withMessages([
+                    'opening_accumulated_depreciation' => 'Opening accumulated depreciation is only permitted when funding source is Opening Balance (historical capitalization).',
+                ]);
+            }
+
             $status = $nbvMinor <= $salvageMinor ? 'FULLY_DEPRECIATED' : 'ACTIVE';
 
             $asset = FixedAsset::create([
@@ -300,6 +306,9 @@ class FixedAssetService
                 'created_by' => $userId,
             ]);
 
+            $actualCount = 0;
+            $actualTotalMinor = 0;
+
             foreach ($preview['lines'] as $row) {
                 /** @var FixedAsset $asset */
                 $asset = FixedAsset::query()->lockForUpdate()->findOrFail($row['fixed_asset_id']);
@@ -328,7 +337,21 @@ class FixedAssetService
                     'last_depreciated_at' => $postingDate,
                     'status' => $newNbv <= $asset->salvage_value_minor ? 'FULLY_DEPRECIATED' : 'ACTIVE',
                 ]);
+
+                $actualCount++;
+                $actualTotalMinor += $depMinor;
             }
+
+            if ($actualCount === 0 || $actualTotalMinor <= 0) {
+                throw ValidationException::withMessages([
+                    'period_month' => sprintf('No eligible active assets remain to depreciate for %04d-%02d.', $year, $month),
+                ]);
+            }
+
+            $run->update([
+                'assets_count' => $actualCount,
+                'total_depreciation_minor' => $actualTotalMinor,
+            ]);
 
             $periodLabel = sprintf('%04d-%02d', $year, $month);
             $builder = JournalEntryBuilder::forEvent(
@@ -374,7 +397,7 @@ class FixedAssetService
     public function reverseDepreciationRun(FixedAssetDepreciationRun $run, string $reason, int $userId): FixedAssetDepreciationRun
     {
         return DB::transaction(function () use ($run, $reason, $userId) {
-            app(FinancialYearService::class)->lockActive();
+            $year = app(FinancialYearService::class)->lockActive();
             $locked = FixedAssetDepreciationRun::query()->with('lines')->lockForUpdate()->findOrFail($run->id);
 
             if ($locked->status !== 'POSTED') {
@@ -396,8 +419,13 @@ class FixedAssetService
                 $line->update(['status' => 'REVERSED']);
             }
 
+            $today = now()->toDateString();
+            $start = $year->start_date->toDateString();
+            $end = $year->end_date->toDateString();
+            $reversalDate = $today < $start ? $start : ($today > $end ? $end : $today);
+
             if ($locked->gl_transaction_id) {
-                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId);
+                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId, $reversalDate);
             }
 
             $locked->update(['status' => 'REVERSED']);

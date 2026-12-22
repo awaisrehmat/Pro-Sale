@@ -7,7 +7,7 @@
       </div>
       <div class="hr-actions">
         <button class="hr-btn hr-btn-secondary" @click="loadAll">Refresh</button>
-        <button class="hr-btn hr-btn-primary" @click="openCreate">+ New Sales Order</button>
+        <button v-if="canCreate" class="hr-btn hr-btn-primary" @click="openCreate">+ New Sales Order</button>
       </div>
     </div>
 
@@ -105,25 +105,28 @@
                 <button class="hr-btn hr-btn-secondary hr-btn-sm" @click="downloadOrderPdf(o)">Order PDF</button>
                 <button class="hr-btn hr-btn-secondary hr-btn-sm" style="margin-left: 4px;" @click="downloadChallanPdf(o)">Challan</button>
                 <button
-                  v-if="o.status === 'DRAFT'"
+                  v-if="canCreate && o.status === 'DRAFT'"
                   class="hr-btn hr-btn-primary hr-btn-sm"
                   style="margin-left: 4px;"
+                  :disabled="saving"
                   @click="confirmOrder(o)"
                 >
                   Confirm
                 </button>
                 <button
-                  v-if="o.status === 'CONFIRMED' || o.status === 'PARTIALLY_INVOICED'"
+                  v-if="canCreate && (o.status === 'CONFIRMED' || o.status === 'PARTIALLY_INVOICED')"
                   class="hr-btn hr-btn-primary hr-btn-sm"
                   style="margin-left: 4px;"
+                  :disabled="saving"
                   @click="openInvoiceModal(o)"
                 >
                   Invoice
                 </button>
                 <button
-                  v-if="o.status === 'DRAFT' || o.status === 'CONFIRMED'"
+                  v-if="canCreate && (o.status === 'DRAFT' || o.status === 'CONFIRMED')"
                   class="hr-btn hr-btn-danger hr-btn-sm"
                   style="margin-left: 4px;"
+                  :disabled="saving"
                   @click="cancelOrder(o)"
                 >
                   Cancel
@@ -317,9 +320,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import { can } from '../../services/auth';
+import { localDateString } from '../../services/format';
 import DataPagination from '../../components/common/DataPagination.vue';
 import { useClientPagination } from '../../composables/usePagination';
 
+const canCreate = computed(() => can('sales.create'));
 const loading = ref(false);
 const saving = ref(false);
 const notice = ref('');
@@ -332,7 +338,7 @@ const filters = reactive({ customer_id: '', status: '', search: '' });
 
 const showCreate = ref(false);
 const invoiceTarget = ref(null);
-const today = new Date().toISOString().slice(0, 10);
+const today = localDateString();
 
 const form = reactive({
   customer_id: '',
@@ -457,6 +463,8 @@ async function submitCreate() {
 }
 
 async function confirmOrder(o) {
+  if (saving.value) return;
+  saving.value = true;
   error.value = '';
   notice.value = '';
   try {
@@ -465,10 +473,14 @@ async function confirmOrder(o) {
     await loadOrders();
   } catch (e) {
     error.value = e.response?.data?.message || 'Failed to confirm order.';
+  } finally {
+    saving.value = false;
   }
 }
 
 async function cancelOrder(o) {
+  if (saving.value || !window.confirm(`Cancel Sales Order ${o.order_number}? This action cannot be undone.`)) return;
+  saving.value = true;
   error.value = '';
   notice.value = '';
   try {
@@ -477,6 +489,8 @@ async function cancelOrder(o) {
     await loadOrders();
   } catch (e) {
     error.value = e.response?.data?.message || 'Failed to cancel order.';
+  } finally {
+    saving.value = false;
   }
 }
 

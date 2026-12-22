@@ -202,6 +202,34 @@ class SaleService
             $sale->payments()->update(['is_reversed' => true]);
             $sale->update(['status' => 'cancelled']);
 
+            // Revert linked SalesOrder invoiced quantities & status so the order is not deadlocked
+            if ($sale->sales_order_id) {
+                $order = \App\Models\SalesOrder::query()->with('items')->lockForUpdate()->find($sale->sales_order_id);
+                if ($order && $order->status !== 'CANCELLED') {
+                    foreach ($sale->items as $saleItem) {
+                        $remainingToRevert = (float) $saleItem->quantity;
+                        foreach ($order->items->where('product_id', $saleItem->product_id) as $soItem) {
+                            if ($remainingToRevert <= 0) {
+                                break;
+                            }
+                            $currInv = (float) $soItem->invoiced_qty;
+                            if ($currInv <= 0) {
+                                continue;
+                            }
+                            $dec = min($currInv, $remainingToRevert);
+                            $soItem->update(['invoiced_qty' => max(0, round($currInv - $dec, 3))]);
+                            $remainingToRevert = round($remainingToRevert - $dec, 3);
+                        }
+                    }
+                    $order->load('items');
+                    $anyInvoiced = $order->items->contains(fn ($i) => (float) $i->invoiced_qty > 0);
+                    $allInvoiced = $order->items->every(fn ($i) => (float) $i->invoiced_qty >= (float) $i->ordered_qty);
+                    $order->update([
+                        'status' => $allInvoiced ? 'INVOICED' : ($anyInvoiced ? 'PARTIALLY_INVOICED' : 'CONFIRMED'),
+                    ]);
+                }
+            }
+
             return $sale->fresh(['customer', 'items.product', 'payments']);
         });
     }

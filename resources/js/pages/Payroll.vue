@@ -1441,14 +1441,14 @@ onMounted(async () => {
                     <div class="field"><label>Month</label><input v-model.number="adjFilter.period_month" type="number" min="1" max="12" /></div>
                     <div class="field">
                         <label>Department</label>
-                        <select v-model="adjFilter.department_id" @change="loadAdjustments">
+                        <select v-model="adjFilter.department_id" @change="() => loadAdjustments(1)">
                             <option value="">All Departments</option>
                             <option v-for="d in lookups.departments" :key="d.id" :value="d.id">{{ d.name }}</option>
                         </select>
                     </div>
                     <div class="field">
                         <label>Category</label>
-                        <select v-model="adjFilter.category" @change="loadAdjustments">
+                        <select v-model="adjFilter.category" @change="() => loadAdjustments(1)">
                             <option value="">All Categories</option>
                             <option value="ALLOWANCE">Allowance</option>
                             <option value="FUEL">Fuel Allowance</option>
@@ -1460,7 +1460,7 @@ onMounted(async () => {
                         </select>
                     </div>
                     <div class="field" style="display: flex; align-items: flex-end">
-                        <button type="button" class="hrd-btn-primary" style="width: 100%; justify-content: center" @click="loadAdjustments">Filter</button>
+                        <button type="button" class="hrd-btn-primary" style="width: 100%; justify-content: center" @click="() => loadAdjustments(1)">Filter</button>
                     </div>
                 </div>
             </section>
@@ -1557,14 +1557,14 @@ onMounted(async () => {
                     </div>
                     <div class="field">
                         <label>Employee</label>
-                        <select v-model="loanFilter.employee_id" @change="loadLoans">
+                        <select v-model="loanFilter.employee_id" @change="() => loadLoans(1)">
                             <option value="">All Employees</option>
                             <option v-for="e in loanFilterEmployees" :key="e.id" :value="e.id">{{ e.employee_code }} — {{ e.name }}</option>
                         </select>
                     </div>
                     <div class="field">
                         <label>Facility Type</label>
-                        <select v-model="loanFilter.loan_type" @change="loadLoans">
+                        <select v-model="loanFilter.loan_type" @change="() => loadLoans(1)">
                             <option value="">Loans &amp; Advances</option>
                             <option value="LOAN">Employee Loans</option>
                             <option value="SALARY_ADVANCE">Salary Advances</option>
@@ -1572,7 +1572,7 @@ onMounted(async () => {
                     </div>
                     <div class="field">
                         <label>Repayment Mode</label>
-                        <select v-model="loanFilter.repayment_mode" @change="loadLoans">
+                        <select v-model="loanFilter.repayment_mode" @change="() => loadLoans(1)">
                             <option value="">All Modes</option>
                             <option value="SALARY">Salary Deduction</option>
                             <option value="MANUAL">Manual Cash/Bank Only</option>
@@ -1581,7 +1581,7 @@ onMounted(async () => {
                     </div>
                     <div class="field">
                         <label>Status</label>
-                        <select v-model="loanFilter.status" @change="loadLoans">
+                        <select v-model="loanFilter.status" @change="() => loadLoans(1)">
                             <option value="">All Statuses</option>
                             <option value="ACTIVE">Active</option>
                             <option value="SETTLED">Settled</option>

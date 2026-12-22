@@ -6,6 +6,7 @@ use App\Domain\Sales\Services\{SalesReturnService, SalesWorkflowService};
 use App\Http\Controllers\Controller;
 use App\Models\{Customer, Employee, Product, SalesOrder, SalesQuotation, SalesReturn};
 use App\Services\Pdf\SalesDocumentPdfService;
+use App\Support\{FinancialYearRule, TenantRule};
 use Illuminate\Http\{JsonResponse, Request, Response};
 
 class SalesWorkflowController extends Controller
@@ -51,8 +52,8 @@ class SalesWorkflowController extends Controller
     public function storeQuotation(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'customer_id' => ['required', 'integer', 'exists:customers,id'],
-            'salesperson_employee_id' => ['nullable', 'integer', 'exists:employees,id'],
+            'customer_id' => ['required', 'integer', TenantRule::exists('customers')],
+            'salesperson_employee_id' => ['nullable', 'integer', TenantRule::exists('employees')],
             'quotation_date' => ['required', 'date'],
             'valid_until' => ['nullable', 'date', 'after_or_equal:quotation_date'],
             'payment_terms' => ['nullable', 'string', 'max:120'],
@@ -62,7 +63,7 @@ class SalesWorkflowController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
             'send_now' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.description' => ['nullable', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
@@ -155,8 +156,8 @@ class SalesWorkflowController extends Controller
     public function storeOrder(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'customer_id' => ['required', 'integer', 'exists:customers,id'],
-            'salesperson_employee_id' => ['nullable', 'integer', 'exists:employees,id'],
+            'customer_id' => ['required', 'integer', TenantRule::exists('customers')],
+            'salesperson_employee_id' => ['nullable', 'integer', TenantRule::exists('employees')],
             'order_date' => ['required', 'date'],
             'expected_delivery_date' => ['nullable', 'date'],
             'delivery_address' => ['nullable', 'string', 'max:255'],
@@ -166,7 +167,7 @@ class SalesWorkflowController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
             'auto_confirm' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'items.*.discount' => ['nullable', 'numeric', 'min:0'],
@@ -269,8 +270,8 @@ class SalesWorkflowController extends Controller
     public function storeReturn(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'sale_id' => ['required', 'integer', 'exists:sales,id'],
-            'return_date' => ['required', 'date'],
+            'sale_id' => ['required', 'integer', TenantRule::exists('sales')],
+            'return_date' => ['required', 'date', FinancialYearRule::date()],
             'refund_mode' => ['required', 'in:AR_CREDIT,CASH_REFUND,BANK_REFUND'],
             'reason' => ['required', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],

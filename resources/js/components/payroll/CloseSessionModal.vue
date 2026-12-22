@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import api from '../../services/api';
+import { localDateString } from '../../services/format';
 import AppIcon from '../common/AppIcon.vue';
 
 const props = defineProps({
@@ -21,7 +22,7 @@ const form = reactive({
     deduction_method: 'ALL',
     deduction_employee_ids: [],
     generate_payroll: false,
-    posting_date: new Date().toISOString().slice(0, 10),
+    posting_date: localDateString(),
     open_next: true,
 });
 
@@ -60,7 +61,7 @@ watch(
         form.deduction_method = s.deduction_method || 'ALL';
         form.deduction_employee_ids = Array.isArray(s.deduction_employee_ids) ? [...s.deduction_employee_ids] : [];
         form.generate_payroll = (s.payroll_runs_count || 0) === 0;
-        form.posting_date = s.end_date ? String(s.end_date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+        form.posting_date = s.end_date ? String(s.end_date).slice(0, 10) : localDateString();
         form.open_next = props.defaultOpenNext;
     },
     { immediate: true }

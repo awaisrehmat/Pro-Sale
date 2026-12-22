@@ -333,11 +333,11 @@ onMounted(async()=>{
       </tbody>
      </table>
     </div>
-    <div style="margin-top:14px;padding:12px;background:#f9fafb;border:1px solid #eaecf0;border-radius:7px;font-size:12px;color:#475467;word-break:break-all">
+    <div style="margin-top:14px;padding:12px;background:var(--hr-surface-alt, rgba(115,103,240,0.06));border:1px solid var(--hr-border);border-radius:7px;font-size:12px;color:var(--hr-muted);word-break:break-all">
      <div><strong>SHA-256 Entry Hash:</strong> <code>{{selectedTx.entry_hash}}</code></div>
      <div style="margin-top:4px"><strong>Previous Hash:</strong> <code>{{selectedTx.prev_hash||'GENESIS'}}</code></div>
     </div>
-    <form v-if="can('gl.reverse')&&!selectedTx.is_reversed&&!selectedTx.reversal_of_transaction_id" style="margin-top:16px;padding-top:14px;border-top:1px solid #eaecf0" @submit.prevent="submitReverse">
+    <form v-if="can('gl.reverse')&&!selectedTx.is_reversed&&!selectedTx.reversal_of_transaction_id" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hr-border)" @submit.prevent="submitReverse">
      <div class="field"><label>Reverse this transaction (immutable mirror entry)</label><input v-model.trim="reverseReason" placeholder="Mandatory audit reason for reversal…" required></div>
      <div class="form-actions"><button :disabled="reversing" class="danger-button secondary with-icon"><AppIcon name="close"/>{{reversing?'Reversing…':'Post reversal journal'}}</button></div>
     </form>

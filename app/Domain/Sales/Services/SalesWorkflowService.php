@@ -29,13 +29,13 @@ class SalesWorkflowService
      */
     public function dashboard(): array
     {
-        $completedSales = Sale::where('status', 'completed')->get(['id', 'customer_id', 'grand_total', 'paid_amount', 'due_amount', 'payment_status']);
-        $totalRevenueMinor = Money::fromDecimal((float) $completedSales->sum('grand_total'))->minor;
+        $completedSales = Sale::where('status', 'completed')->get(['id', 'customer_id', 'grand_total', 'returned_amount', 'paid_amount', 'due_amount', 'payment_status']);
+        $totalRevenueMinor = Money::fromDecimal((float) $completedSales->sum(fn ($s) => max(0, (float) $s->grand_total - (float) ($s->returned_amount ?? 0))))->minor;
         $openArMinor = Money::fromDecimal((float) $completedSales->sum('due_amount'))->minor;
         $openArCount = $completedSales->where('due_amount', '>', 0)->count();
 
         $cogsRow = SaleItem::whereHas('sale', fn ($q) => $q->where('status', 'completed'))
-            ->selectRaw('COALESCE(SUM(quantity * unit_cost), 0) as total_cogs, COALESCE(SUM(line_total), 0) as total_net')
+            ->selectRaw('COALESCE(SUM((CASE WHEN (quantity - COALESCE(returned_qty, 0)) > 0 THEN (quantity - COALESCE(returned_qty, 0)) ELSE 0 END) * unit_cost), 0) as total_cogs, COALESCE(SUM(line_total), 0) as total_net')
             ->first();
         $totalCogsMinor = Money::fromDecimal((float) ($cogsRow->total_cogs ?? 0))->minor;
         $grossProfitMinor = $totalRevenueMinor - $totalCogsMinor;

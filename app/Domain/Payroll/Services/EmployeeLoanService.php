@@ -182,7 +182,7 @@ class EmployeeLoanService
                 'created_by' => $userId,
             ]);
 
-            $cashTag = $paymentMethod === 'cash' ? SystemAccountTag::CASH_MAIN : SystemAccountTag::BANK_MAIN;
+            $cashTag = SystemAccountTag::forPaymentMethod($paymentMethod);
             $label = $locked->loan_type === 'SALARY_ADVANCE' ? 'Salary advance' : 'Employee loan';
 
             $builder = JournalEntryBuilder::forEvent(
@@ -238,7 +238,7 @@ class EmployeeLoanService
     public function reverseRepayment(EmployeeLoanRepayment $repayment, string $reason, int $userId): EmployeeLoanRepayment
     {
         return DB::transaction(function () use ($repayment, $reason, $userId) {
-            app(FinancialYearService::class)->lockActive();
+            $year = app(FinancialYearService::class)->lockActive();
             /** @var EmployeeLoanRepayment $lockedRep */
             $lockedRep = EmployeeLoanRepayment::query()->lockForUpdate()->findOrFail($repayment->id);
 
@@ -252,8 +252,13 @@ class EmployeeLoanService
             /** @var EmployeeLoan $lockedLoan */
             $lockedLoan = EmployeeLoan::query()->lockForUpdate()->findOrFail($lockedRep->employee_loan_id);
 
+            $today = now()->toDateString();
+            $start = $year->start_date->toDateString();
+            $end = $year->end_date->toDateString();
+            $reversalDate = $today < $start ? $start : ($today > $end ? $end : $today);
+
             if ($lockedRep->gl_transaction_id) {
-                $this->accounting->reverseTransaction($lockedRep->gl_transaction_id, $reason, $userId);
+                $this->accounting->reverseTransaction($lockedRep->gl_transaction_id, $reason, $userId, $reversalDate);
             }
 
             $lockedRep->update([
@@ -274,7 +279,7 @@ class EmployeeLoanService
     public function reverse(EmployeeLoan $loan, string $reason, int $userId): EmployeeLoan
     {
         return DB::transaction(function () use ($loan, $reason, $userId) {
-            app(FinancialYearService::class)->lockActive();
+            $year = app(FinancialYearService::class)->lockActive();
             $locked = EmployeeLoan::query()->lockForUpdate()->findOrFail($loan->id);
 
             if ($locked->status === 'REVERSED') {
@@ -284,8 +289,13 @@ class EmployeeLoanService
                 throw ValidationException::withMessages(['status' => 'Cannot reverse a loan/advance after repayments or payroll deductions have already been posted.']);
             }
 
+            $today = now()->toDateString();
+            $start = $year->start_date->toDateString();
+            $end = $year->end_date->toDateString();
+            $reversalDate = $today < $start ? $start : ($today > $end ? $end : $today);
+
             if ($locked->gl_transaction_id) {
-                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId);
+                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId, $reversalDate);
             }
 
             $locked->update(['status' => 'REVERSED', 'remaining_minor' => 0]);

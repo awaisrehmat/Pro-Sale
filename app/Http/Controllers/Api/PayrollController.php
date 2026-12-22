@@ -567,7 +567,7 @@ class PayrollController extends Controller
             'employee.department:id,code,name',
             'repayments.payrollRun:id,run_number,period_year,period_month',
             'repayments.creator:id,name',
-            'repayments.glTransaction:id,transaction_number',
+            'repayments.glTransaction:id,journal_number',
         ]);
 
         return $this->ok([

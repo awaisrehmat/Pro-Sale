@@ -25,9 +25,25 @@ class PaymentService
 
             if ($data['payment_type'] === 'supplier_payment') {
                 $party = Supplier::query()->lockForUpdate()->findOrFail($data['supplier_id']);
+                $viDue = round(((int) \App\Models\VendorInvoice::where('financial_year_id', $year->id)
+                    ->where('supplier_id', $party->id)
+                    ->where('status', 'POSTED')
+                    ->sum('due_minor')) / 100, 2);
+                $projectAp = round(((int) \App\Models\ProjectEntry::where('financial_year_id', $year->id)
+                    ->where('supplier_id', $party->id)
+                    ->where('status', 'POSTED')
+                    ->where('payment_method', 'ap_credit')
+                    ->sum('amount_minor')) / 100, 2);
+                $faAp = round(((int) \App\Models\FixedAsset::where('supplier_id', $party->id)
+                    ->where('funding_source', 'vendor_credit')
+                    ->whereDate('acquisition_date', '>=', $year->start_date)
+                    ->whereDate('acquisition_date', '<=', $year->end_date)
+                    ->sum('acquisition_cost_minor')) / 100, 2);
+
                 $partyOutstanding = round(
                     $financialYears->partyOpening($year, 'supplier', $party->id, (float) $party->opening_balance)
                     + (float) $party->purchases()->where('financial_year_id', $year->id)->where('status', 'completed')->sum('grand_total')
+                    + $viDue + $projectAp + $faAp
                     - (float) $party->payments()->where('financial_year_id', $year->id)->where('payment_type', 'supplier_payment')->where('is_reversed', false)->sum('amount'),
                     2
                 );
@@ -39,9 +55,23 @@ class PaymentService
                 }
             } else {
                 $party = Customer::query()->lockForUpdate()->findOrFail($data['customer_id']);
+                $arCredits = round(((int) \App\Models\SalesReturn::where('financial_year_id', $year->id)
+                    ->where('customer_id', $party->id)
+                    ->where('status', 'POSTED')
+                    ->where('refund_mode', 'AR_CREDIT')
+                    ->sum('total_credit_minor')) / 100, 2);
+                $projectAr = round(((int) \App\Models\ProjectEntry::where('financial_year_id', $year->id)
+                    ->where('status', 'POSTED')
+                    ->where('entry_type', 'REVENUE')
+                    ->where('payment_method', 'ar_invoice')
+                    ->whereHas('project', fn ($q) => $q->where('customer_id', $party->id))
+                    ->sum('amount_minor')) / 100, 2);
+
                 $partyOutstanding = round(
                     $financialYears->partyOpening($year, 'customer', $party->id, (float) $party->opening_balance)
                     + (float) $party->sales()->where('financial_year_id', $year->id)->where('status', 'completed')->sum('grand_total')
+                    + $projectAr
+                    - $arCredits
                     - (float) $party->payments()->where('financial_year_id', $year->id)->where('payment_type', 'customer_payment')->where('is_reversed', false)->sum('amount'),
                     2
                 );
@@ -66,7 +96,10 @@ class PaymentService
 
             if ($document) {
                 $paid = round((float) $document->paid_amount + $amount, 2);
-                $due = max(0, round((float) $document->grand_total - $paid, 2));
+                $arReturnCredit = $document instanceof Sale
+                    ? round(((int) \App\Models\SalesReturn::where('sale_id', $document->id)->where('status', 'POSTED')->where('refund_mode', 'AR_CREDIT')->sum('total_credit_minor')) / 100, 2)
+                    : 0.0;
+                $due = max(0, round((float) $document->grand_total - $arReturnCredit - $paid, 2));
                 $document->update([
                     'paid_amount' => $paid,
                     'due_amount' => $due,

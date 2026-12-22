@@ -57,7 +57,7 @@ class ActivityAuditService
     /**
      * Unified enterprise audit feed combining explicit SystemActivityLogs + immutable operational & GL records.
      */
-    public function feed(array $filters = []): array
+    public function feed(array $filters = [], bool $includeUnscopedAuth = false): array
     {
         $moduleFilter = strtoupper(trim((string) ($filters['module'] ?? '')));
         $outcomeFilter = strtoupper(trim((string) ($filters['outcome'] ?? '')));
@@ -68,13 +68,16 @@ class ActivityAuditService
 
         $events = collect();
 
-        // 1. Explicit & Automatic HTTP/Auth System Activity Logs (captures every create/update/delete/approve/export/login)
-        $companyId = app(CompanyContext::class)->id();
+        // 1. Explicit & Automatic HTTP/Auth System Activity Logs (strictly scoped to active company; group admins may see unscoped AUTH logs for their group)
+        $companyId = app(CompanyContext::class)->requireId();
         $sysLogs = SystemActivityLog::withoutGlobalScopes()
             ->with('user:id,name,email')
-            ->where(function ($q) use ($companyId) {
-                if ($companyId) {
-                    $q->where('company_id', $companyId)->orWhereNull('company_id');
+            ->where(function ($q) use ($companyId, $includeUnscopedAuth) {
+                $q->where('company_id', $companyId);
+                if ($includeUnscopedAuth) {
+                    $q->orWhere(function ($sub) {
+                        $sub->whereNull('company_id')->where('module', 'AUTH');
+                    });
                 }
             })
             ->when($moduleFilter, fn ($q) => $q->where('module', $moduleFilter))
@@ -253,8 +256,8 @@ class ActivityAuditService
             }
 
             if (! $moduleFilter || $moduleFilter === 'HRMS') {
-                foreach (HrFinalSettlement::with('employee:id,name,employee_code')
-                    ->when($userId, fn ($q) => $q->where('created_by', $userId))
+                foreach (HrFinalSettlement::with(['employee:id,name,employee_code', 'initiator:id,name'])
+                    ->when($userId, fn ($q) => $q->where('initiated_by', $userId))
                     ->orderByDesc('id')->limit(20)->get() as $fs) {
                     $events->push([
                         'timestamp' => $fs->created_at?->toDateTimeString() ?? now()->toDateTimeString(),
@@ -262,8 +265,8 @@ class ActivityAuditService
                         'action' => 'FINAL_SETTLEMENT_'.$fs->status,
                         'reference' => $fs->settlement_number,
                         'description' => "Final Settlement {$fs->settlement_number} for ".($fs->employee?->name ?? 'Employee'),
-                        'actor' => 'User #'.$fs->created_by,
-                        'actor_id' => $fs->created_by,
+                        'actor' => $fs->initiator?->name ?? ($fs->initiated_by ? 'User #'.$fs->initiated_by : 'System'),
+                        'actor_id' => $fs->initiated_by,
                         'source' => 'HRMS',
                     ]);
                 }

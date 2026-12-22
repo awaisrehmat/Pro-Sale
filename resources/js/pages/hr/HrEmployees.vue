@@ -787,7 +787,7 @@ onMounted(async () => {
                                 </div>
                             </div>
                         </div>
-                        <div style="display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 12.5px; color: #344054">
+                        <div style="display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 12.5px; color: var(--hr-ink)">
                             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="form.eobi_enabled" type="checkbox" style="width: auto" /> EOBI Applicable</label>
                             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="form.pf_enabled" type="checkbox" style="width: auto" /> Provident Fund Enabled</label>
                             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer"><input v-model="form.tax_exempt" type="checkbox" style="width: auto" /> Income Tax Exempt</label>

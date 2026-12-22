@@ -6,6 +6,7 @@ use App\Domain\Accounting\Services\BankReconciliationService;
 use App\Http\Controllers\Controller;
 use App\Models\BankReconciliation;
 use App\Services\Pdf\FinancialStatementPdfService;
+use App\Support\TenantRule;
 use Illuminate\Http\{JsonResponse, Request, Response};
 
 class BankReconciliationController extends Controller
@@ -26,7 +27,7 @@ class BankReconciliationController extends Controller
     public function workspace(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'account_id' => ['required', 'integer', 'exists:chart_of_accounts,id'],
+            'account_id' => ['required', 'integer', TenantRule::exists('chart_of_accounts')],
             'statement_date' => ['required', 'date'],
         ]);
 
@@ -39,7 +40,7 @@ class BankReconciliationController extends Controller
     public function saveDraft(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'account_id' => ['required', 'integer', 'exists:chart_of_accounts,id'],
+            'account_id' => ['required', 'integer', TenantRule::exists('chart_of_accounts')],
             'statement_date' => ['required', 'date'],
             'statement_closing' => ['required', 'numeric'],
             'notes' => ['nullable', 'string', 'max:1000'],

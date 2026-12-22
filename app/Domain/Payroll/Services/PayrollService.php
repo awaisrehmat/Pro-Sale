@@ -79,6 +79,16 @@ class PayrollService
                 ->get()
                 ->groupBy('employee_id');
 
+            // Approved UNPAID leaves (LWP / is_paid=false) overlapping this payroll window
+            $unpaidLeavesByEmp = \App\Models\HrLeaveRequest::with('leaveType:id,code,name,is_paid')
+                ->whereIn('employee_id', $empIds)
+                ->where('status', 'APPROVED')
+                ->whereDate('from_date', '<=', $toDate->toDateString())
+                ->whereDate('to_date', '>=', $fromDate->toDateString())
+                ->whereHas('leaveType', fn ($q) => $q->where('is_paid', false)->orWhere('code', 'LWP'))
+                ->get()
+                ->groupBy('employee_id');
+
             // Approved pay components for this month (plus recurring components from earlier periods)
             $adjustmentsByEmp = HrPayrollAdjustment::whereIn('employee_id', $empIds)
                 ->where('status', 'APPROVED')
@@ -181,6 +191,20 @@ class PayrollService
                 $latePenaltyDays = intdiv($lateDays, $latesPerDay);
                 $deductibleDays = $absentDays + $latePenaltyDays + ($halfDays * 0.5);
 
+                // Count approved Unpaid Leave (LWP) days falling inside this payroll window
+                $unpaidLeaveDays = 0.0;
+                foreach ($unpaidLeavesByEmp->get($emp->id, collect()) as $lwp) {
+                    if ($lwp->is_half_day) {
+                        $unpaidLeaveDays += 0.5;
+                    } else {
+                        $lStart = $lwp->from_date->copy()->max($fromDate);
+                        $lEnd = $lwp->to_date->copy()->min($toDate);
+                        if ($lStart->lte($lEnd)) {
+                            $unpaidLeaveDays += ($lStart->diffInDays($lEnd) + 1);
+                        }
+                    }
+                }
+
                 $applyAttDeduction = match ($deductionMethod) {
                     'NO' => false,
                     'ONLY' => in_array((int) $emp->id, $deductionEmpIds, true),
@@ -189,7 +213,9 @@ class PayrollService
                 };
 
                 $perDayMinor = $baseMinor / $daysInMonth;
-                $attendanceDeductionMinor = $applyAttDeduction ? (int) round($perDayMinor * $deductibleDays) : 0;
+                $attPenaltyMinor = $applyAttDeduction ? (int) round($perDayMinor * $deductibleDays) : 0;
+                $unpaidLeaveMinor = $unpaidLeaveDays > 0 ? (int) round($perDayMinor * $unpaidLeaveDays) : 0;
+                $attendanceDeductionMinor = $attPenaltyMinor + $unpaidLeaveMinor;
 
                 $approvedOtMins = (int) $empAtt->where('overtime_status', 'APPROVED')->sum('overtime_approved_minutes');
                 $otMultiplier = (float) ($emp->shift?->ot_weekday_multiplier ?? 1.5);
@@ -200,8 +226,11 @@ class PayrollService
                 if ($overtimePayMinor > 0) {
                     $earningLines[] = ['label' => "Approved Overtime ({$approvedOtMins}m @ {$otMultiplier}x)", 'amount_minor' => $overtimePayMinor];
                 }
-                if ($attendanceDeductionMinor > 0) {
-                    $deductionLines[] = ['label' => "Attendance Deduction ({$absentDays}A, {$lateDays}L)", 'amount_minor' => $attendanceDeductionMinor];
+                if ($attPenaltyMinor > 0) {
+                    $deductionLines[] = ['label' => "Attendance Deduction ({$absentDays}A, {$lateDays}L)", 'amount_minor' => $attPenaltyMinor];
+                }
+                if ($unpaidLeaveMinor > 0) {
+                    $deductionLines[] = ['label' => "Unpaid Leave / LWP ({$unpaidLeaveDays}d)", 'amount_minor' => $unpaidLeaveMinor];
                 }
 
                 // Gross Salary (post attendance adjustment so GL Salaries Expense = earned compensation)
@@ -465,6 +494,21 @@ class PayrollService
 
             $breakdown['deductible_days'] = $deductibleDays;
             $breakdown['approved_ot_minutes'] = $overtimeMinutes;
+            $breakdown = $this->rebuildItemBreakdown(
+                $breakdown,
+                (int) $locked->base_salary_minor,
+                (int) $locked->stipend_minor,
+                (int) $locked->allowances_minor,
+                (int) $locked->fuel_welfare_minor,
+                (int) $locked->bonus_arrears_minor,
+                $otPayMinor,
+                $attDedMinor,
+                $taxMinor,
+                (int) $locked->eobi_deduction_minor,
+                (int) $locked->pf_employee_minor,
+                $loanDedMinor,
+                $otherDedMinor
+            );
 
             $locked->update([
                 'overtime_minutes' => $overtimeMinutes,
@@ -616,6 +660,22 @@ class PayrollService
 
                 $netMinor = max(0, $grossEarned - $loanDedMinor - $taxMinor - $eobiMinor - $pfEmpMinor - $otherDeductionsMinor);
 
+                $updatedBreakdown = $this->rebuildItemBreakdown(
+                    is_array($item->breakdown_json) ? $item->breakdown_json : [],
+                    (int) $item->base_salary_minor,
+                    (int) $item->stipend_minor,
+                    $allowancesMinor,
+                    $fuelWelfareMinor,
+                    $bonusArrearsMinor,
+                    (int) $item->overtime_pay_minor,
+                    (int) $item->attendance_deduction_minor,
+                    $taxMinor,
+                    $eobiMinor,
+                    $pfEmpMinor,
+                    $loanDedMinor,
+                    $otherDeductionsMinor
+                );
+
                 $item->update([
                     'employee_loan_id' => $loanDedMinor > 0 ? $loan?->id : null,
                     'allowances_minor' => $allowancesMinor,
@@ -626,6 +686,7 @@ class PayrollService
                     'tax_deduction_minor' => $taxMinor,
                     'other_deductions_minor' => $otherDeductionsMinor,
                     'net_salary_minor' => $netMinor,
+                    'breakdown_json' => $updatedBreakdown,
                 ]);
             }
 
@@ -674,10 +735,35 @@ class PayrollService
 
             // Deduct employee loan/advance installments under lock & log PAYROLL repayment ledger rows
             $repaymentRowsToLink = [];
+            $itemTotalsAdjusted = false;
             foreach ($locked->items->sortBy('employee_loan_id') as $item) {
                 if ($item->employee_loan_id && $item->loan_deduction_minor > 0) {
                     $loan = EmployeeLoan::query()->lockForUpdate()->findOrFail($item->employee_loan_id);
                     $actualDed = min($item->loan_deduction_minor, $loan->remaining_minor);
+
+                    // Sync clamped loan deduction back to PayrollItem so GL EMPLOYEE_LOANS_RECEIVABLE matches 1:1
+                    if ($actualDed !== (int) $item->loan_deduction_minor) {
+                        $newNet = max(
+                            0,
+                            (int) $item->gross_salary_minor
+                            - $actualDed
+                            - (int) $item->tax_deduction_minor
+                            - (int) $item->eobi_deduction_minor
+                            - (int) $item->pf_employee_minor
+                            - (int) $item->other_deductions_minor
+                        );
+                        $item->update([
+                            'loan_deduction_minor' => $actualDed,
+                            'net_salary_minor' => $newNet,
+                            'employee_loan_id' => $actualDed > 0 ? $loan->id : null,
+                        ]);
+                        $itemTotalsAdjusted = true;
+                    }
+
+                    if ($actualDed <= 0) {
+                        continue;
+                    }
+
                     $remaining = max(0, $loan->remaining_minor - $actualDed);
                     $loan->update([
                         'remaining_minor' => $remaining,
@@ -701,6 +787,11 @@ class PayrollService
                         'created_by' => $userId,
                     ]);
                 }
+            }
+
+            if ($itemTotalsAdjusted) {
+                $this->recalculateRunTotals($locked);
+                $locked->load('items');
             }
 
             HrPayrollAdjustment::where('applied_payroll_run_id', $locked->id)
@@ -773,10 +864,11 @@ class PayrollService
                     $disburseMinor = (int) $payableItems->sum('net_salary_minor');
                     $channelKey = $filter ? strtolower($filter) : 'remaining';
                     $paymentTag = SystemAccountTag::forPaymentMethod($paymentMethod);
+                    $itemBatchHash = substr(md5(implode(',', $payableItems->pluck('id')->sort()->all())), 0, 10);
                     $builder = JournalEntryBuilder::forEvent(
                         eventType: 'PAYROLL_PAID',
                         postingDate: $paymentDate,
-                        idempotencyKey: "payroll_run:{$locked->id}:pay:{$channelKey}:v1",
+                        idempotencyKey: "payroll_run:{$locked->id}:pay:{$channelKey}:{$itemBatchHash}:v1",
                         createdBy: $userId,
                     )
                         ->channel(PostingChannel::SYSTEM)
@@ -1105,11 +1197,18 @@ class PayrollService
     public function reverseRun(PayrollRun $run, string $reason, int $userId): PayrollRun
     {
         return DB::transaction(function () use ($run, $reason, $userId) {
-            app(FinancialYearService::class)->lockActive();
+            $year = app(FinancialYearService::class)->lockActive();
             $locked = PayrollRun::query()->with('items')->lockForUpdate()->findOrFail($run->id);
 
             if ($locked->status !== 'POSTED') {
                 throw ValidationException::withMessages(['status' => 'Only a POSTED (unpaid) payroll run can be reversed.']);
+            }
+            $hasDisbursements = $locked->payment_gl_transaction_id !== null
+                || $locked->items->contains(fn ($i) => $i->payout_status === 'DISTRIBUTED' || $i->release_gl_transaction_id !== null);
+            if ($hasDisbursements) {
+                throw ValidationException::withMessages([
+                    'status' => 'Cannot reverse a payroll run that already has distributed bank/cash salary payouts.',
+                ]);
             }
 
             foreach ($locked->items->sortBy('employee_loan_id') as $item) {
@@ -1127,8 +1226,13 @@ class PayrollService
                 ->where('source', 'PAYROLL')
                 ->update(['status' => 'REVERSED']);
 
+            $today = now()->toDateString();
+            $start = $year->start_date->toDateString();
+            $end = $year->end_date->toDateString();
+            $reversalDate = $today < $start ? $start : ($today > $end ? $end : $today);
+
             if ($locked->gl_transaction_id) {
-                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId);
+                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId, $reversalDate);
             }
 
             HrPayrollAdjustment::where('applied_payroll_run_id', $locked->id)
@@ -1138,5 +1242,63 @@ class PayrollService
 
             return $locked->fresh(['items.employee', 'glTransaction.reversal']);
         });
+    }
+
+    private function rebuildItemBreakdown(
+        array $existing,
+        int $baseMinor,
+        int $stipendMinor,
+        int $allowancesMinor,
+        int $fuelWelfareMinor,
+        int $bonusArrearsMinor,
+        int $overtimePayMinor,
+        int $attDedMinor,
+        int $taxMinor,
+        int $eobiMinor,
+        int $pfEmpMinor,
+        int $loanDedMinor,
+        int $otherDedMinor
+    ): array {
+        $earnings = [['label' => 'Basic Salary', 'amount_minor' => $baseMinor]];
+        if ($stipendMinor > 0) {
+            $earnings[] = ['label' => 'Stipend', 'amount_minor' => $stipendMinor];
+        }
+        if ($allowancesMinor > 0) {
+            $earnings[] = ['label' => 'Allowances', 'amount_minor' => $allowancesMinor];
+        }
+        if ($fuelWelfareMinor > 0) {
+            $earnings[] = ['label' => 'Fuel & Welfare Allowances', 'amount_minor' => $fuelWelfareMinor];
+        }
+        if ($bonusArrearsMinor > 0) {
+            $earnings[] = ['label' => 'Bonus & Arrears', 'amount_minor' => $bonusArrearsMinor];
+        }
+        if ($overtimePayMinor > 0) {
+            $earnings[] = ['label' => 'Approved Overtime', 'amount_minor' => $overtimePayMinor];
+        }
+
+        $deductions = [];
+        if ($attDedMinor > 0) {
+            $deductions[] = ['label' => 'Attendance / Unpaid Leave Deduction', 'amount_minor' => $attDedMinor];
+        }
+        if ($taxMinor > 0) {
+            $deductions[] = ['label' => 'Income Tax (FBR Slabs)', 'amount_minor' => $taxMinor];
+        }
+        if ($eobiMinor > 0) {
+            $deductions[] = ['label' => 'EOBI Contribution', 'amount_minor' => $eobiMinor];
+        }
+        if ($pfEmpMinor > 0) {
+            $deductions[] = ['label' => 'Provident Fund', 'amount_minor' => $pfEmpMinor];
+        }
+        if ($loanDedMinor > 0) {
+            $deductions[] = ['label' => 'Loan / Salary Advance Recovery', 'amount_minor' => $loanDedMinor];
+        }
+        if ($otherDedMinor > 0) {
+            $deductions[] = ['label' => 'Other Deductions / Fines', 'amount_minor' => $otherDedMinor];
+        }
+
+        $existing['earnings'] = $earnings;
+        $existing['deductions'] = $deductions;
+
+        return $existing;
     }
 }

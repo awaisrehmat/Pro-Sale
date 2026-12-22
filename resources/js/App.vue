@@ -351,13 +351,13 @@ const commandItems = computed(() => {
 const quickCreateItems = computed(() =>
     [
         { label: 'New Sales Invoice', sub: 'Direct O2C invoice & receipt', to: '/sales/new', permission: 'sales.create' },
-        { label: 'Sales Quotations', sub: 'Prepare customer price proposal', to: '/sales/quotations', permission: 'sales.view' },
+        { label: 'Sales Quotations', sub: 'Prepare customer price proposal', to: '/sales/quotations', permission: 'sales.create' },
         { label: 'Purchase Requisition', sub: 'Raise departmental demand', to: '/procurement/requisitions', permission: 'procurement.manage' },
         { label: 'Purchase Order / GRN', sub: '3-Way Match workspace', to: '/procurement', permission: 'procurement.manage' },
-        { label: 'Record Expense', sub: 'Post operating expense to GL', to: '/expenses', permission: 'expenses.view' },
-        { label: 'Manual GL Journal', sub: 'Double-entry journal voucher', to: '/general-ledger', permission: 'gl.view' },
+        { label: 'Record Expense', sub: 'Post operating expense to GL', to: '/expenses', permission: 'expenses.create' },
+        { label: 'Manual GL Journal', sub: 'Double-entry journal voucher', to: '/general-ledger', permission: 'gl.manual_journal' },
         { label: 'Post Job Opening', sub: 'Open recruitment vacancy in ATS', to: '/hr/recruitment', permission: 'hr.manage' },
-        { label: 'Add Employee', sub: 'Onboard staff in HRMS', to: '/hr/employees', permission: 'hr.view' },
+        { label: 'Add Employee', sub: 'Onboard staff in HRMS', to: '/hr/employees?new=1', permission: 'hr.manage' },
     ].filter((i) => !i.permission || permissionList.value.includes(i.permission))
 );
 

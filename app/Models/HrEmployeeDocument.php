@@ -34,6 +34,14 @@ class HrEmployeeDocument extends Model
 
     public function getFileUrlAttribute(): ?string
     {
-        return $this->file_path ? asset('storage/'.$this->file_path) : null;
+        if (! $this->file_path) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'hr.documents.download',
+            now()->addMinutes(60),
+            ['documentId' => $this->id]
+        );
     }
 }

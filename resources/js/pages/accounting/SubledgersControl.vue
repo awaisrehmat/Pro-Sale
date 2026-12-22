@@ -161,7 +161,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
 import DataPagination from '../../components/common/DataPagination.vue';
@@ -219,6 +219,18 @@ function selectControl(key) {
   router.replace({ query: { control: key } });
   loadControl();
 }
+
+watch(
+  () => route.query.control,
+  (val) => {
+    const next = controlTabs.some((t) => t.key === val) ? val : 'CUSTOMER';
+    if (next !== activeControl.value) {
+      activeControl.value = next;
+      partyLedger.value = null;
+      loadControl();
+    }
+  }
+);
 
 async function openPartyLedger(row) {
   try {

@@ -755,7 +755,7 @@ class HrEmployeeController extends Controller
 
         $companyId = app(CompanyContext::class)->requireId();
         $file = $request->file('file');
-        $path = $file->store("hr-documents/company-{$companyId}", 'public');
+        $path = $file->store("hr-documents/company-{$companyId}", 'local');
 
         $document = $employee->documents()->create([
             'document_type' => $data['document_type'],
@@ -774,11 +774,26 @@ class HrEmployeeController extends Controller
     {
         abort_unless($document->employee_id === $employee->id, 404);
         if ($document->file_path) {
+            Storage::disk('local')->delete($document->file_path);
             Storage::disk('public')->delete($document->file_path);
         }
         $document->delete();
 
         return $this->ok(null, 'Document deleted.');
+    }
+
+    public function downloadDocument(Request $request, int $documentId)
+    {
+        abort_unless($request->hasValidSignature(), 403, 'Invalid or expired document link.');
+        $document = HrEmployeeDocument::withoutGlobalScopes()->findOrFail($documentId);
+        abort_unless($document->file_path, 404);
+
+        $disk = Storage::disk('local')->exists($document->file_path)
+            ? 'local'
+            : (Storage::disk('public')->exists($document->file_path) ? 'public' : null);
+        abort_unless($disk !== null, 404);
+
+        return Storage::disk($disk)->response($document->file_path, $document->original_filename ?: basename($document->file_path));
     }
 
     // --- Employment Certificate PDF ---
@@ -872,7 +887,30 @@ class HrEmployeeController extends Controller
             'pf_enabled' => ['sometimes', 'boolean'],
             'pf_employee_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
             'pf_employer_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
-            'user_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('group_id', $request->user()->group_id)],
+            'user_id' => [
+                'nullable',
+                'integer',
+                function (string $attr, $value, \Closure $fail) use ($request): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    $companyId = app(CompanyContext::class)->requireId();
+                    $target = User::find((int) $value);
+                    if (! $target || $target->group_id !== $request->user()->group_id) {
+                        $fail('Selected user does not belong to your organization.');
+
+                        return;
+                    }
+                    if (! $request->user()->is_group_admin && ($target->is_group_admin || $target->hasRole('Administrator'))) {
+                        $fail('You cannot link an Administrator user account.');
+
+                        return;
+                    }
+                    if (! $target->is_group_admin && ! $target->companies()->where('companies.id', $companyId)->exists()) {
+                        $fail('Selected user is not assigned to the active company.');
+                    }
+                },
+            ],
             'create_portal_account' => ['sometimes', 'boolean'],
             'portal_password' => ['nullable', 'string', 'min:8', 'max:100'],
         ]);
@@ -885,16 +923,31 @@ class HrEmployeeController extends Controller
         }
 
         $company = app(CompanyContext::class)->company();
-        $user = User::firstOrCreate(
-            ['email' => strtolower(trim($data['email']))],
-            [
+        $email = strtolower(trim($data['email']));
+        $existing = User::where('email', $email)->first();
+
+        if ($existing) {
+            if ($existing->group_id !== $actor->group_id) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'email' => ['This email address is already registered to another organization.'],
+                ]);
+            }
+            if (! $actor->is_group_admin && ($existing->is_group_admin || $existing->hasRole('Administrator'))) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'email' => ['Cannot attach an existing Administrator account as an employee portal user.'],
+                ]);
+            }
+            $user = $existing;
+        } else {
+            $user = User::create([
+                'email' => $email,
                 'group_id' => $actor->group_id,
                 'name' => trim($data['name']),
                 'password' => $data['portal_password'],
                 'is_group_admin' => false,
                 'is_active' => true,
-            ]
-        );
+            ]);
+        }
 
         if ($company) {
             $user->companies()->syncWithoutDetaching([$company->id]);

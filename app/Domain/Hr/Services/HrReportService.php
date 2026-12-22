@@ -514,7 +514,7 @@ class HrReportService
         $present = $records->whereIn('status', ['P', 'E'])->count();
         $late = $records->where('status', 'L')->count();
         $absent = $records->where('status', 'A')->count();
-        $otHours = round($records->sum('approved_overtime_minutes') / 60, 1);
+        $otHours = round($records->sum('overtime_approved_minutes') / 60, 1);
 
         return [
             'summary' => [
@@ -546,7 +546,7 @@ class HrReportService
                 'check_out' => $r->check_out ? Carbon::parse($r->check_out)->format('H:i') : '—',
                 'late_minutes' => (int) ($r->late_minutes ?? 0),
                 'worked_minutes' => (int) ($r->worked_minutes ?? 0),
-                'approved_ot' => (int) ($r->approved_overtime_minutes ?? 0),
+                'approved_ot' => (int) ($r->overtime_approved_minutes ?? 0),
                 'status' => $r->status,
             ])->values()->all(),
         ];
@@ -588,7 +588,7 @@ class HrReportService
             $le = $recs->where('status', 'LE')->count();
             $hwo = $recs->whereIn('status', ['H', 'WO', 'E'])->count();
             $lateMin = (int) $recs->sum('late_minutes');
-            $otMin = (int) $recs->sum('approved_overtime_minutes');
+            $otMin = (int) $recs->sum('overtime_approved_minutes');
             $workDays = $p + $l + $hd + $a;
             $rate = $workDays > 0 ? round((($p + $l + ($hd * 0.5)) / $workDays) * 100, 1) : 0.0;
 

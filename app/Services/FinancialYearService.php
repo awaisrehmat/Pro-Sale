@@ -85,12 +85,12 @@ class FinancialYearService
                 $in = (float) $movement->quantity_in;
                 $out = (float) $movement->quantity_out;
 
-                if ($in > 0 && $movement->movement_type === 'purchase') {
+                if ($in > 0 && in_array($movement->movement_type, ['purchase', 'sales_return', 'material_issuance_return'], true)) {
                     $totalQty = $quantity + $in;
                     $cost = $totalQty > 0
                         ? round((($quantity * $cost) + ($in * (float) $movement->unit_cost)) / $totalQty, 2)
                         : $cost;
-                } elseif ($out > 0 && $movement->movement_type === 'purchase_cancellation') {
+                } elseif ($out > 0 && in_array($movement->movement_type, ['purchase_cancellation', 'purchase_return', 'sales_return_reversal'], true)) {
                     $afterQty = round($quantity - $out, 3);
                     $cost = $afterQty > 0
                         ? max(0, round((($quantity * $cost) - ($out * (float) $movement->unit_cost)) / $afterQty, 2))
@@ -136,6 +136,13 @@ class FinancialYearService
             ->groupBy('supplier_id')
             ->pluck('total', 'supplier_id');
 
+        $viNetBySupplier = \App\Models\VendorInvoice::where('financial_year_id', $year->id)
+            ->where('status', 'POSTED')
+            ->selectRaw('supplier_id, SUM(due_minor) as due_minor')
+            ->groupBy('supplier_id')
+            ->pluck('due_minor', 'supplier_id')
+            ->map(fn ($m) => round(((int) $m) / 100, 2));
+
         $paymentsBySupplier = Payment::where('financial_year_id', $year->id)
             ->where('payment_type', 'supplier_payment')
             ->where('is_reversed', false)
@@ -149,6 +156,14 @@ class FinancialYearService
             ->groupBy('customer_id')
             ->pluck('total', 'customer_id');
 
+        $arCreditsByCustomer = \App\Models\SalesReturn::where('financial_year_id', $year->id)
+            ->where('status', 'POSTED')
+            ->where('refund_mode', 'AR_CREDIT')
+            ->selectRaw('customer_id, SUM(total_credit_minor) as credit_minor')
+            ->groupBy('customer_id')
+            ->pluck('credit_minor', 'customer_id')
+            ->map(fn ($m) => round(((int) $m) / 100, 2));
+
         $paymentsByCustomer = Payment::where('financial_year_id', $year->id)
             ->where('payment_type', 'customer_payment')
             ->where('is_reversed', false)
@@ -158,7 +173,7 @@ class FinancialYearService
 
         $supplierQuery = Supplier::query()->orderBy('name');
         if ($year->status !== 'active') {
-            $supplierIds = $supplierOpenings->keys()->merge($purchasesBySupplier->keys())->merge($paymentsBySupplier->keys())->unique()->values()->all();
+            $supplierIds = $supplierOpenings->keys()->merge($purchasesBySupplier->keys())->merge($viNetBySupplier->keys())->merge($paymentsBySupplier->keys())->unique()->values()->all();
             $supplierQuery->where(function ($nested) use ($year, $supplierIds) {
                 $nested->whereDate('created_at', '<=', $year->end_date);
                 if (! empty($supplierIds)) {
@@ -166,12 +181,12 @@ class FinancialYearService
                 }
             });
         }
-        $supplierBalances = $supplierQuery->get()->map(function ($supplier) use ($year, $supplierOpenings, $purchasesBySupplier, $paymentsBySupplier) {
+        $supplierBalances = $supplierQuery->get()->map(function ($supplier) use ($year, $supplierOpenings, $purchasesBySupplier, $viNetBySupplier, $paymentsBySupplier) {
             $hasOpening = $supplierOpenings->has($supplier->id);
             $opening = $hasOpening
                 ? (float) $supplierOpenings->get($supplier->id)
                 : ($year->status === 'active' ? (float) $supplier->opening_balance : 0.0);
-            $purchases = (float) ($purchasesBySupplier->get($supplier->id) ?? 0);
+            $purchases = (float) ($purchasesBySupplier->get($supplier->id) ?? 0) + (float) ($viNetBySupplier->get($supplier->id) ?? 0);
             $paid = (float) ($paymentsBySupplier->get($supplier->id) ?? 0);
 
             return [
@@ -185,7 +200,7 @@ class FinancialYearService
 
         $customerQuery = Customer::query()->orderBy('name');
         if ($year->status !== 'active') {
-            $customerIds = $customerOpenings->keys()->merge($salesByCustomer->keys())->merge($paymentsByCustomer->keys())->unique()->values()->all();
+            $customerIds = $customerOpenings->keys()->merge($salesByCustomer->keys())->merge($arCreditsByCustomer->keys())->merge($paymentsByCustomer->keys())->unique()->values()->all();
             $customerQuery->where(function ($nested) use ($year, $customerIds) {
                 $nested->whereDate('created_at', '<=', $year->end_date);
                 if (! empty($customerIds)) {
@@ -193,12 +208,12 @@ class FinancialYearService
                 }
             });
         }
-        $customerBalances = $customerQuery->get()->map(function ($customer) use ($year, $customerOpenings, $salesByCustomer, $paymentsByCustomer) {
+        $customerBalances = $customerQuery->get()->map(function ($customer) use ($year, $customerOpenings, $salesByCustomer, $arCreditsByCustomer, $paymentsByCustomer) {
             $hasOpening = $customerOpenings->has($customer->id);
             $opening = $hasOpening
                 ? (float) $customerOpenings->get($customer->id)
                 : ($year->status === 'active' ? (float) $customer->opening_balance : 0.0);
-            $sales = (float) ($salesByCustomer->get($customer->id) ?? 0);
+            $sales = (float) ($salesByCustomer->get($customer->id) ?? 0) - (float) ($arCreditsByCustomer->get($customer->id) ?? 0);
             $received = (float) ($paymentsByCustomer->get($customer->id) ?? 0);
 
             return [
@@ -295,6 +310,7 @@ class FinancialYearService
             }
 
             $periodService = app(\App\Domain\Accounting\Services\FiscalPeriodService::class);
+            $this->postYearEndClosingJournal($year, $userId);
             $periodService->lockAllForFinancialYear($year, $userId);
             $periodService->ensurePeriodsForYear($next);
 
@@ -302,6 +318,101 @@ class FinancialYearService
 
             return $year->fresh(['closedBy:id,name']);
         });
+    }
+
+    /**
+     * Post a balanced YEAR_END_CLOSING journal transferring net P&L (Revenue, COGS, Expenses)
+     * into Retained Earnings (3020-01-001) on the fiscal year end date before locking periods.
+     */
+    private function postYearEndClosingJournal(FinancialYear $year, int $userId): void
+    {
+        app(\App\Domain\Accounting\Services\ChartOfAccountsService::class)->ensureSeededForActiveCompany();
+
+        $pnlClasses = [
+            \App\Domain\Accounting\Enums\AccountClass::REVENUE->value,
+            \App\Domain\Accounting\Enums\AccountClass::COGS->value,
+            \App\Domain\Accounting\Enums\AccountClass::EXPENSE->value,
+        ];
+
+        $accounts = \App\Models\ChartOfAccount::where('is_postable', true)
+            ->whereIn('account_class', $pnlClasses)
+            ->get()
+            ->keyBy('id');
+
+        if ($accounts->isEmpty()) {
+            return;
+        }
+
+        $aggregates = \App\Models\LedgerEntry::query()
+            ->join('transactions', 'transactions.id', '=', 'ledger_entries.transaction_id')
+            ->whereIn('ledger_entries.account_id', $accounts->keys())
+            ->whereDate('ledger_entries.posting_date', '>=', $year->start_date->toDateString())
+            ->whereDate('ledger_entries.posting_date', '<=', $year->end_date->toDateString())
+            ->where('transactions.event_type', '!=', 'YEAR_END_CLOSING')
+            ->selectRaw('ledger_entries.account_id, COALESCE(SUM(ledger_entries.debit_minor), 0) as d, COALESCE(SUM(ledger_entries.credit_minor), 0) as c')
+            ->groupBy('ledger_entries.account_id')
+            ->get();
+
+        $builder = \App\Domain\Accounting\DTO\JournalEntryBuilder::forEvent(
+            eventType: 'YEAR_END_CLOSING',
+            postingDate: $year->end_date->toDateString(),
+            idempotencyKey: "fy_close:{$year->id}:v1",
+            createdBy: $userId,
+        )
+            ->channel(\App\Domain\Accounting\Enums\PostingChannel::CLOSING)
+            ->allowSoftClosed(true)
+            ->source('financial_year', $year->id)
+            ->description("Fiscal Year {$year->name} closing entry to Retained Earnings")
+            ->auditSnapshot(['financial_year_id' => $year->id, 'financial_year' => $year->name]);
+
+        $netCreditToRetained = 0;
+        $lineCount = 0;
+
+        foreach ($aggregates as $agg) {
+            $debit = (int) $agg->d;
+            $credit = (int) $agg->c;
+            $diff = $credit - $debit; // positive = net credit balance (e.g. Revenue), negative = net debit balance (e.g. COGS/Expense)
+            if ($diff === 0) {
+                continue;
+            }
+            $acc = $accounts->get((int) $agg->account_id);
+            if (! $acc) {
+                continue;
+            }
+            if ($diff > 0) {
+                $builder->debit($acc, $diff, null, null, "Close {$acc->account_code} ({$year->name})");
+                $netCreditToRetained += $diff;
+            } else {
+                $abs = abs($diff);
+                $builder->credit($acc, $abs, null, null, "Close {$acc->account_code} ({$year->name})");
+                $netCreditToRetained -= $abs;
+            }
+            $lineCount++;
+        }
+
+        if ($lineCount === 0) {
+            return;
+        }
+
+        if ($netCreditToRetained > 0) {
+            $builder->credit(
+                \App\Domain\Accounting\Enums\SystemAccountTag::RETAINED_EARNINGS,
+                $netCreditToRetained,
+                null,
+                null,
+                "Net profit transferred to Retained Earnings ({$year->name})"
+            );
+        } elseif ($netCreditToRetained < 0) {
+            $builder->debit(
+                \App\Domain\Accounting\Enums\SystemAccountTag::RETAINED_EARNINGS,
+                abs($netCreditToRetained),
+                null,
+                null,
+                "Net loss transferred to Retained Earnings ({$year->name})"
+            );
+        }
+
+        app(\App\Domain\Accounting\Services\AccountingPostingService::class)->post($builder);
     }
 
     public function updateAccountOpenings(FinancialYear $year, array $balances): array

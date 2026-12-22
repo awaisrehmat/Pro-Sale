@@ -387,8 +387,13 @@ class RecruitmentService
                 'changed_by' => $userId,
             ]);
 
+            $perDayMinor = (int) round($baseMinor / 30);
+            $perHourMinor = (int) round($perDayMinor / 8);
+            $activeSessionId = \App\Models\PayrollSession::whereIn('status', ['OPEN', 'LOCKED'])->orderByDesc('id')->value('id');
+
             HrSalaryRevision::create([
                 'employee_id' => $employee->id,
+                'payroll_session_id' => $activeSessionId,
                 'revision_number' => Numbers::next('SAL', $joiningDate),
                 'revision_type' => 'INITIAL',
                 'effective_date' => $joiningDate,
@@ -398,12 +403,32 @@ class RecruitmentService
                 'new_stipend_minor' => $stipendMinor,
                 'increment_minor' => $baseMinor,
                 'increment_percent' => 0,
+                'per_day_minor' => $perDayMinor,
+                'per_hour_minor' => $perHourMinor,
                 'status' => 'APPLIED',
                 'remarks' => "Initial offer package from {$job->job_code} ({$job->title})",
                 'created_by' => $userId,
                 'approved_by' => $userId,
                 'approved_at' => now(),
+                'applied_at' => now(),
             ]);
+
+            // Allocate default current-year leave quotas for newly onboarded employee
+            $hireYear = (int) date('Y', strtotime($joiningDate));
+            $leaveTypes = \App\Models\HrLeaveType::where('is_active', true)->get();
+            foreach ($leaveTypes as $lt) {
+                $quota = (float) ($lt->annual_quota_days ?? 0);
+                \App\Models\HrLeaveBalance::firstOrCreate(
+                    ['employee_id' => $employee->id, 'leave_type_id' => $lt->id, 'year' => $hireYear],
+                    [
+                        'allocated_days' => $quota,
+                        'carry_forward_days' => 0,
+                        'used_days' => 0,
+                        'pending_days' => 0,
+                        'remaining_days' => $lt->is_paid ? $quota : 0,
+                    ]
+                );
+            }
 
             $locked->update([
                 'stage' => 'HIRED',
@@ -430,10 +455,16 @@ class RecruitmentService
 
     private function nextEmployeeCode(): string
     {
-        $n = Employee::count() + 1;
+        $existingMax = 0;
+        foreach (Employee::where('employee_code', 'like', 'EMP-%')->pluck('employee_code') as $code) {
+            if (preg_match('/(\d+)$/', (string) $code, $m)) {
+                $existingMax = max($existingMax, (int) $m[1]);
+            }
+        }
+
         do {
-            $code = 'EMP-'.str_pad((string) $n, 3, '0', STR_PAD_LEFT);
-            $n++;
+            $code = \App\Support\Numbers::nextSequential('EMP', 'ALL', 'EMP-', 3, $existingMax);
+            $existingMax++;
         } while (Employee::where('employee_code', $code)->exists());
 
         return $code;

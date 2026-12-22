@@ -46,9 +46,6 @@ class PayrollSalaryController extends Controller
         if ($request->filled('location_id')) {
             $baseQuery->where('location_id', (int) $request->input('location_id'));
         }
-        if ($request->filled('payroll_session_id')) {
-            $query->where('payroll_session_id', (int) $request->input('payroll_session_id'));
-        }
         if ($request->filled('employee_id')) {
             $baseQuery->where('id', (int) $request->input('employee_id'));
         }

@@ -63,7 +63,11 @@ class PurchaseService
                 'created_by' => $userId,
             ]);
 
-            foreach ($data['items'] as $item) {
+            $netHeaderAdjustment = round($additionalCost - $headerDiscount, 2);
+            $allocatedAdjustment = 0.0;
+            $itemCount = count($data['items']);
+
+            foreach ($data['items'] as $idx => $item) {
                 $p = Product::query()->lockForUpdate()->where('is_active', true)->findOrFail($item['product_id']);
                 $qty = (float) $item['quantity'];
                 $price = (float) $item['unit_price'];
@@ -71,6 +75,18 @@ class PurchaseService
                 $oldStock = (float) $p->current_stock;
                 $oldCost = (float) $p->average_cost;
                 $line = round($qty * $price - $itemDiscount, 2);
+
+                // Allocate header discount & additional freight/landed cost proportionally so Stock Book === GL INVENTORY_ASSET
+                if ($idx === $itemCount - 1) {
+                    $lineAdj = round($netHeaderAdjustment - $allocatedAdjustment, 2);
+                } else {
+                    $share = $subtotal > 0 ? ($line / $subtotal) : (1 / max(1, $itemCount));
+                    $lineAdj = round($netHeaderAdjustment * $share, 2);
+                    $allocatedAdjustment = round($allocatedAdjustment + $lineAdj, 2);
+                }
+                $landedLineTotal = max(0.0, round($line + $lineAdj, 2));
+                $landedUnitCost = $qty > 0 ? round($landedLineTotal / $qty, 4) : $price;
+
                 $purchase->items()->create([
                     'product_id' => $p->id,
                     'quantity' => $qty,
@@ -79,9 +95,11 @@ class PurchaseService
                     'line_total' => $line,
                     'previous_average_cost' => $oldCost,
                 ]);
-                $newCost = ($oldStock + $qty) > 0 ? round((($oldStock * $oldCost) + ($qty * $price)) / ($oldStock + $qty), 2) : 0;
+                $newCost = ($oldStock + $qty) > 0
+                    ? round((($oldStock * $oldCost) + $landedLineTotal) / ($oldStock + $qty), 2)
+                    : 0;
                 $p->update(['average_cost' => $newCost, 'purchase_price' => $price]);
-                $this->stock->move($p, $qty, 0, 'purchase', $purchase, $purchase->purchase_number, $price, $userId, null, $data['purchase_date']);
+                $this->stock->move($p, $qty, 0, 'purchase', $purchase, $purchase->purchase_number, round($landedUnitCost, 2), $userId, null, $data['purchase_date']);
             }
 
             // Double-entry GL posting: DR Inventory Asset / CR AP Control (VENDOR)
@@ -168,18 +186,33 @@ class PurchaseService
             $end = $year->end_date->toDateString();
             $movementDate = $today < $start ? $start : ($today > $end ? $end : $today);
 
-            foreach ($purchase->items as $item) {
+            $cancelSub = (float) $purchase->subtotal;
+            $cancelNetAdj = round((float) $purchase->additional_cost - (float) $purchase->discount, 2);
+            $cancelAllocated = 0.0;
+            $cancelCount = $purchase->items->count();
+
+            foreach ($purchase->items->values() as $idx => $item) {
                 $p = Product::query()->lockForUpdate()->findOrFail($item->product_id);
                 $beforeQty = (float) $p->current_stock;
                 $beforeAvg = (float) $p->average_cost;
                 $qty = (float) $item->quantity;
-                $unitPrice = (float) $item->unit_price;
+                $line = (float) $item->line_total;
 
-                $this->stock->move($p, 0, $qty, 'purchase_cancellation', $purchase, $purchase->purchase_number, $unitPrice, $userId, null, $movementDate);
+                if ($idx === $cancelCount - 1) {
+                    $lineAdj = round($cancelNetAdj - $cancelAllocated, 2);
+                } else {
+                    $share = $cancelSub > 0 ? ($line / $cancelSub) : (1 / max(1, $cancelCount));
+                    $lineAdj = round($cancelNetAdj * $share, 2);
+                    $cancelAllocated = round($cancelAllocated + $lineAdj, 2);
+                }
+                $landedLineTotal = max(0.0, round($line + $lineAdj, 2));
+                $landedUnitCost = $qty > 0 ? round($landedLineTotal / $qty, 2) : (float) $item->unit_price;
+
+                $this->stock->move($p, 0, $qty, 'purchase_cancellation', $purchase, $purchase->purchase_number, $landedUnitCost, $userId, null, $movementDate);
 
                 $afterQty = round($beforeQty - $qty, 3);
                 $newAvg = $afterQty > 0
-                    ? max(0, round((($beforeQty * $beforeAvg) - ($qty * $unitPrice)) / $afterQty, 2))
+                    ? max(0, round((($beforeQty * $beforeAvg) - $landedLineTotal) / $afterQty, 2))
                     : (float) $item->previous_average_cost;
                 $p->update(['average_cost' => $newAvg]);
             }

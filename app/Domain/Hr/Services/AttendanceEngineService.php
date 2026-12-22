@@ -359,10 +359,29 @@ class AttendanceEngineService
     public function syncBioTimeDevice(HrBiometricDevice $device, Carbon $from, Carbon $to, ?int $actorId = null): array
     {
         $baseUrl = rtrim($device->base_url, '/');
-        $token = $device->api_token_encrypted ? Crypt::decryptString($device->api_token_encrypted) : null;
+        $parsed = parse_url($baseUrl);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        if (! in_array($scheme, ['http', 'https'], true) || in_array($host, ['localhost', '127.0.0.1', '::1', '0.0.0.0', '169.254.169.254'], true)) {
+            throw ValidationException::withMessages(['device_id' => 'Blocked unsafe biometric device host.']);
+        }
 
-        $authenticate = function () use ($device, $baseUrl): string {
-            $password = $device->password_encrypted ? Crypt::decryptString($device->password_encrypted) : '';
+        $unwrap = static function (?string $val): ?string {
+            if ($val === null || $val === '') {
+                return null;
+            }
+            try {
+                // Backward compatibility for legacy double-encrypted rows
+                return Crypt::decryptString($val);
+            } catch (\Throwable) {
+                return $val;
+            }
+        };
+
+        $token = $unwrap($device->api_token_encrypted);
+
+        $authenticate = function () use ($device, $baseUrl, $unwrap): string {
+            $password = $unwrap($device->password_encrypted) ?? '';
             $authRes = Http::timeout(15)->post("{$baseUrl}/jwt-api-token-auth/", [
                 'username' => $device->username,
                 'password' => $password,
@@ -373,7 +392,7 @@ class AttendanceEngineService
                 ]);
             }
             $newToken = (string) $authRes->json('token');
-            $device->update(['api_token_encrypted' => Crypt::encryptString($newToken)]);
+            $device->update(['api_token_encrypted' => $newToken]);
 
             return $newToken;
         };
@@ -403,8 +422,9 @@ class AttendanceEngineService
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('BioTime sync connection failed', ['device_id' => $device->id, 'error' => $e->getMessage()]);
             throw ValidationException::withMessages([
-                'device_id' => 'Could not reach biometric server at '.$baseUrl.': '.$e->getMessage(),
+                'device_id' => 'Could not reach the configured biometric server. Check network connectivity and server status.',
             ]);
         }
 

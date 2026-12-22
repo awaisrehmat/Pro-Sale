@@ -628,18 +628,15 @@ class ProcurementWorkflowService
 
     protected function nextNumber(string $modelClass, string $column, string $prefix, int $year): string
     {
+        $companyId = app(\App\Tenancy\CompanyContext::class)->requireId();
         $head = "{$prefix}-{$year}-";
         $latest = $modelClass::withoutGlobalScopes()
-            ->where('company_id', app(\App\Tenancy\CompanyContext::class)->requireId())
+            ->where('company_id', $companyId)
             ->where($column, 'like', "{$head}%")
             ->orderByDesc('id')
             ->value($column);
+        $existingMax = ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) ? (int) $m[1] : 0;
 
-        $seq = 1;
-        if ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) {
-            $seq = ((int) $m[1]) + 1;
-        }
-
-        return sprintf('%s%04d', $head, $seq);
+        return \App\Support\Numbers::nextSequential($prefix, (string) $year, $head, 4, $existingMax, $companyId);
     }
 }

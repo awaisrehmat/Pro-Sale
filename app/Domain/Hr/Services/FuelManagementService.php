@@ -532,12 +532,8 @@ class FuelManagementService
             ->where('bill_number', 'like', "{$head}%")
             ->orderByDesc('id')
             ->value('bill_number');
+        $existingMax = ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) ? (int) $m[1] : 0;
 
-        $seq = 1;
-        if ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) {
-            $seq = ((int) $m[1]) + 1;
-        }
-
-        return sprintf('%s%04d', $head, $seq);
+        return \App\Support\Numbers::nextSequential('FLB', (string) $year, $head, 4, $existingMax, $companyId);
     }
 }

@@ -422,7 +422,7 @@ class HrSettingsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'protocol' => ['required', 'in:ZKTECO_BIOTIME,GENERIC_REST'],
-            'base_url' => ['required', 'url', 'max:255'],
+            'base_url' => ['required', 'url', 'max:255', $this->safeBiometricUrlRule()],
             'username' => ['nullable', 'string', 'max:120'],
             'password' => ['nullable', 'string', 'max:200'],
             'location_id' => ['nullable', 'integer', TenantRule::exists('hr_locations')],
@@ -434,7 +434,7 @@ class HrSettingsController extends Controller
             'protocol' => $data['protocol'],
             'base_url' => rtrim($data['base_url'], '/'),
             'username' => $data['username'] ?? null,
-            'password_encrypted' => ! empty($data['password']) ? Crypt::encryptString($data['password']) : null,
+            'password_encrypted' => ! empty($data['password']) ? $data['password'] : null,
             'location_id' => $data['location_id'] ?? null,
             'is_active' => $data['is_active'] ?? true,
         ]);
@@ -447,7 +447,7 @@ class HrSettingsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'protocol' => ['required', 'in:ZKTECO_BIOTIME,GENERIC_REST'],
-            'base_url' => ['required', 'url', 'max:255'],
+            'base_url' => ['required', 'url', 'max:255', $this->safeBiometricUrlRule()],
             'username' => ['nullable', 'string', 'max:120'],
             'password' => ['nullable', 'string', 'max:200'],
             'location_id' => ['nullable', 'integer', TenantRule::exists('hr_locations')],
@@ -463,13 +463,47 @@ class HrSettingsController extends Controller
             'is_active' => $data['is_active'] ?? $device->is_active,
         ];
         if (! empty($data['password'])) {
-            $payload['password_encrypted'] = Crypt::encryptString($data['password']);
+            $payload['password_encrypted'] = $data['password'];
             $payload['api_token_encrypted'] = null;
         }
 
         $device->update($payload);
 
         return $this->ok($device->fresh('location:id,code,name'), 'Biometric device updated.');
+    }
+
+    private function safeBiometricUrlRule(): \Closure
+    {
+        return function (string $attr, $value, \Closure $fail): void {
+            $parsed = parse_url((string) $value);
+            $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+            $host = strtolower((string) ($parsed['host'] ?? ''));
+
+            if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
+                $fail('Biometric device URL must use http or https with a valid host.');
+
+                return;
+            }
+            if (in_array($host, ['localhost', '127.0.0.1', '::1', '0.0.0.0', '169.254.169.254', 'metadata.google.internal'], true)) {
+                $fail('Loopback and cloud metadata endpoints are not allowed for biometric devices.');
+
+                return;
+            }
+            $allowLan = filter_var(env('BIOTIME_ALLOW_LAN', true), FILTER_VALIDATE_BOOL);
+            $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+            foreach ($ips as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE) === false) {
+                    $fail('Reserved/link-local IP addresses are not permitted.');
+
+                    return;
+                }
+                if (! $allowLan && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+                    $fail('Private LAN IP addresses require BIOTIME_ALLOW_LAN=true in server configuration.');
+
+                    return;
+                }
+            }
+        };
     }
 
     public function destroyBiometricDevice(HrBiometricDevice $device): JsonResponse

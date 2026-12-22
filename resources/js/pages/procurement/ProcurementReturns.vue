@@ -338,6 +338,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import { localDateString } from '../../services/format';
 import DataPagination from '../../components/common/DataPagination.vue';
 import { useClientPagination } from '../../composables/usePagination';
 
@@ -358,7 +359,7 @@ const inspectReturn = ref(null);
 const reversingTarget = ref(null);
 const reverseReason = ref('');
 
-const today = new Date().toISOString().slice(0, 10);
+const today = localDateString();
 const form = reactive({
   return_type: 'GRN_RETURN',
   receiving_order_id: '',

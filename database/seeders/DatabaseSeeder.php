@@ -73,7 +73,10 @@ class DatabaseSeeder extends Seeder {
         $administratorRole->syncPermissions(
             Permission::where('guard_name', 'sanctum')->get()
         );
-        $managerRole->syncPermissions(array_values(array_diff($permissions, ['users.manage', 'settings.manage', 'financial_years.manage'])));
+        $managerRole->syncPermissions(array_values(array_diff($permissions, [
+            'users.manage', 'settings.manage', 'financial_years.manage',
+            'companies.manage', 'reports.consolidated', 'gl.manage_coa', 'fiscal_periods.manage',
+        ])));
         $operatorRole->syncPermissions([
             'dashboard.view', 'products.view', 'suppliers.view', 'customers.view',
             'purchases.view', 'purchases.create', 'sales.view', 'sales.create',

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
 
 const loading = ref(true);
@@ -17,7 +18,7 @@ const finalSettlements = ref([]);
 const fuelData = ref({ quota: null, bills: [] });
 const showEssFuelModal = ref(false);
 const essFuelForm = reactive({
-    bill_date: new Date().toISOString().slice(0, 10),
+    bill_date: localDateString(),
     receipt_no: '',
     station: '',
     odometer_km: '',
@@ -34,7 +35,7 @@ const ackModal = reactive({
 
 const showAdjModal = ref(false);
 const adjForm = reactive({
-    attendance_date: new Date().toISOString().slice(0, 10),
+    attendance_date: localDateString(),
     adjustment_type: 'BOTH',
     requested_check_in: '09:00',
     requested_check_out: '18:00',
@@ -44,8 +45,8 @@ const adjForm = reactive({
 const showLeaveModal = ref(false);
 const leaveForm = reactive({
     leave_type_id: '',
-    from_date: new Date().toISOString().slice(0, 10),
-    to_date: new Date().toISOString().slice(0, 10),
+    from_date: localDateString(),
+    to_date: localDateString(),
     is_half_day: false,
     reason: '',
 });

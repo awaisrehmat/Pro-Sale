@@ -293,11 +293,12 @@
 import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
+import { localDateString } from '../../services/format';
 
 const route = useRoute();
 const router = useRouter();
 
-const today = new Date().toISOString().slice(0, 10);
+const today = localDateString();
 const yearStart = `${new Date().getFullYear()}-01-01`;
 
 const validTabs = ['trial-balance', 'income-statement', 'balance-sheet', 'cash-flow'];

@@ -59,7 +59,7 @@ class HrReportController extends Controller
     public function consolidated(Request $request): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user && $user->group_id, 403, 'Group access is required for consolidated HR reports.');
+        abort_unless($user && $user->group_id && $user->is_group_admin, 403, 'Group administrator access is required for consolidated HR reports.');
 
         $year = $request->filled('year') ? $request->integer('year') : null;
         $month = $request->filled('month') ? $request->integer('month') : null;

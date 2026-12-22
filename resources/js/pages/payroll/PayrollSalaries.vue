@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
+import { localDateString } from '../../services/format';
 import AppIcon from '../../components/common/AppIcon.vue';
 import DataPagination from '../../components/common/DataPagination.vue';
 import { useClientPagination } from '../../composables/usePagination';
@@ -142,7 +143,7 @@ const reviseForm = reactive({
     value: 10,
     new_stipend: 0,
     revision_type: 'ANNUAL_INCREMENT',
-    effective_date: new Date().toISOString().slice(0, 10),
+    effective_date: localDateString(),
     apply_immediately: true,
     remarks: '',
     payment_mode: 'BANK',
@@ -197,7 +198,7 @@ const bulkForm = reactive({
     change_mode: 'PERCENTAGE',
     value: 10,
     revision_type: 'ANNUAL_INCREMENT',
-    effective_date: new Date().toISOString().slice(0, 10),
+    effective_date: localDateString(),
     apply_immediately: true,
     remarks: '',
 });
@@ -341,7 +342,7 @@ function openRevise(row) {
         value: 10,
         new_stipend: Number(row.stipend_minor || 0) / 100,
         revision_type: 'ANNUAL_INCREMENT',
-        effective_date: new Date().toISOString().slice(0, 10),
+        effective_date: localDateString(),
         apply_immediately: true,
         remarks: '',
         payment_mode: row.payment_mode || 'BANK',
@@ -412,7 +413,7 @@ function openBulkModal() {
         change_mode: 'PERCENTAGE',
         value: 10,
         revision_type: 'ANNUAL_INCREMENT',
-        effective_date: new Date().toISOString().slice(0, 10),
+        effective_date: localDateString(),
         apply_immediately: true,
         remarks: `Annual Salary Increment ${new Date().getFullYear()}`,
     });

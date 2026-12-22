@@ -352,3 +352,35 @@ html.dark-layout .erp-auth-error {
 html.dark-layout .text-link { color: #a5b4fc; }
 html.dark-layout .hrd-gauge-wrap svg circle:first-child,
 html.dark-layout .hrd-donut-wrap svg circle:first-child { stroke: #343d55; }
+
+/* Legacy app.css & modal Dark Mode overrides */
+html.dark-layout .user-form-panel {
+    background: #283046 !important;
+    color: #e2e8f0 !important;
+    border-color: #3b4253 !important;
+}
+html.dark-layout .print-document,
+html.dark-layout .receipt-grid > div {
+    background: #283046 !important;
+    color: #e2e8f0 !important;
+    border-color: #3b4253 !important;
+}
+html.dark-layout .receipt-amount,
+html.dark-layout .receipt-grid,
+html.dark-layout .subcategory-list,
+html.dark-layout .payment-context-loading,
+html.dark-layout .empty-add {
+    background: #1e2538 !important;
+    color: #cbd5e1 !important;
+    border-color: #3b4253 !important;
+}
+html.dark-layout .payment-mini-table tbody tr:hover,
+html.dark-layout .payment-mini-table tbody tr.selected,
+html.dark-layout .expense-posting-note,
+html.dark-layout .hrd-legend__row:hover {
+    background: rgba(115, 103, 240, 0.16) !important;
+    color: #e2e8f0 !important;
+}
+html.dark-layout .transaction-table tr.invalid td {
+    background: rgba(239, 68, 68, 0.16) !important;
+}

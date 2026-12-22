@@ -94,7 +94,7 @@ class HrLeaveController extends Controller
         $attachmentPath = null;
         if ($request->hasFile('attachment')) {
             $companyId = app(CompanyContext::class)->requireId();
-            $attachmentPath = $request->file('attachment')->store("hr-leaves/company-{$companyId}", 'public');
+            $attachmentPath = $request->file('attachment')->store("hr-leaves/company-{$companyId}", 'local');
         }
 
         $employee = Employee::with('shift')->findOrFail($data['employee_id']);
@@ -127,6 +127,20 @@ class HrLeaveController extends Controller
         $updated = $engine->cancel($leaveRequest, $data['reason'] ?? null, $request->user()->id);
 
         return $this->ok($updated, "Leave {$updated->request_number} cancelled and balance restored.");
+    }
+
+    public function downloadAttachment(Request $request, int $leaveRequestId)
+    {
+        abort_unless($request->hasValidSignature(), 403, 'Invalid or expired attachment link.');
+        $leave = HrLeaveRequest::withoutGlobalScopes()->findOrFail($leaveRequestId);
+        abort_unless($leave->attachment_path, 404);
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('local')->exists($leave->attachment_path)
+            ? 'local'
+            : (\Illuminate\Support\Facades\Storage::disk('public')->exists($leave->attachment_path) ? 'public' : null);
+        abort_unless($disk !== null, 404);
+
+        return \Illuminate\Support\Facades\Storage::disk($disk)->response($leave->attachment_path, basename($leave->attachment_path));
     }
 
     public function balances(Request $request, LeaveEngineService $engine): JsonResponse

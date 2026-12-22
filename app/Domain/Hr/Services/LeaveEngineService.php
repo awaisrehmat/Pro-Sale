@@ -350,6 +350,14 @@ class LeaveEngineService
                 $newUsed = max(0.0, (float) $balance->used_days - (float) $locked->total_days);
                 $newRem = $isUnpaid ? 0.0 : max(0.0, (float) $balance->allocated_days + (float) $balance->carry_forward_days - $newUsed - (float) $balance->pending_days);
                 $balance->update(['used_days' => $newUsed, 'remaining_days' => $newRem]);
+
+                // Remove auto-synced 'LE' attendance rows generated when this leave was approved
+                \App\Models\HrAttendanceRecord::where('employee_id', $locked->employee_id)
+                    ->whereDate('attendance_date', '>=', $locked->from_date->toDateString())
+                    ->whereDate('attendance_date', '<=', $locked->to_date->toDateString())
+                    ->where('status', 'LE')
+                    ->where('source', 'LEAVE')
+                    ->delete();
             } else {
                 $this->releasePending($balance, (float) $locked->total_days, $isUnpaid);
             }

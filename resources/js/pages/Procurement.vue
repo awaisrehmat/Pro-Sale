@@ -26,9 +26,9 @@ const fmtDate = (v) => (v ? String(v).slice(0, 10) : '—');
 const pos = ref([]);
 const grns = ref([]);
 const invoices = ref([]);
-const poPager = useClientPagination(pos, 15);
-const grnPager = useClientPagination(grns, 15);
-const invPager = useClientPagination(invoices, 15);
+const poMeta = reactive({ page: 1, last_page: 1, total: 0, per_page: 15 });
+const grnMeta = reactive({ page: 1, last_page: 1, total: 0, per_page: 15 });
+const invMeta = reactive({ page: 1, last_page: 1, total: 0, per_page: 15 });
 const suppliers = ref([]);
 const products = ref([]);
 const approvedPrs = ref([]);
@@ -146,14 +146,11 @@ const statusTone = (st) => {
 
 async function loadMeta() {
     try {
-        const [sRes, pRes, lkRes] = await Promise.all([
-            api.get('/suppliers', { params: { active: 1, per_page: 500 } }),
-            api.get('/products', { params: { active: 1, per_page: 500 } }),
-            api.get('/procurement/lookups').catch(() => ({ data: { data: { approved_requisitions: [] } } })),
-        ]);
-        suppliers.value = sRes.data.data.data || [];
-        products.value = pRes.data.data.data || [];
-        approvedPrs.value = lkRes.data.data?.approved_requisitions || [];
+        const lkRes = await api.get('/procurement/lookups');
+        const d = lkRes.data.data || {};
+        suppliers.value = d.suppliers || [];
+        products.value = d.products || [];
+        approvedPrs.value = d.approved_requisitions || [];
     } catch {
         // Non-blocking
     }
@@ -163,22 +160,28 @@ async function loadAll() {
     loading.value = true;
     error.value = '';
     try {
-        const sharedParams = { per_page: 60 };
+        const sharedParams = {};
         if (filters.supplier_id) sharedParams.supplier_id = filters.supplier_id;
         if (filters.search) sharedParams.search = filters.search;
 
-        const poParams = { ...sharedParams, ...(tab.value === 'po' && filters.status ? { status: filters.status } : {}) };
-        const grnParams = { ...sharedParams, ...(tab.value === 'grn' && filters.status ? { status: filters.status } : {}) };
-        const invParams = { ...sharedParams, ...(tab.value === 'invoices' && filters.status ? { status: filters.status } : {}) };
+        const poParams = { ...sharedParams, page: poMeta.page, per_page: poMeta.per_page, ...(tab.value === 'po' && filters.status ? { status: filters.status } : {}) };
+        const grnParams = { ...sharedParams, page: grnMeta.page, per_page: grnMeta.per_page, ...(tab.value === 'grn' && filters.status ? { status: filters.status } : {}) };
+        const invParams = { ...sharedParams, page: invMeta.page, per_page: invMeta.per_page, ...(tab.value === 'invoices' && filters.status ? { status: filters.status } : {}) };
 
         const [poRes, grnRes, invRes] = await Promise.all([
             api.get('/purchase-orders', { params: poParams }),
             api.get('/receiving-orders', { params: grnParams }),
             api.get('/vendor-invoices', { params: invParams }),
         ]);
-        pos.value = poRes.data.data.data || [];
-        grns.value = grnRes.data.data.data || [];
-        invoices.value = invRes.data.data.data || [];
+        const poPage = poRes.data.data || {};
+        const grnPage = grnRes.data.data || {};
+        const invPage = invRes.data.data || {};
+        pos.value = poPage.data || [];
+        grns.value = grnPage.data || [];
+        invoices.value = invPage.data || [];
+        Object.assign(poMeta, { page: poPage.current_page || 1, last_page: poPage.last_page || 1, total: poPage.total || pos.value.length, per_page: poPage.per_page || poMeta.per_page });
+        Object.assign(grnMeta, { page: grnPage.current_page || 1, last_page: grnPage.last_page || 1, total: grnPage.total || grns.value.length, per_page: grnPage.per_page || grnMeta.per_page });
+        Object.assign(invMeta, { page: invPage.current_page || 1, last_page: invPage.last_page || 1, total: invPage.total || invoices.value.length, per_page: invPage.per_page || invMeta.per_page });
     } catch (e) {
         error.value = e.response?.data?.message || 'Unable to load procurement records.';
     } finally {
@@ -186,8 +189,22 @@ async function loadAll() {
     }
 }
 
+function setServerPage(meta, p) {
+    meta.page = p;
+    loadAll();
+}
+
+function setServerPerPage(meta, pp) {
+    meta.per_page = pp;
+    meta.page = 1;
+    loadAll();
+}
+
 function resetFilters() {
     Object.assign(filters, { supplier_id: '', status: '', search: '' });
+    poMeta.page = 1;
+    grnMeta.page = 1;
+    invMeta.page = 1;
     loadAll();
 }
 
@@ -608,7 +625,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="po in poPager.pagedItems.value" :key="po.id">
+                            <tr v-for="po in pos" :key="po.id">
                                 <td><strong>{{ po.po_number }}</strong><small>{{ (po.items || []).length }} item(s)</small></td>
                                 <td>
                                     <span v-if="po.requisition" class="status info">{{ po.requisition.requisition_number }}</span>
@@ -648,7 +665,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
-                <DataPagination :page="poPager.page.value" :last-page="poPager.lastPage.value" :total="poPager.total.value" :per-page="poPager.perPage.value" :loading="loading" @page-change="poPager.setPage" @per-page-change="poPager.setPerPage" />
+                <DataPagination :page="poMeta.page" :last-page="poMeta.last_page" :total="poMeta.total" :per-page="poMeta.per_page" :loading="loading" @page-change="(p) => setServerPage(poMeta, p)" @per-page-change="(pp) => setServerPerPage(poMeta, pp)" />
             </div>
         </section>
 
@@ -677,7 +694,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="g in grnPager.pagedItems.value" :key="g.id">
+                            <tr v-for="g in grns" :key="g.id">
                                 <td><strong>{{ g.grn_number }}</strong><small>{{ (g.items || []).length }} item(s)</small></td>
                                 <td><strong>{{ g.purchase_order?.po_number || '—' }}</strong></td>
                                 <td><strong>{{ g.supplier?.name || '—' }}</strong></td>
@@ -719,7 +736,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
-                <DataPagination :page="grnPager.page.value" :last-page="grnPager.lastPage.value" :total="grnPager.total.value" :per-page="grnPager.perPage.value" :loading="loading" @page-change="grnPager.setPage" @per-page-change="grnPager.setPerPage" />
+                <DataPagination :page="grnMeta.page" :last-page="grnMeta.last_page" :total="grnMeta.total" :per-page="grnMeta.per_page" :loading="loading" @page-change="(p) => setServerPage(grnMeta, p)" @per-page-change="(pp) => setServerPerPage(grnMeta, pp)" />
             </div>
         </section>
 
@@ -749,7 +766,7 @@ onMounted(async () => {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="inv in invPager.pagedItems.value" :key="inv.id">
+                            <tr v-for="inv in invoices" :key="inv.id">
                                 <td>
                                     <strong>{{ inv.document_number }}</strong>
                                     <small>Bill: {{ inv.supplier_invoice_number }} · {{ fmtDate(inv.invoice_date) }}</small>
@@ -807,7 +824,7 @@ onMounted(async () => {
                         </tbody>
                     </table>
                 </div>
-                <DataPagination :page="invPager.page.value" :last-page="invPager.lastPage.value" :total="invPager.total.value" :per-page="invPager.perPage.value" :loading="loading" @page-change="invPager.setPage" @per-page-change="invPager.setPerPage" />
+                <DataPagination :page="invMeta.page" :last-page="invMeta.last_page" :total="invMeta.total" :per-page="invMeta.per_page" :loading="loading" @page-change="(p) => setServerPage(invMeta, p)" @per-page-change="(pp) => setServerPerPage(invMeta, pp)" />
             </div>
         </section>
 

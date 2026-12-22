@@ -211,12 +211,17 @@ class SalesReturnService
             $taxMinor = (int) round($saleTaxMinor * $share);
             $totalCreditMinor = $subtotalMinor - $discountMinor + $taxMinor;
 
-            // Commercial guard: Cash/Bank refund cannot exceed what customer actually paid on this invoice
+            // Commercial guard: Cumulative Cash/Bank refunds cannot exceed what customer actually paid on this invoice
             if (in_array($refundMode, ['CASH_REFUND', 'BANK_REFUND'], true)) {
                 $paidMinor = Money::fromDecimal((float) $sale->paid_amount)->minor;
-                if ($totalCreditMinor > $paidMinor) {
+                $alreadyRefundedMinor = (int) SalesReturn::where('sale_id', $sale->id)
+                    ->where('status', 'POSTED')
+                    ->whereIn('refund_mode', ['CASH_REFUND', 'BANK_REFUND'])
+                    ->sum('total_credit_minor');
+                $remainingRefundableMinor = max(0, $paidMinor - $alreadyRefundedMinor);
+                if ($totalCreditMinor > $remainingRefundableMinor) {
                     throw ValidationException::withMessages([
-                        'refund_mode' => 'Direct Cash/Bank refund cannot exceed the paid amount on this invoice. Use AR Credit Note instead.',
+                        'refund_mode' => 'Direct Cash/Bank refund cannot exceed the remaining unrefunded paid amount on this invoice. Use AR Credit Note instead.',
                     ]);
                 }
             }
@@ -386,6 +391,8 @@ class SalesReturnService
 
                 if ($item->restock) {
                     $product = Product::query()->lockForUpdate()->findOrFail($item->product_id);
+                    $beforeQty = (float) $product->current_stock;
+                    $beforeAvg = (float) $product->average_cost;
                     $unitCostDecimal = Money::fromMinor($item->unit_cost_minor)->toFloat();
                     $this->stock->move(
                         $product,
@@ -399,6 +406,11 @@ class SalesReturnService
                         $reason,
                         $reversalDate,
                     );
+                    $afterQty = round($beforeQty - $qty, 3);
+                    if ($afterQty > 0) {
+                        $newAvg = max(0, round((($beforeQty * $beforeAvg) - ($qty * $unitCostDecimal)) / $afterQty, 2));
+                        $product->update(['average_cost' => $newAvg]);
+                    }
                 }
             }
 

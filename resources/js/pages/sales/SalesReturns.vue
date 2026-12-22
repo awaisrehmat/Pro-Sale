@@ -7,7 +7,7 @@
       </div>
       <div class="hr-actions">
         <button class="hr-btn hr-btn-secondary" @click="loadAll">Refresh</button>
-        <button class="hr-btn hr-btn-primary" @click="openCreate">+ New Credit Note / Return</button>
+        <button v-if="canCreate" class="hr-btn hr-btn-primary" @click="openCreate">+ New Credit Note / Return</button>
       </div>
     </div>
 
@@ -117,7 +117,7 @@
                 <button class="hr-btn hr-btn-secondary hr-btn-sm" @click="inspectReturn = r">View</button>
                 <button class="hr-btn hr-btn-secondary hr-btn-sm" style="margin-left: 4px;" @click="downloadPdf(r)">PDF</button>
                 <button
-                  v-if="r.status === 'POSTED'"
+                  v-if="canCreate && r.status === 'POSTED'"
                   class="hr-btn hr-btn-danger hr-btn-sm"
                   style="margin-left: 4px;"
                   @click="openReverse(r)"
@@ -311,9 +311,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import { can } from '../../services/auth';
+import { localDateString } from '../../services/format';
 import DataPagination from '../../components/common/DataPagination.vue';
 import { useClientPagination } from '../../composables/usePagination';
 
+const canCreate = computed(() => can('sales.create'));
 const loading = ref(false);
 const saving = ref(false);
 const notice = ref('');
@@ -330,7 +333,7 @@ const inspectReturn = ref(null);
 const reverseTarget = ref(null);
 const reverseReason = ref('');
 
-const today = new Date().toISOString().slice(0, 10);
+const today = localDateString();
 const form = reactive({
   sale_id: '',
   return_date: today,

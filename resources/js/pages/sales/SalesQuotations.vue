@@ -7,7 +7,7 @@
       </div>
       <div class="hr-actions">
         <button class="hr-btn hr-btn-secondary" @click="loadAll">Refresh</button>
-        <button class="hr-btn hr-btn-primary" @click="openCreate">+ New Quotation</button>
+        <button v-if="canCreate" class="hr-btn hr-btn-primary" @click="openCreate">+ New Quotation</button>
       </div>
     </div>
 
@@ -105,33 +105,37 @@
               <td style="text-align: right; white-space: nowrap;">
                 <button class="hr-btn hr-btn-secondary hr-btn-sm" @click="downloadPdf(q)">PDF</button>
                 <button
-                  v-if="q.status === 'DRAFT'"
+                  v-if="canCreate && q.status === 'DRAFT'"
                   class="hr-btn hr-btn-secondary hr-btn-sm"
                   style="margin-left: 4px;"
+                  :disabled="saving"
                   @click="transition(q, 'send')"
                 >
                   Send
                 </button>
                 <button
-                  v-if="q.status === 'SENT'"
+                  v-if="canCreate && q.status === 'SENT'"
                   class="hr-btn hr-btn-secondary hr-btn-sm"
                   style="margin-left: 4px;"
+                  :disabled="saving"
                   @click="transition(q, 'accept')"
                 >
                   Accept
                 </button>
                 <button
-                  v-if="['DRAFT', 'SENT', 'ACCEPTED'].includes(q.status)"
+                  v-if="canCreate && ['DRAFT', 'SENT', 'ACCEPTED'].includes(q.status)"
                   class="hr-btn hr-btn-primary hr-btn-sm"
                   style="margin-left: 4px;"
+                  :disabled="saving"
                   @click="convertOrder(q)"
                 >
                   → Order
                 </button>
                 <button
-                  v-if="['SENT', 'ACCEPTED'].includes(q.status)"
+                  v-if="canCreate && ['SENT', 'ACCEPTED'].includes(q.status)"
                   class="hr-btn hr-btn-secondary hr-btn-sm"
                   style="margin-left: 4px;"
+                  :disabled="saving"
                   @click="convertInvoice(q)"
                 >
                   → Invoice
@@ -261,9 +265,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import api from '../../services/api';
+import { can } from '../../services/auth';
+import { localDateString } from '../../services/format';
 import DataPagination from '../../components/common/DataPagination.vue';
 import { useClientPagination } from '../../composables/usePagination';
 
+const canCreate = computed(() => can('sales.create'));
 const loading = ref(false);
 const saving = ref(false);
 const notice = ref('');
@@ -275,7 +282,7 @@ const lookups = ref({ customers: [], salespeople: [], products: [] });
 const filters = reactive({ customer_id: '', status: '', search: '' });
 
 const showCreate = ref(false);
-const today = new Date().toISOString().slice(0, 10);
+const today = localDateString();
 const form = reactive({
   customer_id: '',
   salesperson_employee_id: '',
@@ -389,6 +396,8 @@ async function submitCreate() {
 }
 
 async function transition(q, action) {
+  if (saving.value) return;
+  saving.value = true;
   error.value = '';
   notice.value = '';
   try {
@@ -397,10 +406,14 @@ async function transition(q, action) {
     await loadQuotations();
   } catch (e) {
     error.value = e.response?.data?.message || 'Failed to update quotation status.';
+  } finally {
+    saving.value = false;
   }
 }
 
 async function convertOrder(q) {
+  if (saving.value || !window.confirm(`Convert quotation ${q.quotation_number} into a confirmed Sales Order?`)) return;
+  saving.value = true;
   error.value = '';
   notice.value = '';
   try {
@@ -409,10 +422,14 @@ async function convertOrder(q) {
     await loadQuotations();
   } catch (e) {
     error.value = e.response?.data?.message || 'Failed to convert quotation to order.';
+  } finally {
+    saving.value = false;
   }
 }
 
 async function convertInvoice(q) {
+  if (saving.value || !window.confirm(`Directly convert quotation ${q.quotation_number} into a posted Sales Invoice? This will immediately deduct inventory and post AR/Revenue/COGS to the General Ledger.`)) return;
+  saving.value = true;
   error.value = '';
   notice.value = '';
   try {
@@ -422,6 +439,8 @@ async function convertInvoice(q) {
   } catch (e) {
     const errs = e.response?.data?.errors;
     error.value = errs ? Object.values(errs).flat().join(' ') : (e.response?.data?.message || 'Failed to invoice quotation.');
+  } finally {
+    saving.value = false;
   }
 }
 

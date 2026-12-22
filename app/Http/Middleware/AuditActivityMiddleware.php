@@ -26,6 +26,11 @@ class AuditActivityMiddleware
         'private_key',
         'authorization',
         'biometric_password',
+        'portal_password',
+        'cnic',
+        'iban',
+        'bank_account_number',
+        'base_salary',
     ];
 
     public function __construct(
@@ -108,6 +113,11 @@ class AuditActivityMiddleware
 
         $method = strtoupper($request->method());
         if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            $path = strtolower($request->path());
+            if ($method === 'POST' && str_ends_with($path, '/preview')) {
+                return false;
+            }
+
             return true;
         }
 
@@ -143,7 +153,7 @@ class AuditActivityMiddleware
         if (in_array($first, ['procurement', 'purchases', 'purchase-orders', 'receiving-orders', 'vendor-invoices', 'purchase-returns', 'material-issuances', 'suppliers', 'products', 'stock-movements', 'store'], true)) {
             return 'PROCUREMENT';
         }
-        if (in_array($first, ['sales', 'customers', 'quotations', 'delivery-challans', 'receipt-vouchers', 'sales-orders', 'sales-returns'], true)) {
+        if (in_array($first, ['sales', 'sales-workflow', 'customers', 'quotations', 'delivery-challans', 'receipt-vouchers', 'sales-orders', 'sales-returns'], true)) {
             return 'SALES';
         }
         if (in_array($first, ['gl', 'accounting', 'chart-of-accounts', 'journals', 'journal-entries', 'fiscal-periods', 'financial-years', 'bank-reconciliations', 'expenses', 'payment-vouchers', 'vouchers', 'reports'], true)) {
@@ -224,7 +234,7 @@ class AuditActivityMiddleware
                 if ($param instanceof Model) {
                     $subjectType = class_basename($param);
                     $subjectId = is_numeric($param->getKey()) ? (int) $param->getKey() : null;
-                    $subjectLabel = $this->extractLabelFromArray($param->toArray()) ?? ($subjectType.' #'.$param->getKey());
+                    $subjectLabel = $this->extractLabelFromArray($param->getAttributes()) ?? ($subjectType.' #'.$param->getKey());
                     break;
                 }
             }

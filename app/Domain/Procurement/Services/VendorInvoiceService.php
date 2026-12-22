@@ -203,9 +203,12 @@ class VendorInvoiceService
     public function reverse(VendorInvoice $invoice, string $reason, int $userId): VendorInvoice
     {
         return DB::transaction(function () use ($invoice, $reason, $userId) {
-            app(FinancialYearService::class)->lockActive();
+            $year = app(FinancialYearService::class)->lockActive();
             $locked = VendorInvoice::query()->with('items')->lockForUpdate()->findOrFail($invoice->id);
 
+            if ($locked->financial_year_id !== $year->id) {
+                throw ValidationException::withMessages(['status' => 'A vendor invoice from a closed fiscal year cannot be reversed.']);
+            }
             if ($locked->status === 'REVERSED') {
                 throw ValidationException::withMessages(['status' => 'Vendor invoice is already reversed.']);
             }
@@ -223,8 +226,13 @@ class VendorInvoiceService
                 ]);
             }
 
+            $today = now()->toDateString();
+            $start = $year->start_date->toDateString();
+            $end = $year->end_date->toDateString();
+            $reversalDate = $today < $start ? $start : ($today > $end ? $end : $today);
+
             if ($locked->gl_transaction_id) {
-                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId);
+                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId, $reversalDate);
             }
 
             $locked->update(['status' => 'REVERSED', 'due_minor' => 0]);

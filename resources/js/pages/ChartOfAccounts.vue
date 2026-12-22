@@ -116,7 +116,7 @@ onMounted(()=>{defaults();load()});
   <div v-if="!editing" class="field"><label>Account class</label><select v-model="form.account_class" :disabled="Boolean(form.parent_id)"><option v-for="c in classes" :key="c" :value="c">{{c}}</option></select></div>
   <div v-if="!editing" class="field"><label>Normal balance</label><select v-model="form.normal_balance"><option value="DEBIT">DEBIT</option><option value="CREDIT">CREDIT</option></select></div>
   <div v-if="!editing" class="field"><label>Required sub-ledger <span>Optional</span></label><select v-model="form.required_subledger_type"><option value="">None</option><option value="VENDOR">VENDOR</option><option value="CUSTOMER">CUSTOMER</option><option value="EMPLOYEE">EMPLOYEE</option><option value="BANK">BANK</option></select></div>
-  <div class="field"><label>Legacy code <span>Optional</span></label><input v-model.trim="form.legacy_account_code" placeholder="For v1/legacy migration"></div>
+  <div class="field"><label>Legacy code <span>Optional</span></label><input v-model.trim="form.legacy_account_code" placeholder="External / legacy reference code"></div>
  </div>
  <div class="form-grid" style="margin-top:8px">
   <label v-if="!editing" class="switch-row"><div><strong>Postable leaf account</strong><span>Uncheck for summary header nodes.</span></div><input v-model="form.is_postable" type="checkbox"><i></i></label>
@@ -140,13 +140,13 @@ onMounted(()=>{defaults();load()});
    <table>
     <thead><tr><th>Code</th><th>Account</th><th>Class</th><th>Normal</th><th>Control / Sub-ledger</th><th>System tag</th><th>Status</th><th v-if="can('gl.manage_coa')">Actions</th></tr></thead>
     <tbody>
-     <tr v-for="acc in coaPager.pagedItems.value" :key="acc.id" :style="!acc.is_postable?'background:#f9fafb':''">
-      <td><strong :style="!acc.is_postable?'color:#175cd3':''">{{acc.account_code}}</strong></td>
-      <td><span :style="{paddingLeft:((acc.level-1)*18)+'px',fontWeight:acc.is_postable?'500':'700',color:acc.is_postable?'#344054':'#101828'}">{{acc.name}}</span><small v-if="acc.legacy_account_code" :style="{paddingLeft:((acc.level-1)*18)+'px'}">Legacy: {{acc.legacy_account_code}}</small></td>
+     <tr v-for="acc in coaPager.pagedItems.value" :key="acc.id" :style="!acc.is_postable?'background:var(--hr-surface-alt, rgba(115,103,240,0.06))':''">
+      <td><strong :style="!acc.is_postable?'color:var(--hr-accent)':''">{{acc.account_code}}</strong></td>
+      <td><span :style="{paddingLeft:((acc.level-1)*18)+'px',fontWeight:acc.is_postable?'500':'700',color:'var(--hr-ink)'}">{{acc.name}}</span><small v-if="acc.legacy_account_code" :style="{paddingLeft:((acc.level-1)*18)+'px'}">Legacy: {{acc.legacy_account_code}}</small></td>
       <td><span class="status neutral">{{acc.account_class}}</span></td>
       <td>{{acc.normal_balance}}</td>
       <td><span v-if="acc.is_control_account" class="status warning">Control{{acc.required_subledger_type?' · '+acc.required_subledger_type:''}}</span><span v-else-if="!acc.is_postable" class="status neutral">Header</span><span v-else>Standard</span></td>
-      <td><code v-if="acc.system_tag" style="font-size:12px;background:#f2f4f7;padding:2px 6px;border-radius:4px">{{acc.system_tag}}</code><span v-else>—</span></td>
+      <td><code v-if="acc.system_tag" class="mono-tag">{{acc.system_tag}}</code><span v-else>—</span></td>
       <td><span class="status" :class="acc.is_active?'success':'neutral'">{{acc.is_active?'Active':'Inactive'}}</span></td>
       <td v-if="can('gl.manage_coa')"><button class="icon-only secondary" title="Edit account" @click="edit(acc)"><AppIcon name="edit"/></button></td>
      </tr>
@@ -162,7 +162,7 @@ onMounted(()=>{defaults();load()});
  <div style="display:grid;gap:14px">
   <section v-for="rule in rulesPager.pagedItems.value" :key="rule.id" class="panel list-panel">
    <div class="panel-head" style="padding:14px 16px 10px">
-    <div><h2>{{rule.name}} <code style="font-size:12px;color:#175cd3;margin-left:6px">{{rule.rule_code}}</code></h2><p>{{rule.description}} · Event: <strong>{{rule.event_type}}</strong> · v{{rule.version}}</p></div>
+    <div><h2>{{rule.name}} <code class="mono-tag" style="margin-left:6px">{{rule.rule_code}}</code></h2><p>{{rule.description}} · Event: <strong>{{rule.event_type}}</strong></p></div>
     <span class="status" :class="rule.is_active?'success':'neutral'">{{rule.is_active?'Active':'Inactive'}}</span>
    </div>
    <div class="table-wrap">

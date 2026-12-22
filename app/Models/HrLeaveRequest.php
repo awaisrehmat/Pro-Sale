@@ -53,6 +53,14 @@ class HrLeaveRequest extends Model
 
     public function getAttachmentUrlAttribute(): ?string
     {
-        return $this->attachment_path ? asset('storage/'.$this->attachment_path) : null;
+        if (! $this->attachment_path) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'hr.leaves.attachment',
+            now()->addMinutes(60),
+            ['leaveRequestId' => $this->id]
+        );
     }
 }

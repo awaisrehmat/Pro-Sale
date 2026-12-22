@@ -7,10 +7,11 @@
       </div>
       <div class="hr-actions">
         <button class="hr-btn hr-btn-secondary" @click="loadWorkspace">Refresh</button>
-        <button class="hr-btn hr-btn-secondary" :disabled="saving || !selectedAccountId" @click="saveDraft">
+        <button v-if="canReconcile" class="hr-btn hr-btn-secondary" :disabled="saving || !selectedAccountId" @click="saveDraft">
           {{ saving ? 'Saving...' : 'Save Draft' }}
         </button>
         <button
+          v-if="canReconcile"
           class="hr-btn hr-btn-primary"
           :disabled="saving || !workspace?.draft || liveBridge.differenceMinor !== 0"
           @click="finalizeCurrent"
@@ -80,7 +81,7 @@
     <div v-if="workspace" class="hr-card" style="margin-bottom: 16px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
         <h2 style="margin: 0; font-size: 16px;">Unreconciled Bank / Cash Ledger Entries ({{ entries.length }})</h2>
-        <div style="display: flex; gap: 8px;">
+        <div v-if="canReconcile" style="display: flex; gap: 8px;">
           <button class="hr-btn hr-btn-secondary hr-btn-sm" @click="toggleAll(true)">Check All</button>
           <button class="hr-btn hr-btn-secondary hr-btn-sm" @click="toggleAll(false)">Uncheck All</button>
         </div>
@@ -163,10 +164,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import api from '../../services/api';
+import { can } from '../../services/auth';
+import { localDateString } from '../../services/format';
 import DataPagination from '../../components/common/DataPagination.vue';
 import { useClientPagination } from '../../composables/usePagination';
 
-const today = new Date().toISOString().slice(0, 10);
+const canReconcile = computed(() => can('gl.manual_journal'));
+const today = localDateString();
 const accounts = ref([]);
 const selectedAccountId = ref('');
 const statementDate = ref(today);
@@ -200,10 +204,14 @@ function toggleAll(val) {
 }
 
 async function loadAccounts() {
-  const res = await api.get('/gl/bank-reconciliations/accounts');
-  accounts.value = res.data?.data || [];
-  if (!selectedAccountId.value && accounts.value.length) {
-    selectedAccountId.value = accounts.value[0].id;
+  try {
+    const res = await api.get('/gl/bank-reconciliations/accounts');
+    accounts.value = res.data?.data || [];
+    if (!selectedAccountId.value && accounts.value.length) {
+      selectedAccountId.value = accounts.value[0].id;
+    }
+  } catch (e) {
+    error.value = e.response?.data?.message || 'Failed to load bank/cash accounts.';
   }
 }
 
@@ -254,6 +262,7 @@ async function saveDraft() {
 
 async function finalizeCurrent() {
   if (!workspace.value?.draft) return;
+  if (!window.confirm('Finalize and permanently lock this bank reconciliation? Matched entries will be sealed.')) return;
   saving.value = true;
   error.value = '';
   notice.value = '';

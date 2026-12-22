@@ -539,7 +539,9 @@ class FinalSettlementService
                     $avail = max(0.0, (float) $bal->allocated_days + (float) $bal->carry_forward_days - (float) $bal->used_days);
                     $use = min($avail, $remainingDaysToConsume);
                     if ($use > 0) {
-                        $bal->update(['used_days' => round((float) $bal->used_days + $use, 2)]);
+                        $newUsed = round((float) $bal->used_days + $use, 2);
+                        $newRem = max(0.0, round((float) $bal->allocated_days + (float) $bal->carry_forward_days - $newUsed - (float) $bal->pending_days, 2));
+                        $bal->update(['used_days' => $newUsed, 'remaining_days' => $newRem]);
                         $remainingDaysToConsume -= $use;
                     }
                 }
@@ -733,12 +735,8 @@ class FinalSettlementService
             ->where('settlement_number', 'like', "{$head}%")
             ->orderByDesc('id')
             ->value('settlement_number');
+        $existingMax = ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) ? (int) $m[1] : 0;
 
-        $seq = 1;
-        if ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) {
-            $seq = ((int) $m[1]) + 1;
-        }
-
-        return sprintf('%s%04d', $head, $seq);
+        return \App\Support\Numbers::nextSequential('FNS', (string) $year, $head, 4, $existingMax, $companyId);
     }
 }

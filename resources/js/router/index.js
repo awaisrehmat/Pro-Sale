@@ -105,6 +105,7 @@ const routes=[
  {path:'/product-settings',component:ProductCategories,meta:{auth:true,permission:'settings.manage'}},
  {path:'/companies',component:Companies,meta:{auth:true,permission:'companies.manage'}},
  {path:'/product-categories',redirect:'/product-settings'},
+ {path:'/:pathMatch(.*)*',redirect:'/'},
 ];
 const router=createRouter({history:createWebHistory(),routes});
 router.beforeEach(to=>{

@@ -441,6 +441,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../../services/api';
+import { localDateString } from '../../services/format';
 import DataPagination from '../../components/common/DataPagination.vue';
 import { useClientPagination } from '../../composables/usePagination';
 
@@ -468,7 +469,7 @@ const returnTarget = ref(null);
 const reverseTarget = ref(null);
 const reverseReason = ref('');
 
-const today = new Date().toISOString().slice(0, 10);
+const today = localDateString();
 const issueForm = reactive({
   issuance_date: today,
   purchase_requisition_id: '',

@@ -53,6 +53,10 @@ class UserAdministrationController extends Controller
             'company_ids.*' => ['integer', $this->companyRule($actor)],
         ]);
 
+        if ($data['role'] === 'Administrator' && ! $actor->hasRole('Administrator') && ! $actor->is_group_admin) {
+            throw ValidationException::withMessages(['role' => 'Only an Administrator can assign the Administrator role.']);
+        }
+
         $user = User::create([
             'group_id' => $actor->group_id,
             'name' => $data['name'],
@@ -88,6 +92,10 @@ class UserAdministrationController extends Controller
             'company_ids.*' => ['integer', $this->companyRule($actor)],
         ]);
 
+        if ($data['role'] === 'Administrator' && ! $actor->hasRole('Administrator') && ! $actor->is_group_admin) {
+            throw ValidationException::withMessages(['role' => 'Only an Administrator can assign the Administrator role.']);
+        }
+
         if ($actor->is($user) && ! $data['is_active']) {
             throw ValidationException::withMessages(['is_active' => 'You cannot deactivate your own account.']);
         }
@@ -113,7 +121,14 @@ class UserAdministrationController extends Controller
             ...(! empty($data['password']) ? ['password' => $data['password']] : []),
         ]);
         $user->syncRoles([Role::where('name', $data['role'])->where('guard_name', 'sanctum')->firstOrFail()]);
-        $user->companies()->sync($data['company_ids']);
+        if ($actor->is_group_admin) {
+            $user->companies()->sync($data['company_ids']);
+        } else {
+            // Preserve assignments to companies outside the non-group-admin actor's visibility
+            $actorCompanyIds = $actor->companies()->pluck('companies.id')->all();
+            $otherCompanyIds = $user->companies()->whereNotIn('companies.id', $actorCompanyIds)->pluck('companies.id')->all();
+            $user->companies()->sync(array_values(array_unique(array_merge($otherCompanyIds, $data['company_ids']))));
+        }
 
         if (! $user->is_active) {
             $user->tokens()->delete();

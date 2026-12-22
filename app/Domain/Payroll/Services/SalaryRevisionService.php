@@ -366,13 +366,9 @@ class SalaryRevisionService
             ->where('revision_number', 'like', "{$prefix}%")
             ->orderByDesc('id')
             ->value('revision_number');
+        $existingMax = ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) ? (int) $m[1] : 0;
 
-        $seq = 1;
-        if ($latest && preg_match('/(\d+)$/', $latest, $m)) {
-            $seq = ((int) $m[1]) + 1;
-        }
-
-        return sprintf('%s%04d', $prefix, $seq);
+        return \App\Support\Numbers::nextSequential('INC', (string) $year, $prefix, 4, $existingMax, $companyId);
     }
 
     protected function nextBatchCode(int $companyId, int $year): string
@@ -383,12 +379,8 @@ class SalaryRevisionService
             ->where('batch_code', 'like', "{$prefix}%")
             ->orderByDesc('id')
             ->value('batch_code');
+        $existingMax = ($latest && preg_match('/(\d+)$/', (string) $latest, $m)) ? (int) $m[1] : 0;
 
-        $seq = 1;
-        if ($latest && preg_match('/(\d+)$/', $latest, $m)) {
-            $seq = ((int) $m[1]) + 1;
-        }
-
-        return sprintf('%s%03d', $prefix, $seq);
+        return \App\Support\Numbers::nextSequential('BULK', (string) $year, $prefix, 3, $existingMax, $companyId);
     }
 }

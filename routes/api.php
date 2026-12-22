@@ -48,6 +48,10 @@ use Illuminate\Support\Facades\Route;
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('company-profile', [CompanySettingsController::class, 'publicProfile']);
 
+// Signed private HR document & leave attachment downloads (no public disk exposure)
+Route::get('hr/documents/{documentId}/file', [HrEmployeeController::class, 'downloadDocument'])->name('hr.documents.download');
+Route::get('hr/leaves/{leaveRequestId}/attachment', [HrLeaveController::class, 'downloadAttachment'])->name('hr.leaves.attachment');
+
 Route::middleware(['auth:sanctum','company','financial-year'])->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::get('user', function (Request $request) {
@@ -354,10 +358,12 @@ Route::middleware(['auth:sanctum','company','financial-year'])->group(function (
             Route::get('me/payslips/{item}/pdf', [PayrollController::class, 'essPayslipPdf']);
         });
 
+        Route::get('settings/overview', [HrSettingsController::class, 'overview'])
+            ->middleware('permission:hr.view|hr.settings|hr.attendance|hr.leaves|payroll.manage');
+
         Route::middleware('permission:hr.view')->group(function () {
             Route::get('dashboard', [HrEmployeeController::class, 'dashboard']);
             Route::get('org-chart', [HrEmployeeController::class, 'orgChart']);
-            Route::get('settings/overview', [HrSettingsController::class, 'overview']);
             Route::get('employees', [HrEmployeeController::class, 'index']);
             Route::get('employees/{employee}', [HrEmployeeController::class, 'show']);
             Route::get('employees/{employee}/certificate/pdf', [HrEmployeeController::class, 'certificatePdf']);

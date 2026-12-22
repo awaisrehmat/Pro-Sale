@@ -128,9 +128,18 @@ async function addQualification() {
 }
 
 async function deleteQualification(id) {
-    if (!confirm('Remove this qualification record?')) return;
-    await api.delete(`/hr/employees/${emp.value.id}/qualifications/${id}`);
-    await load();
+    if (busy.value || !confirm('Remove this qualification record?')) return;
+    busy.value = true;
+    error.value = '';
+    try {
+        await api.delete(`/hr/employees/${emp.value.id}/qualifications/${id}`);
+        success.value = 'Qualification removed.';
+        await load();
+    } catch (e) {
+        error.value = e.response?.data?.message || 'Unable to delete qualification.';
+    } finally {
+        busy.value = false;
+    }
 }
 
 async function addExperience() {
@@ -152,9 +161,18 @@ async function addExperience() {
 }
 
 async function deleteExperience(id) {
-    if (!confirm('Remove this work experience record?')) return;
-    await api.delete(`/hr/employees/${emp.value.id}/experiences/${id}`);
-    await load();
+    if (busy.value || !confirm('Remove this work experience record?')) return;
+    busy.value = true;
+    error.value = '';
+    try {
+        await api.delete(`/hr/employees/${emp.value.id}/experiences/${id}`);
+        success.value = 'Work experience removed.';
+        await load();
+    } catch (e) {
+        error.value = e.response?.data?.message || 'Unable to delete work experience.';
+    } finally {
+        busy.value = false;
+    }
 }
 
 function onDocFileChange(event) {
@@ -190,9 +208,18 @@ async function uploadDocument() {
 }
 
 async function deleteDocument(id) {
-    if (!confirm('Permanently delete this document?')) return;
-    await api.delete(`/hr/employees/${emp.value.id}/documents/${id}`);
-    await load();
+    if (busy.value || !confirm('Permanently delete this document?')) return;
+    busy.value = true;
+    error.value = '';
+    try {
+        await api.delete(`/hr/employees/${emp.value.id}/documents/${id}`);
+        success.value = 'Document deleted.';
+        await load();
+    } catch (e) {
+        error.value = e.response?.data?.message || 'Unable to delete document.';
+    } finally {
+        busy.value = false;
+    }
 }
 
 async function openCertificate(includeSalary = false) {

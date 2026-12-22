@@ -8,9 +8,10 @@ use App\Models\{ChartOfAccount, LedgerEntry};
 
 class FinancialStatementService
 {
-    public function trialBalance(?string $from = null, ?string $to = null, ?int $fiscalPeriodId = null): array
+    public function trialBalance(?string $from = null, ?string $to = null, ?int $fiscalPeriodId = null, bool $excludeClosing = false): array
     {
         $aggregates = LedgerEntry::query()
+            ->when($excludeClosing, fn ($q) => $q->whereHas('transaction', fn ($t) => $t->where('event_type', '!=', 'YEAR_END_CLOSING')))
             ->when($fiscalPeriodId, fn ($q, $id) => $q->where('fiscal_period_id', $id))
             ->when($from, fn ($q, $d) => $q->whereDate('posting_date', '>=', $d))
             ->when($to, fn ($q, $d) => $q->whereDate('posting_date', '<=', $d))
@@ -135,7 +136,7 @@ class FinancialStatementService
 
     public function incomeStatement(string $from, string $to): array
     {
-        $tb = $this->trialBalance($from, $to);
+        $tb = $this->trialBalance($from, $to, null, true);
         $rows = collect($tb['rows']);
 
         $revenue = $this->classNet($rows, AccountClass::REVENUE, NormalBalance::CREDIT);

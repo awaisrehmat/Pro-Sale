@@ -50,7 +50,11 @@ return [
     |
     */
 
-    'expiration' => env('SANCTUM_EXPIRATION') === 'null' ? null : (int) env('SANCTUM_EXPIRATION', 1440),
+    'expiration' => match (env('SANCTUM_EXPIRATION')) {
+        'null' => null,
+        null, '' => 1440,
+        default => max(15, (int) env('SANCTUM_EXPIRATION')),
+    },
 
     /*
     |--------------------------------------------------------------------------

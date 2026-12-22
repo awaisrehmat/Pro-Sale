@@ -28,7 +28,7 @@ function matchesRoute(item) {
         }
         // For routes with sub-tabs without ?tab=/stage=, only active when no sub-tab query is set
         if (
-            (path === '/hr/attendance' || path === '/hr/settings' || path === '/hr/leaves' || path === '/hr/fuel' || path === '/payroll' || path === '/payroll/salaries') &&
+            (path === '/hr/attendance' || path === '/hr/settings' || path === '/hr/leaves' || path === '/hr/fuel' || path === '/hr/recruitment' || path === '/payroll' || path === '/payroll/salaries' || path === '/accounting/fixed-assets' || path === '/accounting/projects') &&
             route.path === path &&
             (route.query.tab || route.query.stage)
         ) {

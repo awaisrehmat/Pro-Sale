@@ -6,6 +6,7 @@ use App\Domain\Procurement\Services\{MaterialIssuanceService, PurchaseReturnServ
 use App\Http\Controllers\Controller;
 use App\Models\{MaterialIssuance, MaterialIssuanceReturn, PurchaseReturn};
 use App\Services\Pdf\ProcurementPdfService;
+use App\Support\{FinancialYearRule, TenantRule};
 use Illuminate\Http\{JsonResponse, Request, Response};
 
 class ProcurementStoreController extends Controller
@@ -40,9 +41,9 @@ class ProcurementStoreController extends Controller
     {
         $validated = $request->validate([
             'return_type' => ['required', 'in:GRN_RETURN,INVOICE_RETURN'],
-            'receiving_order_id' => ['required_if:return_type,GRN_RETURN', 'nullable', 'integer', 'exists:receiving_orders,id'],
-            'vendor_invoice_id' => ['required_if:return_type,INVOICE_RETURN', 'nullable', 'integer', 'exists:vendor_invoices,id'],
-            'return_date' => ['required', 'date'],
+            'receiving_order_id' => ['required_if:return_type,GRN_RETURN', 'nullable', 'integer', TenantRule::exists('receiving_orders')],
+            'vendor_invoice_id' => ['required_if:return_type,INVOICE_RETURN', 'nullable', 'integer', TenantRule::exists('vendor_invoices')],
+            'return_date' => ['required', 'date', FinancialYearRule::date()],
             'reason' => ['required', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
@@ -109,15 +110,15 @@ class ProcurementStoreController extends Controller
     public function storeIssuance(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'issuance_date' => ['required', 'date'],
-            'purchase_requisition_id' => ['nullable', 'integer', 'exists:purchase_requisitions,id'],
-            'department_id' => ['nullable', 'integer', 'exists:hr_departments,id'],
-            'employee_id' => ['nullable', 'integer', 'exists:employees,id'],
+            'issuance_date' => ['required', 'date', FinancialYearRule::date()],
+            'purchase_requisition_id' => ['nullable', 'integer', TenantRule::exists('purchase_requisitions')],
+            'department_id' => ['nullable', 'integer', TenantRule::exists('hr_departments')],
+            'employee_id' => ['nullable', 'integer', TenantRule::exists('employees')],
             'purpose' => ['required', 'string', 'max:255'],
             'reference_no' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', TenantRule::exists('products')],
             'items.*.issued_qty' => ['required', 'numeric', 'gt:0'],
             'items.*.notes' => ['nullable', 'string', 'max:255'],
         ]);

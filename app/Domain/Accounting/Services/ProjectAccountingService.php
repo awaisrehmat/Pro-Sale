@@ -368,7 +368,7 @@ class ProjectAccountingService
     public function reverseEntry(ProjectEntry $entry, string $reason, int $userId): ProjectEntry
     {
         return DB::transaction(function () use ($entry, $reason, $userId) {
-            app(FinancialYearService::class)->lockActive();
+            $year = app(FinancialYearService::class)->lockActive();
             $locked = ProjectEntry::query()->lockForUpdate()->findOrFail($entry->id);
             if ($locked->status !== 'POSTED') {
                 throw ValidationException::withMessages(['status' => 'Only a POSTED project entry can be reversed.']);
@@ -376,8 +376,27 @@ class ProjectAccountingService
 
             $project = Project::query()->lockForUpdate()->findOrFail($locked->project_id);
 
+            $today = now()->toDateString();
+            $start = $year->start_date->toDateString();
+            $end = $year->end_date->toDateString();
+            $reversalDate = $today < $start ? $start : ($today > $end ? $end : $today);
+
             if ($locked->gl_transaction_id) {
-                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId);
+                $this->accounting->reverseTransaction($locked->gl_transaction_id, $reason, $userId, $reversalDate);
+
+                // If this entry came from billing a milestone, revert milestone status so it can be re-billed cleanly
+                $linkedMilestones = ProjectMilestone::query()
+                    ->where('project_id', $project->id)
+                    ->where('gl_transaction_id', $locked->gl_transaction_id)
+                    ->lockForUpdate()
+                    ->get();
+                foreach ($linkedMilestones as $ms) {
+                    $ms->update([
+                        'status' => 'COMPLETED',
+                        'billed_at' => null,
+                        'gl_transaction_id' => null,
+                    ]);
+                }
             }
 
             if ($locked->entry_type === 'COST') {
@@ -387,6 +406,7 @@ class ProjectAccountingService
             }
 
             $locked->update(['status' => 'REVERSED']);
+            $this->recalculateProjectProgress($project);
 
             return $locked->fresh(['project', 'glTransaction']);
         });

@@ -698,7 +698,7 @@ onMounted(async () => {
                     <p class="hrd-card__sub">Approving at HR stage automatically updates the attendance ledger and recalculates late/OT minutes</p>
                 </div>
                 <div style="display: flex; gap: 8px">
-                    <input v-model="adjFilter.search" placeholder="Search employee..." style="width: 210px" @keyup.enter="loadAdjustments" />
+                    <input v-model="adjFilter.search" placeholder="Search employee..." style="width: 210px" @keyup.enter="() => loadAdjustments(1)" />
                     <button type="button" class="hrd-btn-primary" @click="showAdjModal = true">
                         <AppIcon name="plus" :size="14" /> Apply Time Adjustment
                     </button>

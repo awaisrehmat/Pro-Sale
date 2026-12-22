@@ -46,6 +46,12 @@ class ChartOfAccountsController extends Controller
             'is_active' => ['boolean'],
         ]);
 
+        if ($account->system_tag !== null && array_key_exists('is_active', $data) && ! $data['is_active']) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'is_active' => ["System control account {$account->account_code} ({$account->system_tag}) cannot be deactivated."],
+            ]);
+        }
+
         $account->update($data);
 
         return $this->ok($account->fresh('parent:id,account_code,name'), 'Account updated successfully.');
