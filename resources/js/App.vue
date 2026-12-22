@@ -1,10 +1,14 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from './services/api';
 import { theme, toggleTheme } from './services/theme';
+import { toast } from './services/ux';
 import AppIcon from './components/common/AppIcon.vue';
 import SidebarNavItem from './components/common/SidebarNavItem.vue';
+import CommandPalette from './components/common/CommandPalette.vue';
+import ToastHost from './components/common/ToastHost.vue';
+import TopProgressBar from './components/common/TopProgressBar.vue';
 import {
     authCompanies,
     authPermissions,
@@ -21,6 +25,9 @@ const route = useRoute();
 const router = useRouter();
 const mobileOpen = ref(false);
 const collapsed = ref(false);
+const cmdOpen = ref(false);
+const quickOpen = ref(false);
+const sidebarQuery = ref('');
 const logged = computed(() => route.path !== '/login' && Boolean(authToken.value));
 const user = authUser;
 const permissionList = authPermissions;
@@ -246,22 +253,26 @@ const menuSections = [
     },
 ];
 
-function filterNodes(nodes) {
+function filterNodes(nodes, searchTerm = '') {
     return nodes
         .map((node) => {
             if (Array.isArray(node.children)) {
-                const kids = filterNodes(node.children);
+                const kids = filterNodes(node.children, searchTerm);
                 return kids.length ? { ...node, children: kids } : null;
             }
-            return !node.permission || permissionList.value.includes(node.permission) ? node : null;
+            const allowed = !node.permission || permissionList.value.includes(node.permission);
+            if (!allowed) return null;
+            if (searchTerm && !node.label.toLowerCase().includes(searchTerm)) return null;
+            return node;
         })
         .filter(Boolean);
 }
 
 const visibleMenu = computed(() => {
+    const q = sidebarQuery.value.trim().toLowerCase();
     const flat = [];
     for (const group of menuSections) {
-        const items = filterNodes(group.items);
+        const items = filterNodes(group.items, q);
         if (!items.length) continue;
         if (group.section) {
             flat.push({ key: `sec-${group.section}`, type: 'section', label: group.section });
@@ -270,6 +281,84 @@ const visibleMenu = computed(() => {
     }
     return flat;
 });
+
+watch(sidebarQuery, (val) => {
+    if (val.trim()) {
+        for (const node of allRootItems) {
+            openKeys[node.key] = true;
+            if (Array.isArray(node.children)) {
+                node.children.forEach((c) => {
+                    if (Array.isArray(c.children)) openKeys[c.key] = true;
+                });
+            }
+        }
+    }
+});
+
+// Flatten permitted routes with breadcrumb trail for Command Palette (⌘K)
+const commandItems = computed(() => {
+    const list = [];
+    const walk = (nodes, sectionLabel, trail) => {
+        for (const node of nodes) {
+            if (Array.isArray(node.children)) {
+                walk(node.children, sectionLabel || node.label, [...trail, node.label]);
+            } else if (node.to && (!node.permission || permissionList.value.includes(node.permission))) {
+                list.push({
+                    label: node.label,
+                    to: node.to,
+                    section: sectionLabel || 'Navigation',
+                    trail: trail.join(' › '),
+                });
+            }
+        }
+    };
+    for (const group of menuSections) {
+        walk(group.items, group.section, group.section ? [group.section] : []);
+    }
+    return list;
+});
+
+const quickCreateItems = computed(() =>
+    [
+        { label: 'New Sales Invoice', sub: 'Direct O2C invoice & receipt', to: '/sales/new', permission: 'sales.create' },
+        { label: 'Sales Quotations', sub: 'Prepare customer price proposal', to: '/sales/quotations', permission: 'sales.view' },
+        { label: 'Purchase Requisition', sub: 'Raise departmental demand', to: '/procurement/requisitions', permission: 'procurement.manage' },
+        { label: 'Purchase Order / GRN', sub: '3-Way Match workspace', to: '/procurement', permission: 'procurement.manage' },
+        { label: 'Record Expense', sub: 'Post operating expense to GL', to: '/expenses', permission: 'expenses.view' },
+        { label: 'Manual GL Journal', sub: 'Double-entry journal voucher', to: '/general-ledger', permission: 'gl.view' },
+        { label: 'Add Employee', sub: 'Onboard staff in HRMS', to: '/hr/employees', permission: 'hr.view' },
+    ].filter((i) => !i.permission || permissionList.value.includes(i.permission))
+);
+
+const breadcrumbTrail = computed(() => {
+    const match = commandItems.value.find((item) => {
+        const [path, qs] = item.to.split('?');
+        if (path !== route.path) return false;
+        if (!qs) return !route.query.tab && !route.query.stage;
+        const params = new URLSearchParams(qs);
+        for (const [k, v] of params.entries()) {
+            if (String(route.query[k] || '') !== v) return false;
+        }
+        return true;
+    });
+    return match?.trail || company.value.company_name;
+});
+
+function handleThemeToggle() {
+    toggleTheme();
+    toast.info(`Switched to ${theme.value === 'dark' ? 'Dark' : 'Light'} Mode`, 'Appearance');
+}
+
+function goQuick(to) {
+    quickOpen.value = false;
+    router.push(to);
+}
+
+function onDocClick(e) {
+    if (quickOpen.value && !e.target.closest?.('.ux-quick-wrap')) {
+        quickOpen.value = false;
+    }
+}
 
 const allRootItems = menuSections.flatMap((g) => g.items);
 const openKeys = reactive({ hrms: true });
@@ -369,6 +458,7 @@ async function changeCompany(event) {
 }
 
 onMounted(async () => {
+    document.addEventListener('click', onDocClick);
     try {
         const { data } = await api.get('/company-profile');
         company.value = data.data;
@@ -380,9 +470,23 @@ onMounted(async () => {
         company.value = data.data.company_profile || company.value;
     } catch {}
 });
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', onDocClick);
+});
 </script>
 
 <template>
+    <TopProgressBar />
+    <ToastHost />
+    <CommandPalette
+        v-if="logged"
+        :open="cmdOpen"
+        :items="commandItems"
+        @open="cmdOpen = true"
+        @close="cmdOpen = false"
+        @toggle-sidebar="collapsed = !collapsed"
+    />
     <div v-if="logged" class="app-shell" :class="{ 'sidebar-collapsed': collapsed }">
         <div v-if="mobileOpen" class="sidebar-backdrop" @click="mobileOpen = false"></div>
         <aside :class="{ open: mobileOpen }">
@@ -409,6 +513,13 @@ onMounted(async () => {
                     </svg>
                 </button>
             </div>
+            <div v-if="!collapsed" class="ux-sb-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+                </svg>
+                <input v-model="sidebarQuery" type="text" placeholder="Filter menu..." aria-label="Filter navigation menu" />
+                <button v-if="sidebarQuery" type="button" class="ux-sb-search-clear" @click="sidebarQuery = ''">✕</button>
+            </div>
             <nav class="sb-tree">
                 <SidebarNavItem
                     v-for="node in visibleMenu"
@@ -434,16 +545,53 @@ onMounted(async () => {
         <div class="workspace">
             <header class="topbar">
                 <button class="mobile-menu" @click="mobileOpen = true"><AppIcon name="menu" :size="20" /></button>
-                <div>
-                    <span class="eyebrow">{{ company.company_name }}</span>
+                <div class="ux-topbar-title">
+                    <span class="eyebrow">{{ breadcrumbTrail }}</span>
                     <strong>{{ title }}</strong>
                 </div>
                 <div class="topbar-actions">
+                    <button type="button" class="ux-cmd-trigger" title="Quick Jump (Ctrl+K)" @click="cmdOpen = true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+                        </svg>
+                        <span>Quick Jump</span>
+                        <kbd>⌘K</kbd>
+                    </button>
+
+                    <div v-if="quickCreateItems.length" class="ux-quick-wrap">
+                        <button
+                            type="button"
+                            class="ux-quick-btn"
+                            title="Quick Create"
+                            @click.stop="quickOpen = !quickOpen"
+                        >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                                <path d="M12 5v14M5 12h14" />
+                            </svg>
+                            <span>New</span>
+                        </button>
+                        <Transition name="ux-fade">
+                            <div v-if="quickOpen" class="ux-quick-menu">
+                                <div class="ux-quick-menu__head">Quick Launch</div>
+                                <button
+                                    v-for="item in quickCreateItems"
+                                    :key="item.to"
+                                    type="button"
+                                    class="ux-quick-item"
+                                    @click="goQuick(item.to)"
+                                >
+                                    <strong>{{ item.label }}</strong>
+                                    <small>{{ item.sub }}</small>
+                                </button>
+                            </div>
+                        </Transition>
+                    </div>
+
                     <button
                         type="button"
                         class="theme-toggle-btn"
                         :title="theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
-                        @click="toggleTheme"
+                        @click="handleThemeToggle"
                     >
                         <svg v-if="theme === 'dark'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="4" />
@@ -457,10 +605,18 @@ onMounted(async () => {
                         <option v-for="item in authCompanies" :key="item.id" :value="item.id">{{ item.name }}</option>
                     </select>
                     <span v-if="currentFinancialYear" class="financial-year-chip"><AppIcon name="calendar" :size="13" />FY {{ currentFinancialYear.name }}</span>
-                    <span class="live-dot"></span><span>System online</span>
+                    <span class="ux-status-pill"><span class="live-dot"></span>Online</span>
                 </div>
             </header>
-            <main><RouterView /></main>
+            <main>
+                <RouterView v-slot="{ Component, route: r }">
+                    <Transition name="ux-page" mode="out-in">
+                        <div :key="r.path" class="ux-page-stage">
+                            <component :is="Component" />
+                        </div>
+                    </Transition>
+                </RouterView>
+            </main>
         </div>
     </div>
     <RouterView v-else />

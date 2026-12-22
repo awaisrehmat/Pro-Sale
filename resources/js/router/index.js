@@ -1,5 +1,6 @@
 import {createRouter,createWebHistory} from 'vue-router';
 import Login from '../pages/Login.vue';import Dashboard from '../pages/Dashboard.vue';import ListPage from '../pages/ListPage.vue';import TransactionForm from '../pages/TransactionForm.vue';import Reports from '../pages/Reports.vue';import UserAdministration from '../pages/UserAdministration.vue';import CompanySettings from '../pages/CompanySettings.vue';import ProductCategories from '../pages/ProductCategories.vue';import {can} from '../services/auth';
+import {networkState} from '../services/ux';
 import Companies from '../pages/Companies.vue';
 import Expenses from '../pages/Expenses.vue';
 import FinancialYears from '../pages/FinancialYears.vue';
@@ -101,6 +102,7 @@ const routes=[
 ];
 const router=createRouter({history:createWebHistory(),routes});
 router.beforeEach(to=>{
+ networkState.routeLoading=true;
  const token=localStorage.getItem('token');
  if(to.meta.auth&&!token)return'/login';
  if(to.meta.permission&&!can(to.meta.permission)){
@@ -112,5 +114,8 @@ router.beforeEach(to=>{
   return true;
  }
  return true;
+});
+router.afterEach(()=>{
+ setTimeout(()=>{networkState.routeLoading=false;},160);
 });
 export default router;
